@@ -1,0 +1,24 @@
+{
+ "id": "./",
+ "name": "Nắng Film",
+ "short_name": "Nắng Film",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "lang": "vi",
+ "background_color": "#181210",
+ "theme_color": "#181210",
+ "icons": [
+  {
+   "src": "icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

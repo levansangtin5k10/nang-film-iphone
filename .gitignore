@@ -1,0 +1,13 @@
+node_modules/
+www/
+web-src/sw.js
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/release/
+*.keystore
+*.jks
+ios/App/build/
+ios/DerivedData/
+.DS_Store

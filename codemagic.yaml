@@ -1,0 +1,72 @@
+# Build Nắng Film cho iPhone trên máy Mac đám mây của Codemagic (Sang chỉ có Windows).
+#
+# ios-unsigned: bản .ipa CHƯA KÝ để tự cài lên iPhone của mình bằng Sideloadly (xem CAI-IPHONE.md).
+#               Không cần tài khoản Apple Developer trả phí.
+# ios-release:  bản ký thật gửi lên TestFlight / App Store (xem HUONG-DAN.md, bước 7B). Dùng sau này.
+workflows:
+  ios-unsigned:
+    name: iPhone (cài riêng, chưa ký)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Cài thư viện
+        script: npm ci
+      - name: Chép app web và đồng bộ iOS
+        script: npm run web && npx cap sync ios
+      - name: Build app (không ký)
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 200
+      - name: Đóng gói .ipa
+        script: |
+          APP=$(find build/dd/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          test -n "$APP" || { echo "Không thấy file .app"; exit 1; }
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry NangFilm.ipa Payload)
+          ls -lh build/ipa/NangFilm.ipa
+    artifacts:
+      - build/ipa/NangFilm.ipa
+
+  ios-release:
+    name: iOS lên App Store (cần Apple Developer trả phí)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: NangFilm ASC
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.nangfilm.app
+    scripts:
+      - name: Cài thư viện
+        script: npm ci
+      - name: Chép app web và đồng bộ iOS
+        script: npm run web && npx cap sync ios
+      - name: Đánh số build
+        script: |
+          cd ios/App
+          agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0) + 1))
+      - name: Ký app
+        script: xcode-project use-profiles
+      - name: Build IPA
+        script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

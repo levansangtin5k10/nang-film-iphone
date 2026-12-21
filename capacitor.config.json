@@ -1,0 +1,27 @@
+{
+  "appId": "com.nangfilm.app",
+  "appName": "Nắng Film",
+  "webDir": "www",
+  "backgroundColor": "#181210",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Nắng Film",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#181210",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#181210",
+      "overlaysWebView": true
+    }
+  }
+}
