@@ -5,7 +5,7 @@
 //  3. Rung khi bấm chụp (Haptics), thanh trạng thái, màn hình chờ.
 // Chữ hiển thị viết tiếng Việt qua t(vi, en): bản tiếng Anh được đăng ký vào từ điển EN của index.html,
 // nên nút EN/VI của app dịch luôn cả chữ do file này thêm vào.
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Purchases, LOG_LEVEL } from '@revenuecat/purchases-capacitor';
 import { Media } from '@capacitor-community/media';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -45,6 +45,7 @@ if (native) {
   try { navigator.vibrate = () => { Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}); return true; }; } catch {}
   setupStore();
   setupSave();
+  setupRaw();
 }
 
 // ---------------- Mua trong app ----------------
@@ -219,4 +220,23 @@ async function shareFallback(data) {
     const { uri } = await Filesystem.writeFile({ path: name, data: data.split(',')[1], directory: Directory.Cache });
     await Share.share({ title: 'Nắng Film', files: [uri] });
   } catch (e) { if (!/cancel/i.test(e?.message || '')) toast(t('Chưa lưu được ảnh.', "Couldn't save the photo.")); }
+}
+
+// ---------------- Ảnh RAW (iOS: plugin NangRaw trong app, giải mã bằng Core Image) ----------------
+// index.html gọi Capacitor.Plugins.NangRaw.decode({ data, name, maxSide }) -> { path, width, height }.
+// Thêm: window.NFNative.pickRaw({ maxSide }) mở thư viện Ảnh lấy đúng file gốc (RAW không bị iOS đổi sang JPEG),
+// trả về { file, width, height, raw } (file là File JPEG đã rửa, hoặc ảnh gốc nếu không phải RAW), hoặc null khi bấm Hủy.
+function setupRaw() {
+  if (platform !== 'ios') return;
+  const NangRaw = registerPlugin('NangRaw');
+  try { window.Capacitor.Plugins.NangRaw = window.Capacitor.Plugins.NangRaw || NangRaw; } catch {}
+  const pickRaw = async (opts = {}) => {
+    const r = await NangRaw.pick({ maxSide: opts.maxSide || 0 });
+    if (!r || r.cancelled || !r.path) return null;
+    const blob = await (await fetch(Capacitor.convertFileSrc(r.path))).blob();
+    const name = r.raw ? (r.name || 'raw').replace(/\.[^.]+$/, '') + '.jpg' : (r.name || 'anh.jpg');
+    const file = new File([blob], name, { type: r.raw ? 'image/jpeg' : (blob.type || 'image/jpeg'), lastModified: Date.now() });
+    return { file, width: r.width, height: r.height, raw: !!r.raw };
+  };
+  window.NFNative = Object.assign(window.NFNative || {}, { raw: true, pickRaw });
 }
