@@ -5,6 +5,7 @@ import simd
 
 /// Ảnh gốc đã nằm trên GPU (16 bit mỗi kênh, Display P3), kèm mặt nạ người.
 final class Source: @unchecked Sendable {
+    let id = UUID()
     let texture: MTLTexture
     let headroom: Float               // RAW: phần sáng còn dư trên trắng, ảnh thường = 1
     var size: CGSize { CGSize(width: texture.width, height: texture.height) }
@@ -92,11 +93,11 @@ struct LayU { var cx, cy, cw, ch, px, py, pw, ph, pr, pg, pb, alpha, hasTop, has
 /// Tính một ảnh theo bộ thông số. Mỗi Renderer giữ bộ nhớ đệm riêng; dùng trên một luồng.
 final class Renderer {
     let gpu = GPU.shared
-    private struct Base { var geo: Geometry, src: ObjectIdentifier, tex, grid, tight, wide: MTLTexture }
+    private struct Base { var geo: Geometry, src: UUID, tex, grid, tight, wide: MTLTexture }
     private var bases: [Base] = []
     private var lut: MTLTexture?, lutKey: Params.LutKey?
-    private var face: MTLTexture?, faceKey: [[Float]]?, faceSrc: ObjectIdentifier?
-    private var prot: (geo: Geometry, src: ObjectIdentifier, map: Protect)?
+    private var face: MTLTexture?, faceKey: [[Float]]?, faceSrc: UUID?
+    private var prot: (geo: Geometry, src: UUID, map: Protect)?
     private var dust: (key: String, tex: MTLTexture)?
     private var top: (key: String, tex: MTLTexture?)?
     private lazy var white: MTLTexture = gpu.r8([255], 1, 1)!
@@ -105,7 +106,7 @@ final class Renderer {
     var plainFX = false                      // ảnh thu nhỏ: bỏ hạt và bụi
 
     private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, keep: Int) -> Base? {
-        let id = ObjectIdentifier(s)
+        let id = s.id
         if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g }) { let b = bases.remove(at: i); bases.append(b); return b }
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
         func geom(_ t: MTLTexture) { gpu.pass(cb, gpu.geo, to: t) { e in
@@ -165,7 +166,7 @@ final class Renderer {
     /// Dựng phần màu và hiệu ứng thân máy vào layer. Trả về false nếu thiếu bộ nhớ.
     @discardableResult
     func encode(_ cb: MTLCommandBuffer, _ s: Source, _ p: Params, maxSide: CGFloat, into old: Layer?, keepBases: Int = 2, shared: Bool = false, topMax: CGFloat = 4096) -> Layer? {
-        let g = Geometry(p, source: s.size, maxSide: maxSide), id = ObjectIdentifier(s)
+        let g = Geometry(p, source: s.size, maxSide: maxSide), id = s.id
         guard let b = base(cb, s, g, keep: keepBases), let lut = lutTexture(p) else { return nil }
         let photo: MTLTexture
         if let t = old?.photo, t.width == g.width, t.height == g.height { photo = t } else {

@@ -74,6 +74,9 @@ final class Editor {
     var photoRect = CGRect.zero                       // chỗ của ảnh trên màn hình, đơn vị point
     var format = Photo.Format(rawValue: UserDefaults.standard.string(forKey: "format") ?? "") ?? .heic { didSet { UserDefaults.standard.set(format.rawValue, forKey: "format") } }
 
+    /// Bản đọc cho giao diện: nối vào `rev` nên chip và nút tự vẽ lại sau mỗi lần chốt.
+    var now: Params { _ = rev; return p }
+
     // MARK: công cụ đang chọn
 
     var tools: [Tool] {
@@ -133,16 +136,17 @@ final class Editor {
 
     // MARK: mở ảnh
 
-    func open(_ url: URL, sample: Bool = false, restore: Params? = nil) {
+    func open(_ url: URL, sample: Bool = false, restore: Params? = nil, camera: String? = nil) {
         loadID += 1; let id = loadID
         busy = Photo.isRaw(url) ? "Đang rửa file RAW…" : "Đang mở ảnh…"; saved = nil
         Task {
             do {
                 let s = try await Task.detached(priority: .userInitiated) { try Photo.open(url) }.value
                 guard id == loadID else { return }
+                if !sample { Self.clean(keeping: url) }
                 source = s; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : nil
                 var q = restore ?? Params()
-                if restore == nil { q.use(camera: Catalog.cam(p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1 }
+                if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1 }
                 stage?.load(s)
                 let base = q
                 let r = await Task.detached(priority: .userInitiated) { () -> Params in
@@ -187,8 +191,12 @@ final class Editor {
     nonisolated static func keep(_ url: URL) throws -> URL {
         let fm = FileManager.default, ext = url.pathExtension.isEmpty ? "jpg" : url.pathExtension.lowercased(), out = folder.appendingPathComponent("anh-\(Int(Date().timeIntervalSince1970 * 1000)).\(ext)")
         try fm.copyItem(at: url, to: out)
-        for f in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.hasPrefix("anh-") && f.lastPathComponent != out.lastPathComponent { try? fm.removeItem(at: f) }
         return out
+    }
+    /// Dọn file gốc của các ảnh trước, chỉ gọi khi ảnh mới đã mở được.
+    nonisolated private static func clean(keeping u: URL) {
+        let fm = FileManager.default
+        for f in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.hasPrefix("anh-") && f.lastPathComponent != u.lastPathComponent { try? fm.removeItem(at: f) }
     }
     private struct Session: Codable { var file: String, p: Params }
     private func persist() {

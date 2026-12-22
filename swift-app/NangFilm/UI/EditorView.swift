@@ -6,12 +6,13 @@ struct EditorView: View {
     @State private var library = false
     @State private var files = false
     @State private var share = false
+    @State private var shoot = false
     @AppStorage("coach") private var coached = false
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Stage().overlay { StageOverlay() }.overlay(alignment: .bottom) { if m.isSample && m.busy == nil && m.hud == nil { cta } }
+            Stage().overlay { StageOverlay() }.overlay(alignment: .bottom) { if m.isSample && m.busy == nil && m.hud == nil && m.menu == nil { cta } }
                 .overlay { if !coached && m.hasPhoto && !m.isSample && m.busy == nil { Coach { withAnimation(.easeOut(duration: 0.25)) { coached = true } } } }
                 .padding(.horizontal, 6)
             Dock().frame(height: 236)
@@ -23,11 +24,13 @@ struct EditorView: View {
             let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
             if let k = try? Editor.keep(u) { m.open(k) } else { m.flash("Không đọc được file này.") }
         }
+        .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam in shoot = false; if let url { m.open(url, camera: cam) } } }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
         .onAppear {
             m.start()
             #if DEBUG
             Demo.run(m)
+            if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { try? await Task.sleep(for: .seconds(8)); Demo.source = m.source; shoot = true } }
             #endif
         }
     }
@@ -39,6 +42,7 @@ struct EditorView: View {
                 Button { files = true } label: { Label("Tệp, ảnh RAW", systemImage: "folder") }
             } label: { Image(systemName: "photo.badge.plus").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) } primaryAction: { library = true }
                 .accessibilityLabel("Mở ảnh")
+            Button { shoot = true } label: { Image(systemName: "camera.fill").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) }.accessibilityLabel("Chụp ảnh")
             Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward").font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 44) }.disabled(!m.canUndo).opacity(m.canUndo ? 1 : 0.3).accessibilityLabel("Hoàn tác")
             Spacer(minLength: 0)
             if m.isRaw { Text("RAW").font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 5).stroke(Theme.sun, lineWidth: 1) }.foregroundStyle(Theme.sun) }
@@ -144,6 +148,7 @@ struct ShareSheet: UIViewControllerRepresentable {
 #if DEBUG
 /// Cho máy giả lập: NF_TAB, NF_CAM, NF_PHOTO đặt sẵn màn hình cần chụp.
 @MainActor enum Demo {
+    static var source: Source?
     static func run(_ m: Editor) {
         let e = ProcessInfo.processInfo.environment
         if let f = e["NF_PHOTO"] { m.open(URL(fileURLWithPath: f)) }

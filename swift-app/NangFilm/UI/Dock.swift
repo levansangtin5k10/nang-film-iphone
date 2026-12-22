@@ -26,13 +26,13 @@ struct TabStrip: View {
                 HStack(spacing: 2) {
                     ForEach(Tab.allCases) { t in
                         let on = t == m.tab
-                        Button { Haptic.tick(); m.tab = t; m.syncLive(); withAnimation(.snappy) { sv.scrollTo(t, anchor: .center) } } label: {
+                        Button { Haptic.tick(); m.tab = t; m.syncLive() } label: {
                             VStack(spacing: 4) { Image(systemName: t.icon).font(.system(size: 18, weight: on ? .semibold : .regular)).frame(height: 22); Text(t.rawValue).font(.system(size: 11, weight: on ? .semibold : .medium)) }
                                 .foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.62)).frame(minWidth: 66, minHeight: 52).contentShape(Rectangle())
                         }.buttonStyle(.plain).id(t).accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }.padding(.horizontal, 8)
-            }
+            }.onAppear { sv.scrollTo(m.tab, anchor: .center) }.onChange(of: m.tab) { _, t in withAnimation(.snappy) { sv.scrollTo(t, anchor: .center) } }
         }.frame(height: 56)
     }
 }
@@ -91,9 +91,9 @@ struct ToolChips: View {
                 HStack(spacing: 7) {
                     if m.tab == .light { Button { m.auto() } label: { Chip(t: "Tự động", on: false, icon: "wand.and.stars") }.buttonStyle(.plain) }
                     ForEach(m.tools.filter { $0.id != "pop" || m.hasPerson }) { t in
-                        Button { m.pick(t); Haptic.tick() } label: { Chip(t: t.name, on: t == cur, dot: abs(m.p[keyPath: t.key]) > 0.005) }.buttonStyle(.plain).id(t.id)
+                        Button { m.pick(t); Haptic.tick() } label: { Chip(t: t.name, on: t == cur, dot: abs(m.now[keyPath: t.key]) > 0.005) }.buttonStyle(.plain).id(t.id)
                     }
-                    if m.tab == .cam { Button { m.edit { $0.date.toggle() } } label: { Chip(t: "In ngày", on: m.p.date) }.buttonStyle(.plain) }
+                    if m.tab == .cam { Button { m.edit { $0.date.toggle() } } label: { Chip(t: "In ngày", on: m.now.date) }.buttonStyle(.plain) }
                 }.padding(.horizontal, 14)
             }.onChange(of: cur?.id) { _, v in if let v { withAnimation(.snappy) { sv.scrollTo(v, anchor: .center) } } }
         }.frame(height: 36)
@@ -140,8 +140,8 @@ struct ToolPanel: View {
             ToolChips(); ToolSlider()
             HStack {
                 Text(hint).font(.system(size: 12.5)).opacity(0.6).lineLimit(2).multilineTextAlignment(.center)
-                if m.tab == .spot, m.rev >= 0, m.p.rex != 0 || m.p.rwm != 0 || m.p.rsat != 0 {
-                    Button { m.edit { $0.rinv.toggle() } } label: { Chip(t: "Bên ngoài", on: m.p.rinv) }.buttonStyle(.plain)
+                if m.tab == .spot, m.now.rex != 0 || m.now.rwm != 0 || m.now.rsat != 0 {
+                    Button { m.edit { $0.rinv.toggle() } } label: { Chip(t: "Bên ngoài", on: m.now.rinv) }.buttonStyle(.plain)
                     Button { m.edit { $0.rex = 0; $0.rwm = 0; $0.rsat = 0; $0.rinv = false } } label: { Chip(t: "Bỏ", on: false) }.buttonStyle(.plain)
                 }
             }.padding(.horizontal, 16).frame(minHeight: 34)
@@ -166,7 +166,7 @@ struct ColorPanel: View {
                 ForEach(hues.indices, id: \.self) { i in
                     Button { m.hue = i; m.syncLive(); Haptic.tick() } label: {
                         Circle().fill(Color(hue: hues[i].1 / 360, saturation: 0.72, brightness: 0.92)).frame(width: 27, height: 27).padding(4).overlay { Circle().strokeBorder(m.hue == i ? Theme.ink : .clear, lineWidth: 2) }
-                            .overlay(alignment: .bottom) { if m.p.qk[i] != 0 || m.p.qs[i] != 0 || m.p.ql[i] != 0 { Circle().fill(Theme.sun).frame(width: 5, height: 5).offset(y: 8) } }.frame(maxWidth: .infinity, minHeight: 44)
+                            .overlay(alignment: .bottom) { if m.now.qk[i] != 0 || m.now.qs[i] != 0 || m.now.ql[i] != 0 { Circle().fill(Theme.sun).frame(width: 5, height: 5).offset(y: 8) } }.frame(maxWidth: .infinity, minHeight: 44)
                     }.buttonStyle(.plain).accessibilityLabel(hues[i].0).accessibilityAddTraits(m.hue == i ? .isSelected : [])
                 }
             }.padding(.horizontal, 12)
@@ -182,14 +182,14 @@ struct CropPanel: View {
         VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
                 Button { m.edit { $0.turn = ($0.turn + 1) % 4; $0.cx = 0; $0.cy = 0 } } label: { Chip(t: "Xoay", on: false, icon: "rotate.right") }
-                Button { m.edit { $0.flip.toggle() } } label: { Chip(t: "Lật", on: m.p.flip, icon: "arrow.left.and.right.righttriangle.left.righttriangle.right") }
+                Button { m.edit { $0.flip.toggle() } } label: { Chip(t: "Lật", on: m.now.flip, icon: "arrow.left.and.right.righttriangle.left.righttriangle.right") }
                 Button { m.edit { $0.ang = 0; $0.cz = 1; $0.cx = 0; $0.cy = 0; $0.ratio = 0; $0.turn = 0; $0.flip = false } } label: { Chip(t: "Đặt lại", on: false) }
             }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
-                ForEach(Ratio.all.indices, id: \.self) { i in Button { m.edit { $0.ratio = i; $0.cx = 0; $0.cy = 0 } } label: { Chip(t: Ratio.all[i].name, on: m.p.ratio == i) } }
+                ForEach(Ratio.all.indices, id: \.self) { i in Button { m.edit { $0.ratio = i; $0.cx = 0; $0.cy = 0 } } label: { Chip(t: Ratio.all[i].name, on: m.now.ratio == i) } }
             }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
             ToolSlider()
-            Text("Kéo để dời khung, chụm để cắt gần, xoay hai ngón để chỉnh nghiêng.").font(.system(size: 12)).opacity(0.6)
+            Text("Kéo để dời khung, chụm để cắt gần, xoay hai ngón để chỉnh nghiêng.").font(.system(size: 12)).opacity(0.6).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 16)
         }
     }
 }
@@ -202,13 +202,13 @@ struct FramePanel: View {
         let _ = m.rev
         VStack(spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
-                ForEach(Overlay.frames.indices, id: \.self) { i in Button { m.edit { $0.frame = i } } label: { Chip(t: Overlay.frames[i], on: m.p.frame == i) } }
+                ForEach(Overlay.frames.indices, id: \.self) { i in Button { m.edit { $0.frame = i } } label: { Chip(t: Overlay.frames[i], on: m.now.frame == i) } }
             }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
-                Button { m.edit(fade: false) { $0.date.toggle() } } label: { Chip(t: "In ngày", on: m.p.date, icon: "calendar") }
-                if m.p.date { ForEach(0..<3, id: \.self) { i in Button { m.edit(fade: false) { $0.ds = i } } label: { Chip(t: ["Cam", "Đỏ", "Trắng"][i], on: m.p.ds == i) } } }
+                Button { m.edit(fade: false) { $0.date.toggle() } } label: { Chip(t: "In ngày", on: m.now.date, icon: "calendar") }
+                if m.now.date { ForEach(0..<3, id: \.self) { i in Button { m.edit(fade: false) { $0.ds = i } } label: { Chip(t: ["Cam", "Đỏ", "Trắng"][i], on: m.now.ds == i) } } }
             }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
-            if m.p.frame == 2 {
+            if m.now.frame == 2 {
                 TextField("Viết chú thích dưới ảnh", text: $cap).focused($typing).submitLabel(.done).padding(.horizontal, 14).frame(height: 42).background(Theme.up.opacity(0.4), in: RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 14)
                     .onChange(of: cap) { _, v in let c = String(v.prefix(40)); if c != m.p.cap { m.p.cap = c; m.stage?.changed(final: true) } }.onSubmit { m.commit() }.onAppear { cap = m.p.cap }
             }

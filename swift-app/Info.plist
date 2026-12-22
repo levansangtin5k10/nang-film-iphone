@@ -3,6 +3,7 @@
 <plist version="1.0"><dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<key>NSCameraUsageDescription</key><string>Nắng Film dùng máy ảnh để bạn chụp ảnh film ngay trong app. Ảnh chỉ nằm trên máy của bạn.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>Nắng Film cần quyền này để lưu ảnh bạn vừa chỉnh vào thư viện Ảnh.</string>
 	<key>UILaunchScreen</key><dict/>
 </dict></plist>
