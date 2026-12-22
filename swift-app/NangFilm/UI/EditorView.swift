@@ -195,7 +195,10 @@ struct ShareSheet: UIViewControllerRepresentable {
             if let c = e["NF_CAM"] { m.choose(c) }
             if m.tab == .spot { m.edit { $0.rex = 0.5; $0.rx = 0.4; $0.ry = 0.4; $0.rr = 0.5 } }
             if m.tab == .blur { m.focus(at: CGPoint(x: 0.5, y: 0.4)); try? await Task.sleep(for: .seconds(3)) }
-            if e["NF_BEAUTY"] != nil { m.beautify() }
+            if e["NF_BEAUTY"] != nil {
+                for _ in 0..<40 where m.busy != nil || m.source == nil { try? await Task.sleep(for: .milliseconds(250)) }
+                m.beautify(); print("NF_BEAUTY", m.beautyTurn)
+            }
             if e["NF_DAY"] != nil { m.edit { $0.day = 946_684_800 }; m.dating = true }
             if e["NF_MENU"] != nil { m.menu = 3 }
             if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
