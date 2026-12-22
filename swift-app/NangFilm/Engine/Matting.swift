@@ -14,10 +14,12 @@ enum Matting {
         let n = w * h, r = 2, area: Float = 25, k = Float(max(w, h)) / Float(side)
         // chắc chắn là chủ thể, chắc chắn là phông, còn lại là dải viền phải giải
         let inside = distance(w, h) { mask[$0] <= 0.6 }, outside = distance(w, h) { mask[$0] > 0.3 }
+        // vùng mặt nạ lưỡng lự nhưng nằm sâu trong lòng chủ thể (cánh hoa lốm đốm, áo hoa văn) vẫn là chủ thể
+        let deep = distance(w, h) { mask[$0] <= 0.35 }
         let rin = max(3, 8 * k), rout = max(2, 4 * k)
         var x = mask, open = [Bool](repeating: false, count: n), box = (x0: w, y0: h, x1: -1, y1: -1)
         for i in 0..<n {
-            if inside[i] > rin { x[i] = 1 } else if outside[i] > rout { x[i] = 0 } else {
+            if inside[i] > rin || deep[i] > rin * 2.2 { x[i] = 1 } else if outside[i] > rout { x[i] = 0 } else {
                 open[i] = true; let u = i % w, v = i / w
                 box = (min(box.x0, u), min(box.y0, v), max(box.x1, u), max(box.y1, v))
             }
