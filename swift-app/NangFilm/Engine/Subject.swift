@@ -15,8 +15,14 @@ final class Subject: @unchecked Sendable {
     private(set) var auto: [Int] = []
     private(set) var depth: MTLTexture?
     private var depthPx: [Float] = [], dw = 0, dh = 0
-    private var labels: [UInt8] = [], lw = 0, lh = 0
-    private var handler: VNImageRequestHandler?, found: VNInstanceMaskObservation?
+    private struct Labels {
+        var v: [UInt8] = [], w = 0, h = 0
+        func at(_ x: CGFloat, _ y: CGFloat) -> Int { v.isEmpty ? 0 : Int(v[min(h - 1, max(0, Int(y * CGFloat(h)))) * w + min(w - 1, max(0, Int(x * CGFloat(w))))]) }
+    }
+    private var things = Labels(), people = Labels()
+    private var handler: VNImageRequestHandler?, found: VNInstanceMaskObservation?, folk: VNInstanceMaskObservation?
+    private var whole: [Int: [Int]] = [:]     // vật -> những người mà nó chỉ mới tách được một phần
+    private static let human = 100            // số từ 100 trở lên là người trong "folk"
     private var person: MTLTexture?, personFoot: Float = 2
     private var mattes: [[Int]: Matte] = [:]
     private let lock = NSLock()
@@ -26,40 +32,70 @@ final class Subject: @unchecked Sendable {
         readDepth(s)
         if let cg = Photo.cgImage(s.texture, maxSide: 2048) {
             let h = VNImageRequestHandler(cgImage: cg, options: [:]), q = VNGenerateForegroundInstanceMaskRequest()
+            let pq = VNGeneratePersonInstanceMaskRequest(), aq = VNRecognizeAnimalsRequest()
             do { try h.perform([q]) } catch { print("Tách chủ thể:", error.localizedDescription) }
-            if let o = q.results?.first, !o.allInstances.isEmpty { handler = h; found = o; readLabels(o); auto = choose(o, s.scene) }
+            do { try h.perform([aq]) } catch { print("Tìm thú cưng:", error.localizedDescription) }
+            if s.scene.hasPerson { do { try h.perform([pq]) } catch { print("Tách từng người:", error.localizedDescription) } }
+            if let o = pq.results?.first, !o.allInstances.isEmpty { handler = h; folk = o; people = Subject.labels(o) }
+            if let o = q.results?.first, !o.allInstances.isEmpty {
+                handler = h; found = o; things = Subject.labels(o); link()
+                auto = choose(o, s.scene, (aq.results ?? []).map { let b = $0.boundingBox; return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height) })
+            }
         }
         if auto.isEmpty && s.scene.hasPerson, let t = s.maskTexture {
             person = t; personFoot = Subject.foot(256, 256) { s.scene.mask[$0] }
         }
     }
 
-    private func readLabels(_ o: VNInstanceMaskObservation) {
+    private static func labels(_ o: VNInstanceMaskObservation) -> Labels {
         let pb = o.instanceMask; CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
-        lw = CVPixelBufferGetWidth(pb); lh = CVPixelBufferGetHeight(pb); labels = [UInt8](repeating: 0, count: lw * lh)
-        let rb = CVPixelBufferGetBytesPerRow(pb), d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self)
-        for y in 0..<lh { for x in 0..<lw { labels[y * lw + x] = d[y * rb + x] } }
+        let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), rb = CVPixelBufferGetBytesPerRow(pb)
+        var l = Labels(v: [UInt8](repeating: 0, count: w * h), w: w, h: h)
+        let d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self)
+        for y in 0..<h { for x in 0..<w { l.v[y * w + x] = d[y * rb + x] } }
+        return l
     }
 
-    /// Có người thì giữ nét người chính, không thì vật lớn nhất. Người nhỏ ở xa được làm mờ cùng phông.
-    private func choose(_ o: VNInstanceMaskObservation, _ s: Scene) -> [Int] {
-        var area = [Int: Double](), human = [Int: Double]()
-        for y in 0..<lh { for x in 0..<lw {
-            let l = Int(labels[y * lw + x]); if l == 0 { continue }
-            area[l, default: 0] += 1
-            if s.hasPerson && s.maskAt((CGFloat(x) + 0.5) / CGFloat(lw), (CGFloat(y) + 0.5) / CGFloat(lh)) > 0.5 { human[l, default: 0] += 1 }
+    /// Mặt nạ vật thể đôi khi chỉ có một phần người (mất thân trên). Ghi lại để ghép cho đủ cả người.
+    private func link() {
+        if people.v.isEmpty { return }
+        var size = [Int: Int](), both = [Int: [Int: Int]]()
+        for y in 0..<people.h { for x in 0..<people.w {
+            let p = Int(people.v[y * people.w + x]); if p == 0 { continue }
+            size[p, default: 0] += 1
+            let t = things.at((CGFloat(x) + 0.5) / CGFloat(people.w), (CGFloat(y) + 0.5) / CGFloat(people.h))
+            if t > 0 { both[p, default: [:]][t, default: 0] += 1 }
         } }
-        let score = s.hasPerson && !human.isEmpty ? human : area, top = score.values.max() ?? 0
-        if top < Double(lw * lh) * 0.004 { return [] }
+        for (p, b) in both { for (t, n) in b where Double(n) > Double(size[p] ?? 1) * 0.25 { whole[t, default: []].append(p) } }
+    }
+
+    /// Giữ nét người chính và thú cưng, không có thì vật lớn nhất. Người nhỏ ở xa được làm mờ cùng phông.
+    private func choose(_ o: VNInstanceMaskObservation, _ s: Scene, _ pets: [CGRect]) -> [Int] {
+        var area = [Int: Double](), alive = [Int: Double](), pet = [Int: Double]()
+        for y in 0..<things.h { for x in 0..<things.w {
+            let l = Int(things.v[y * things.w + x]); if l == 0 { continue }
+            let p = CGPoint(x: (CGFloat(x) + 0.5) / CGFloat(things.w), y: (CGFloat(y) + 0.5) / CGFloat(things.h))
+            area[l, default: 0] += 1
+            if pets.contains(where: { $0.contains(p) }) { pet[l, default: 0] += 1 }
+            else if s.hasPerson && s.maskAt(p.x, p.y) > 0.5 { alive[l, default: 0] += 1 }
+        } }
+        for (l, n) in pet where n > (area[l] ?? 0) * 0.6 { alive[l, default: 0] += n }
+        let score = alive.isEmpty ? area : alive, top = score.values.max() ?? 0
+        if top < Double(things.w * things.h) * 0.004 { return [] }
         return o.allInstances.filter { score[$0, default: 0] > top * 0.35 }.sorted()
     }
 
     /// Vật nằm dưới điểm chạm, tính theo ảnh gốc. nil = chạm vào phông.
     func instance(at p: CGPoint) -> Int? {
-        if labels.isEmpty { return nil }
-        let x = Int(p.x * CGFloat(lw)), y = Int(p.y * CGFloat(lh)); var n = [Int: Int]()
-        for v in max(0, y - 2)...max(0, min(lh - 1, y + 2)) where v < lh { for u in max(0, x - 2)...max(0, min(lw - 1, x + 2)) where u < lw { let l = Int(labels[v * lw + u]); if l > 0 { n[l, default: 0] += 1 } } }
-        return n.max { $0.value < $1.value }?.key
+        func near(_ l: Labels) -> Int? {
+            if l.v.isEmpty { return nil }
+            var n = [Int: Int]()
+            for v in -2...2 { for u in -2...2 { let i = l.at(p.x + CGFloat(u) / CGFloat(l.w), p.y + CGFloat(v) / CGFloat(l.h)); if i > 0 { n[i, default: 0] += 1 } } }
+            return n.max { $0.value < $1.value }?.key
+        }
+        if let t = near(things) { return t }
+        guard let q = near(people) else { return nil }
+        return whole.first { $0.value.contains(q) }?.key ?? q + Subject.human
     }
     func depth(at p: CGPoint) -> Float {
         if depthPx.isEmpty { return 0 }
@@ -71,15 +107,22 @@ final class Subject: @unchecked Sendable {
         let ids = pick.isEmpty ? auto : pick
         if let m = mattes[ids] { return m }
         var m: Matte?
-        if let o = found, let h = handler, !ids.isEmpty, let pb = try? o.generateScaledMaskForImage(forInstances: IndexSet(ids), from: h) {
-            CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
-            let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), rb = CVPixelBufferGetBytesPerRow(pb) / 4
-            let d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: Float32.self)
-            var a = [UInt8](repeating: 0, count: w * h)
-            a.withUnsafeMutableBufferPointer { q in for y in 0..<h { for x in 0..<w { q[y * w + x] = UInt8(max(0, min(1, d[y * rb + x])) * 255) } } }
-            if let t = GPU.shared.r8(a, w, h) {
+        if let hd = handler, !ids.isEmpty {
+            var a: [UInt8] = [], w = 0, h = 0
+            func add(_ o: VNInstanceMaskObservation?, _ n: IndexSet) {
+                guard let o, !n.isEmpty, let pb = try? o.generateScaledMaskForImage(forInstances: n, from: hd) else { return }
+                CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+                let ww = CVPixelBufferGetWidth(pb), hh = CVPixelBufferGetHeight(pb), rb = CVPixelBufferGetBytesPerRow(pb) / 4
+                if a.isEmpty { w = ww; h = hh; a = [UInt8](repeating: 0, count: w * h) } else if ww != w || hh != h { return }
+                let d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: Float32.self)
+                a.withUnsafeMutableBufferPointer { q in for y in 0..<h { for x in 0..<w { q[y * w + x] = max(q[y * w + x], UInt8(max(0, min(1, d[y * rb + x])) * 255)) } } }
+            }
+            let t = ids.filter { $0 < Subject.human }
+            add(found, IndexSet(t))
+            add(folk, IndexSet(ids.filter { $0 > Subject.human }.map { $0 - Subject.human } + t.flatMap { whole[$0] ?? [] }))
+            if !a.isEmpty, let tx = GPU.shared.r8(a, w, h) {
                 let f = Subject.foot(w, h) { Float(a[$0]) / 255 }
-                m = Matte(texture: t, foot: f, depth: mean(ids))
+                m = Matte(texture: tx, foot: f, depth: mean(ids))
             }
         } else if let t = person { m = Matte(texture: t, foot: personFoot, depth: 1) }
         if let m { mattes[ids] = m }
@@ -87,9 +130,11 @@ final class Subject: @unchecked Sendable {
     }
 
     private func mean(_ ids: [Int]) -> Float {
-        if depthPx.isEmpty || labels.isEmpty { return 1 }
+        if depthPx.isEmpty { return 1 }
         var v: [Float] = []
-        for y in 0..<lh { for x in 0..<lw where ids.contains(Int(labels[y * lw + x])) { v.append(depth(at: CGPoint(x: (CGFloat(x) + 0.5) / CGFloat(lw), y: (CGFloat(y) + 0.5) / CGFloat(lh)))) } }
+        for (l, base) in [(things, 0), (people, Subject.human)] {
+            for y in 0..<l.h { for x in 0..<l.w where l.v[y * l.w + x] > 0 && ids.contains(Int(l.v[y * l.w + x]) + base) { v.append(depth(at: CGPoint(x: (CGFloat(x) + 0.5) / CGFloat(l.w), y: (CGFloat(y) + 0.5) / CGFloat(l.h)))) } }
+        }
         return v.isEmpty ? 1 : v.sorted()[v.count / 2]
     }
 
