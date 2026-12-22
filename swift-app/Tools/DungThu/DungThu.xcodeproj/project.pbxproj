@@ -1,0 +1,20 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1; classes = {}; objectVersion = 77;
+	objects = {
+		B00000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1640;}; buildConfigurationList = B00000000000000000000010; developmentRegion = vi; hasScannedForEncodings = 0; knownRegions = (vi, en, Base); mainGroup = B00000000000000000000002; preferredProjectObjectVersion = 77; productRefGroup = B00000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (B00000000000000000000004);};
+		B00000000000000000000002 = {isa = PBXGroup; children = (B00000000000000000000005, B00000000000000000000003); sourceTree = "<group>";};
+		B00000000000000000000003 = {isa = PBXGroup; children = (B00000000000000000000006); name = Products; sourceTree = "<group>";};
+		B00000000000000000000005 = {isa = PBXFileSystemSynchronizedRootGroup; path = Tay; sourceTree = "<group>";};
+		B00000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Tay.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		B00000000000000000000004 = {isa = PBXNativeTarget; buildConfigurationList = B00000000000000000000011; buildPhases = (B00000000000000000000007, B00000000000000000000008, B00000000000000000000009); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (B00000000000000000000005); name = Tay; productName = Tay; productReference = B00000000000000000000006; productType = "com.apple.product-type.bundle.ui-testing";};
+		B00000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		B00000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		B00000000000000000000009 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		B00000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (B00000000000000000000012); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
+		B00000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (B00000000000000000000014); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
+		B00000000000000000000012 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; ONLY_ACTIVE_ARCH = YES; }; name = Debug;};
+		B00000000000000000000014 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Manual; CODE_SIGN_IDENTITY = "-"; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.nangfilm.swift.tay; PRODUCT_NAME = Tay; USES_XCTRUNNER = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"); }; name = Debug;};
+	};
+	rootObject = B00000000000000000000001;
+}

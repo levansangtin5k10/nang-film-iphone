@@ -1,0 +1,85 @@
+import XCTest
+
+/// Dùng app như người thật trên iPhone giả lập: mở ảnh, bấm Tự động, chọn màu film, xóa phông, lưu.
+/// Mỗi bước chụp một màn hình vào thư mục NF_OUT.
+final class Tay: XCTestCase {
+    private var app: XCUIApplication!
+    private var out = "/tmp/tay", name = "", step = 0
+
+    override func setUp() {
+        continueAfterFailure = true
+        app = XCUIApplication(bundleIdentifier: "com.nangfilm.swift")
+        out = ProcessInfo.processInfo.environment["NF_OUT"] ?? out
+    }
+
+    private func shot(_ t: String) {
+        step += 1
+        let u = URL(fileURLWithPath: "\(out)/\(name)_\(step)\(t).png")
+        do { try XCUIScreen.main.screenshot().pngRepresentation.write(to: u) } catch { print("TAY LOI ghi", error) }
+    }
+    private func note(_ s: String) { print("TAY", name, s) }
+
+    /// App rảnh khi nút Lưu bấm được.
+    private func idle(_ seconds: Double = 60) {
+        let b = app.buttons["Lưu"], end = Date().addingTimeInterval(seconds)
+        while Date() < end { if b.exists && b.isEnabled { break }; usleep(300_000) }
+        if Date() >= end { note("LOI: chờ quá \(Int(seconds)) giây") }
+        usleep(900_000)
+    }
+    private func press(_ label: String) {
+        let b = app.buttons[label].firstMatch
+        if !b.waitForExistence(timeout: 6) { note("LOI: không thấy nút \(label)"); return }
+        if !b.isHittable {
+            // nút nằm ngoài màn hình: vuốt dải chứa nó
+            let row = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: b.frame.midY))
+            for _ in 0..<8 where !b.isHittable {
+                let d: CGFloat = b.frame.midX > app.frame.midX ? -170 : 170
+                row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0)))
+            }
+        }
+        b.tap()
+    }
+    private func start(_ photo: String?) {
+        app.terminate(); app.launchEnvironment = photo.map { ["NF_PHOTO": $0] } ?? [:]
+        app.launch(); idle()
+        let c = app.buttons["Bắt đầu"]; if c.waitForExistence(timeout: 3) { shot("huongdan"); c.tap() }
+    }
+    private func dial(_ dx: CGFloat) {
+        let d = app.descendants(matching: .any)["Độ xóa"].firstMatch
+        let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value BEGINSWITH 'f/'", "Độ xóa")).firstMatch
+        let e = all.exists ? all : d
+        if !e.exists { note("LOI: không thấy thước mở khẩu"); return }
+        let c = e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        c.press(forDuration: 0.1, thenDragTo: c.withOffset(CGVector(dx: dx, dy: 0)))
+    }
+
+    private func run(_ n: String, photo: String?, auto: Int, look: String?, lens: String, open: CGFloat, focus: CGVector?) {
+        name = n; step = 0; start(photo); shot("mo")
+        for _ in 0..<auto { press("Tự động"); usleep(400_000); idle() }
+        shot("tudong")
+        if let look { press("Film"); usleep(700_000); press(look); sleep(1); shot("film") }
+        press("Xóa phông"); sleep(1)
+        for _ in 0..<40 where app.staticTexts["Đang đo xa gần…"].exists { sleep(1) }
+        let t0 = Date(); press(lens); sleep(2); note("đổi ống kính \(String(format: "%.1f", Date().timeIntervalSince(t0))) giây")
+        shot("ongkinh")
+        dial(open); sleep(2); shot("mokhau")
+        if let focus { app.coordinate(withNormalizedOffset: focus).tap(); sleep(4); shot("laynet") }
+        press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+        if ok.waitForExistence(timeout: 90) { note(ok.label) } else { note("LOI: không thấy báo đã lưu") }
+        shot("luu")
+    }
+
+    /// Mở ảnh qua đúng bảng chọn ảnh của iPhone.
+    func test1ThuVien() {
+        name = "0thuvien"; step = 0; start(nil); shot("anhmau")
+        press("Mở ảnh"); sleep(5); shot("bangchon")
+        let img = app.scrollViews.images.firstMatch.exists ? app.scrollViews.images.firstMatch : app.images.matching(NSPredicate(format: "label CONTAINS 'hoto' OR label CONTAINS 'nh,'")).firstMatch
+        if img.waitForExistence(timeout: 10) { img.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3); idle() } else { note("LOI: không thấy ảnh trong bảng chọn") }
+        let c = app.buttons["Bắt đầu"]; if c.waitForExistence(timeout: 3) { c.tap() }
+        shot("damo")
+    }
+    func test2CaPhe() { run("1caphe", photo: "/tmp/anh/caphe0.jpg", auto: 1, look: nil, lens: "Tròn mềm", open: -90, focus: nil) }
+    func test3PhoDem() { run("2phodem", photo: "/tmp/anh/pho0.jpg", auto: 1, look: "Điện Ảnh 50", lens: "Bong bóng", open: -110, focus: CGVector(dx: 0.33, dy: 0.42)) }
+    func test4BeGai() { run("3begai", photo: "/tmp/anh/danglong1.jpg", auto: 1, look: "Chân Dung", lens: "Xoáy", open: -110, focus: CGVector(dx: 0.55, dy: 0.32)) }
+    func test5QuyOng() { run("4quyong", photo: "/tmp/anh/caphe1.jpg", auto: 2, look: nil, lens: "Điện ảnh", open: -60, focus: nil) }
+}
