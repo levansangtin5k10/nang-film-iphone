@@ -228,7 +228,7 @@ enum Auto {
     /// Những kiểu film hợp với từng loại ảnh, hợp nhất đứng đầu: (film, độ đậm, chất âm bản).
     static func recipes(_ m: Mood) -> [(look: String, amt: Float, neg: Float)] {
         switch m {
-        case .night: [("dienanh50", 0.8, 0.35), ("chieu", 0.75, 0.35), ("dem800", 0.7, 0.4)]
+        case .night: [("dem800", 0.7, 0.4), ("dienanh50", 0.8, 0.35), ("chieu", 0.75, 0.35)]
         case .golden: [("chieu", 0.95, 0.4), ("hophach", 0.7, 0.4), ("vang200", 0.8, 0.35)]
         case .person: [("chieu", 0.7, 0.3), ("chandung", 0.9, 0.25), ("dienanh50", 0.85, 0.3)]
         case .sky: [("chieu", 0.9, 0.4), ("he98", 0.65, 0.3), ("duongban", 0.6, 0.3)]

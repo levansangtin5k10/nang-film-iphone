@@ -33,6 +33,10 @@ enum Matting {
             } }
             let cells = near.indices.filter { near[$0] }
             solve(&x, I, open, cells, w, r, area)
+            // càng xa mặt nạ càng khó là chủ thể: khe tối của phông dính vào tóc thì bỏ dần
+            for i in 0..<n where open[i] && outside[i] > 0 {
+                let t = max(0, min(1, (outside[i] - 1.5 * k) / (rout - 1.5 * k))); x[i] *= 1 - t * t * (3 - 2 * t)
+            }
             attach(&x, open, w, h)
             fit(x, I, cells, w, r, area, &out)
         }
@@ -95,7 +99,7 @@ enum Matting {
         var k = 0
         while k < Q.count {
             let i = Q[k], u = i % w, v = i / w; k += 1
-            func go(_ j: Int) { if !on[j] && x[j] > 0.3 { on[j] = true; Q.append(j) } }
+            func go(_ j: Int) { if !on[j] && x[j] > 0.4 { on[j] = true; Q.append(j) } }
             if u > 0 { go(i - 1) }; if u < w - 1 { go(i + 1) }; if v > 0 { go(i - w) }; if v < h - 1 { go(i + w) }
         }
         for i in x.indices where open[i] && !on[i] && x[i] > 0.3 { x[i] = 0 }

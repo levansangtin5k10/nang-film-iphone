@@ -228,7 +228,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float S0 = amt > 0. ? .62 : .97, W = max(S0 + .45, exp2(E + u.hi * 1.5 * (u.hi < 0. ? .25 : 1.)) * u.headroom), m = max(l.r, max(l.g, l.b));
         if (m > S0) {
             float a = (W - S0) / (1. - S0) - 1., t0 = min(1., (m - S0) / (W - S0)), nm = S0 + (1. - S0) * t0 * (1. + a) / (1. + a * t0);
-            l = mix(l * nm / m, float3(nm), .35 * max(0., m - 1.) / (m + .2));
+            float d1 = max(0., m - .8);      // ngả trắng từ từ, đèn xanh dương đậm vẫn giữ màu
+            l = mix(l * nm / m, float3(nm), .35 * d1 * d1 / (d1 + .3) / (m + .2) * smoothstep(0., .22, dot(l, L) / m));
         }
     }
     q = pow(clamp(l, 0., 1.), float3(1. / 2.2));
