@@ -182,7 +182,7 @@ final class Renderer {
     }
 
     private struct Defocus { let w, h: Int, coc, back, lens, fill: MTLTexture }
-    private var work: Defocus?
+    private var work: Defocus?, spots: [SIMD4<Float>] = [], spotsOf = 0
     /// Làm mờ phông. Trả về ảnh cùng cỡ với `raw`.
     private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?) -> MTLTexture? {
         let sub = s.focusSubject(), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
@@ -195,13 +195,14 @@ final class Renderer {
         // chưa thấy chủ thể thì lấy nét ở giữa ảnh
         let at = point ? g.fromSource(CGFloat(f.bx), CGFloat(f.by)) : CGPoint(x: 0.5, y: 0.5)
         let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? sub.middle
+        let lens = Lens.at(f.bl); if spots.isEmpty || spotsOf != f.bl { spots = lens.samples(); spotsOf = f.bl }
         // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
         let zoom = Double(max(1, min(3, 1 / max(g.span.width, g.span.height))))
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
-        u += [Float(w), Float(h), Float(Double(min(w, h)) * 0.05 * zoom) * powf(f.bo, 1.3), f.boh, m == nil ? 0 : 1, sub.depth == nil ? 0 : 1, d0, m?.foot ?? 2, Float(at.x), Float(at.y), m == nil ? 1 : 0, s.headroom]
+        u += [Float(w), Float(h), Float(Double(min(w, h)) * 0.05 * zoom) * powf(f.bo, 1.3) * lens.size, f.boh * lens.glow, m == nil ? 0 : 1, sub.depth == nil ? 0 : 1, d0, m?.foot ?? 2, Float(at.x), Float(at.y), m == nil ? 1 : 0, s.headroom, Float(spots.count), lens.eye]
         func go(_ p: MTLRenderPipelineState, _ to: MTLTexture, _ T: [MTLTexture]) {
             gpu.pass(cb, p, to: to) { e in
-                e.setFragmentBytes(&u, length: u.count * 4, index: 0); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }
+                e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentBytes(spots, length: spots.count * 16, index: 1); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }
                 e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             }
         }

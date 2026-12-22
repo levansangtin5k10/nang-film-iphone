@@ -29,6 +29,10 @@ for f in sorted(os.listdir(a)):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6)})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo1.png', 'cam': 'nang', 'auto': True, 'p': {'dust': 0, 'bo': .6, 'date': False}, 'matte': f'{o}/{n}_matte.png'})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
+for i in range(1, 7):
+    # từng ống kính của mục Xóa phông
+    for n in ('danglong0', 'pho0', 'pho1'):
+        if os.path.exists(f'{a}/{n}.jpg'): J.append({'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ong{i}.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.75, bl=i)})
 for f in sorted(os.listdir(a)):
     # lưu đủ độ phân giải, có ngày và có xoay nghiêng
     n, e = os.path.splitext(f)

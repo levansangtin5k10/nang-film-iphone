@@ -22,6 +22,7 @@ struct Params: Codable, Equatable {
     var rx: Float = 0.5, ry: Float = 0.45, rr: Float = 0, rex: Float = 0, rwm: Float = 0, rsat: Float = 0, rinv = false
     // xóa phông: độ mờ, đốm sáng, vật được chọn, điểm nét theo ảnh gốc (-1 = theo chủ thể)
     var bo: Float = 0, boh: Float = 0.5, bs: [Int] = [], bx: Float = -1, by: Float = -1
+    var bl = 0                   // ống kính, xem Lens
     // cắt
     var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
     // từng màu, đường cong, tông màu
@@ -31,8 +32,8 @@ struct Params: Codable, Equatable {
     // mặt người: tâm, bán kính, bù sáng, mắt và miệng
     var fcg: [[Float]] = []
 
-    var focus: Focus? { bo > 0.005 ? Focus(bo: bo, boh: boh, bs: bs, bx: bx, by: by) : nil }
-    struct Focus: Equatable { var bo, boh: Float, bs: [Int], bx, by: Float }
+    var focus: Focus? { bo > 0.005 ? Focus(bo: bo, boh: boh, bs: bs, bx: bx, by: by, bl: bl) : nil }
+    struct Focus: Equatable { var bo, boh: Float, bs: [Int], bx, by: Float, bl: Int }
 
     /// Đọc bài lưu từ bản app cũ hơn: thông số nào chưa có thì lấy mặc định.
     static func restore(_ o: [String: Any]) -> Params? {

@@ -10,6 +10,7 @@ struct Dock: View {
                 case .crop: CropPanel()
                 case .frame: FramePanel()
                 case .color: ColorPanel()
+                case .blur: LensPanel()
                 default: ToolPanel()
                 }
             }.frame(maxHeight: .infinity, alignment: .center).disabled(!m.hasPhoto || m.busy != nil)
@@ -140,7 +141,6 @@ struct ToolPanel: View {
             ToolChips(); ToolSlider()
             HStack {
                 Text(hint).font(.system(size: 12.5)).opacity(0.6).lineLimit(2).multilineTextAlignment(.center)
-                if m.tab == .blur, m.now.bx >= 0 || !m.now.bs.isEmpty { Button { m.focusAuto() } label: { Chip(t: "Tự chọn", on: false) }.buttonStyle(.plain) }
                 if m.tab == .spot, m.now.rex != 0 || m.now.rwm != 0 || m.now.rsat != 0 {
                     Button { m.edit { $0.rinv.toggle() } } label: { Chip(t: "Bên ngoài", on: m.now.rinv) }.buttonStyle(.plain)
                     Button { m.edit { $0.rex = 0; $0.rwm = 0; $0.rsat = 0; $0.rinv = false } } label: { Chip(t: "Bỏ", on: false) }.buttonStyle(.plain)
@@ -151,7 +151,6 @@ struct ToolPanel: View {
     private var hint: String {
         switch m.tab {
         case .spot: "Chạm vào ảnh để đặt vùng sáng, chụm để đổi cỡ."
-        case .blur: m.subject.map { $0.hasSubject ? "Kéo ngang trên ảnh để làm mờ. Chạm vào người hay vật muốn giữ nét." : "Không thấy chủ thể rõ. Chạm vào chỗ muốn giữ nét." } ?? "Đang tìm chủ thể…"
         case .skin: m.hasPerson ? "Chỉ tác động lên da, giữ mắt, môi và lỗ chân lông." : "Ảnh này không thấy người."
         default: "Vuốt ngang trên ảnh để chỉnh, vuốt dọc để đổi công cụ."
         }

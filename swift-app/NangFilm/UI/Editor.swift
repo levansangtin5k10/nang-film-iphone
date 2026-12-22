@@ -29,7 +29,7 @@ enum Tab: String, CaseIterable, Identifiable {
                       Tool(id: "sat", name: "Độ đậm màu", icon: "paintpalette", key: \.sat, lo: -1), Tool(id: "wh", name: "Điểm trắng", icon: "circle", key: \.wh, lo: -1), Tool(id: "bk", name: "Điểm đen", icon: "circle.fill", key: \.bk, lo: -1),
                       Tool(id: "pop", name: "Nổi chủ thể", icon: "person.and.background.dotted", key: \.pop), Tool(id: "dh", name: "Khử mờ", icon: "cloud.fog", key: \.dh, lo: -1), Tool(id: "nr", name: "Giảm nhiễu", icon: "wand.and.rays", key: \.nr)]
         case .skin: [Tool(id: "smooth", name: "Mịn da", icon: "face.smiling", key: \.smooth), Tool(id: "bright", name: "Sáng da", icon: "sun.min", key: \.bright), Tool(id: "rosy", name: "Hồng hào", icon: "heart", key: \.rosy), Tool(id: "even", name: "Đều màu da", icon: "circle.grid.cross", key: \.even)]
-        case .blur: [Tool(id: "bo", name: "Độ mờ phông", icon: "camera.aperture", key: \.bo), Tool(id: "boh", name: "Đốm sáng", icon: "sparkles", key: \.boh)]
+        case .blur: [Tool(id: "bo", name: "Độ xóa", icon: "camera.aperture", key: \.bo), Tool(id: "boh", name: "Đốm sáng", icon: "sparkles", key: \.boh)]
         case .fx: [Tool(id: "shp", name: "Độ nét", icon: "triangle.lefthalf.filled", key: \.shp), Tool(id: "depth", name: "Chiều sâu", icon: "square.3.layers.3d", key: \.depth), Tool(id: "grain", name: "Hạt film", icon: "circle.dotted", key: \.grain),
                    Tool(id: "gz", name: "Cỡ hạt", icon: "circle.hexagongrid", key: \.gz), Tool(id: "hal", name: "Quầng sáng đỏ", icon: "light.max", key: \.hal), Tool(id: "bm", name: "Tỏa sáng", icon: "sparkles", key: \.bm),
                    Tool(id: "vig", name: "Tối góc", icon: "circle.dashed", key: \.vig), Tool(id: "fd", name: "Phai màu", icon: "drop.halffull", key: \.fd), Tool(id: "deep", name: "Màu sâu", icon: "drop.fill", key: \.deep),
@@ -156,6 +156,8 @@ final class Editor {
         }
     }
     func focusAuto() { edit { $0.bs = []; $0.bx = -1; $0.by = -1; if $0.bo < 0.005 { $0.bo = 0.55 } }; Haptic.tap() }
+
+    func use(lens i: Int) { edit { $0.bl = i; if $0.bo < 0.005 { $0.bo = 0.55 } }; Haptic.tap() }
 
     // MARK: máy ảnh và film
 
