@@ -5,7 +5,9 @@ set -e
 [ -e "$2" ] || exit 0
 F=/tmp/$1-$GITHUB_RUN_NUMBER.zip; rm -f "$F"; (cd "$(dirname "$2")" && zip -qr "$F" "$(basename "$2")")
 R=repos/$GITHUB_REPOSITORY
+# mạng của máy dựng đôi lúc đứt: thử lại vài lần
+for k in 1 2 3 4 5 6; do gh api "$R" -q .id > /dev/null 2>&1 && break; sleep $((k * 10)); done
 ID=$(gh api "$R/releases?per_page=50" -q '.[]|select(.draft and .name=="ban-thu-swift-'$1'")|.id' | head -1)
 [ -n "$ID" ] || ID=$(gh api -X POST "$R/releases" -f tag_name=ban-thu-swift-$1 -f name=ban-thu-swift-$1 -F draft=true -f body='Bản thử, tự tạo khi build.' -q .id)
 gh api "$R/releases/$ID/assets?per_page=100" -q '.[].id' | while read a; do gh api -X DELETE "$R/releases/assets/$a"; done
-curl -sSf -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/zip' --data-binary @"$F" "https://uploads.github.com/$R/releases/$ID/assets?name=$(basename "$F")" -o /dev/null && echo "da gui $F"
+curl -sSf --retry 5 --retry-all-errors -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/zip' --data-binary @"$F" "https://uploads.github.com/$R/releases/$ID/assets?name=$(basename "$F")" -o /dev/null && echo "da gui $F"
