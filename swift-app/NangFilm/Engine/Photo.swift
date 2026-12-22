@@ -89,7 +89,7 @@ enum Photo {
         } else { limit = sqrt(mp * 1e6 * 1.33) }
         let (i, raw) = try image(url, maxSide: limit)
         let f = Source(texture: try texture(i, maxSide: limit, mips: false, raw: raw), headroom: s.headroom)
-        f.scene = s.scene; f.maskTexture = s.maskTexture; f.date = s.date; f.url = url; return f
+        f.scene = s.scene; f.maskTexture = s.maskTexture; f.share(from: s); f.date = s.date; f.url = url; return f
     }
 
     static func date(_ url: URL) -> Date {

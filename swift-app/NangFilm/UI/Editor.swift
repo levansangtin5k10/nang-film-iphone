@@ -10,12 +10,12 @@ struct Tool: Identifiable, Equatable {
 }
 
 enum Tab: String, CaseIterable, Identifiable {
-    case cam = "Máy ảnh", film = "Film", light = "Ánh sáng", skin = "Da", color = "Màu", fx = "Hiệu ứng", spot = "Điểm sáng", crop = "Cắt", frame = "Khung"
+    case cam = "Máy ảnh", film = "Film", light = "Ánh sáng", skin = "Da", blur = "Xóa phông", color = "Màu", fx = "Hiệu ứng", spot = "Điểm sáng", crop = "Cắt", frame = "Khung"
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .cam: "camera"; case .film: "film"; case .light: "sun.max"; case .skin: "face.smiling"; case .color: "paintpalette"
-        case .fx: "sparkles"; case .spot: "smallcircle.filled.circle"; case .crop: "crop.rotate"; case .frame: "square.on.square.dashed"
+        case .blur: "person.and.background.dotted"; case .fx: "sparkles"; case .spot: "smallcircle.filled.circle"; case .crop: "crop.rotate"; case .frame: "square.on.square.dashed"
         }
     }
     var tools: [Tool] {
@@ -29,6 +29,7 @@ enum Tab: String, CaseIterable, Identifiable {
                       Tool(id: "sat", name: "Độ đậm màu", icon: "paintpalette", key: \.sat, lo: -1), Tool(id: "wh", name: "Điểm trắng", icon: "circle", key: \.wh, lo: -1), Tool(id: "bk", name: "Điểm đen", icon: "circle.fill", key: \.bk, lo: -1),
                       Tool(id: "pop", name: "Nổi chủ thể", icon: "person.and.background.dotted", key: \.pop), Tool(id: "dh", name: "Khử mờ", icon: "cloud.fog", key: \.dh, lo: -1), Tool(id: "nr", name: "Giảm nhiễu", icon: "wand.and.rays", key: \.nr)]
         case .skin: [Tool(id: "smooth", name: "Mịn da", icon: "face.smiling", key: \.smooth), Tool(id: "bright", name: "Sáng da", icon: "sun.min", key: \.bright), Tool(id: "rosy", name: "Hồng hào", icon: "heart", key: \.rosy), Tool(id: "even", name: "Đều màu da", icon: "circle.grid.cross", key: \.even)]
+        case .blur: [Tool(id: "bo", name: "Độ mờ phông", icon: "camera.aperture", key: \.bo), Tool(id: "boh", name: "Đốm sáng", icon: "sparkles", key: \.boh)]
         case .fx: [Tool(id: "shp", name: "Độ nét", icon: "triangle.lefthalf.filled", key: \.shp), Tool(id: "depth", name: "Chiều sâu", icon: "square.3.layers.3d", key: \.depth), Tool(id: "grain", name: "Hạt film", icon: "circle.dotted", key: \.grain),
                    Tool(id: "gz", name: "Cỡ hạt", icon: "circle.hexagongrid", key: \.gz), Tool(id: "hal", name: "Quầng sáng đỏ", icon: "light.max", key: \.hal), Tool(id: "bm", name: "Tỏa sáng", icon: "sparkles", key: \.bm),
                    Tool(id: "vig", name: "Tối góc", icon: "circle.dashed", key: \.vig), Tool(id: "fd", name: "Phai màu", icon: "drop.halffull", key: \.fd), Tool(id: "deep", name: "Màu sâu", icon: "drop.fill", key: \.deep),
@@ -55,7 +56,7 @@ final class Editor {
     private(set) var look = "amban"
     private(set) var rev = 0                          // tăng khi một chỉnh sửa đã chốt
     private(set) var canUndo = false
-    var tab: Tab = .cam { didSet { if tab != oldValue { stage?.tabChanged() } } }
+    var tab: Tab = .cam { didSet { if tab != oldValue { stage?.tabChanged(); if tab == .blur { findSubject() } } } }
     var toolID: [Tab: String] = [:]
     var hue = 0
     private(set) var live: Float = 0                  // giá trị của thanh trượt đang mở
@@ -122,6 +123,39 @@ final class Editor {
     func spotMoved() { spotRev += 1 }
     func edit(fade: Bool = true, _ f: (inout Params) -> Void) { f(&p); commit(fade: fade) }
 
+    // MARK: xóa phông
+
+    private(set) var subject: Subject?
+    private(set) var focusRing: CGPoint?              // vòng báo chỗ vừa chạm, theo ảnh gốc
+    @ObservationIgnored private var finding: Task<Void, Never>?
+    private func findSubject() {
+        guard let s = source, subject == nil, finding == nil else { return }
+        finding = Task {
+            let q = await Task.detached(priority: .userInitiated) { () -> Subject in let q = s.focusSubject(); _ = q.matte([]); return q }.value
+            finding = nil; if s === source { subject = q; if p.focus != nil { stage?.changed(final: true) } }
+        }
+    }
+    /// Chạm lấy nét. `q` tính theo ảnh gốc.
+    func focus(at q: CGPoint) {
+        guard let s = source else { return }
+        focusRing = q; Haptic.tap(); let old = p.bs
+        Task {
+            let r = await Task.detached(priority: .userInitiated) { () -> (Subject, [Int]?) in
+                let sub = s.focusSubject()
+                guard let i = sub.instance(at: q) else { return (sub, nil) }
+                // chạm thêm vật khác thì giữ nét cả hai, chạm lại vật đang nét thì bỏ ra
+                var L = old.isEmpty ? sub.auto : old
+                if let k = L.firstIndex(of: i) { if L.count > 1 { L.remove(at: k) } } else { L.append(i) }
+                _ = sub.matte(L.sorted()); return (sub, L.sorted())
+            }.value
+            guard s === source else { return }
+            subject = r.0
+            edit { if let L = r.1 { $0.bs = L == r.0.auto ? [] : L; $0.bx = -1; $0.by = -1 } else { $0.bx = Float(q.x); $0.by = Float(q.y) }; if $0.bo < 0.005 { $0.bo = 0.55 } }
+            try? await Task.sleep(for: .seconds(0.7)); if focusRing == q { focusRing = nil }
+        }
+    }
+    func focusAuto() { edit { $0.bs = []; $0.bx = -1; $0.by = -1; if $0.bo < 0.005 { $0.bo = 0.55 } }; Haptic.tap() }
+
     // MARK: máy ảnh và film
 
     var strip: [String] { tab == .film ? Catalog.looks.map(\.id) : Catalog.cams.map(\.id) }
@@ -144,18 +178,18 @@ final class Editor {
                 let s = try await Task.detached(priority: .userInitiated) { try Photo.open(url) }.value
                 guard id == loadID else { return }
                 if !sample { Self.clean(keeping: url) }
-                source = s; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : nil
+                source = s; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : nil
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1 }
                 stage?.load(s)
                 let base = q
                 let r = await Task.detached(priority: .userInitiated) { () -> Params in
-                    Photo.analyse(s); var q = base
+                    Photo.analyse(s); var q = base; if q.focus != nil { _ = s.focusSubject().matte(q.bs) }
                     if restore == nil { Auto.light(&q, s.scene); Auto.faces(&q, s, Renderer()) }
                     return q
                 }.value
                 guard id == loadID else { return }
-                p = r; last = r; past = []; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); busy = nil
+                p = r; last = r; past = []; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); busy = nil
                 publish(); stage?.ready(); persist(); makeThumbs(s, r, id)
             } catch {
                 if id == loadID { busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
@@ -206,8 +240,8 @@ final class Editor {
     }
     func start() {
         if hasPhoto || busy != nil { return }
-        if let d = try? Data(contentsOf: Self.folder.appendingPathComponent("bai.json")), let s = try? JSONDecoder().decode(Session.self, from: d) {
-            let u = Self.folder.appendingPathComponent(s.file); if FileManager.default.fileExists(atPath: u.path) { open(u, restore: s.p); return }
+        if let d = try? Data(contentsOf: Self.folder.appendingPathComponent("bai.json")), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let file = o["file"] as? String, let q = Params.restore(o["p"] as? [String: Any] ?? [:]) {
+            let u = Self.folder.appendingPathComponent(file); if FileManager.default.fileExists(atPath: u.path) { open(u, restore: q); return }
         }
         if let u = Bundle.main.url(forResource: "mau", withExtension: "jpg") { open(u, sample: true) }
     }

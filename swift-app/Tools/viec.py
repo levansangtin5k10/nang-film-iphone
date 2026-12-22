@@ -17,7 +17,17 @@ for n, c, k in (('raw0', 'nang', [.3, .15]), ('raw3', 'he98', [.4, .6]), ('neon1
         if f.startswith(n + '.'):
             J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_1zoom.png', 'look': 'goc', 'p': goc, 'side': 6000, 'crop': k})
             J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_2zoom.png', 'cam': c, 'auto': True, 'p': {'dust': 0}, 'side': 6000, 'crop': k})
+for f in sorted(os.listdir(a)):
+    # xóa phông
+    n, e = os.path.splitext(f)
+    if n.startswith(('selfie', 'danglong', 'chandung', 'pho', 'neon0', 'cho', 'caphe')) and e == '.jpg':
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6)})
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo1.png', 'cam': 'nang', 'auto': True, 'p': {'dust': 0, 'bo': .6, 'date': False}, 'matte': f'{o}/{n}_matte.png'})
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
 mau = os.path.join(here, '../NangFilm/Resources/mau.jpg')
 for t in json.load(open(f'{here}/web.json')):
     J.append({'in': mau if t['img'] == 'mau' else f"{here}/{t['img']}", 'out': f"{o}/web_{t['id']}.png", 'p': t['p'], 'space': 'srgb', 'side': 600})
+# ảnh có kèm bản đồ độ gần: nửa trái (trước khi xoay) gần, nửa phải xa. Nửa gần phải nét.
+for r, q in ((1, [.25, .5]), (6, [.5, .25])):
+    J.append({'in': mau, 'depth': r, 'out': f'{o}/gan{r}.png', 'look': 'goc', 'p': dict(goc, bo=.8, bx=q[0], by=q[1])})
 json.dump(J, sys.stdout)

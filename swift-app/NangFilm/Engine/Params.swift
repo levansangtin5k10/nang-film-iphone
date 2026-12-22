@@ -19,6 +19,8 @@ struct Params: Codable, Equatable {
     var date = true, ds = 0, frame = 0, cap = ""
     // vùng sáng đặt bằng tay
     var rx: Float = 0.5, ry: Float = 0.45, rr: Float = 0, rex: Float = 0, rwm: Float = 0, rsat: Float = 0, rinv = false
+    // xóa phông: độ mờ, đốm sáng, vật được chọn, điểm nét theo ảnh gốc (-1 = theo chủ thể)
+    var bo: Float = 0, boh: Float = 0.5, bs: [Int] = [], bx: Float = -1, by: Float = -1
     // cắt
     var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
     // từng màu, đường cong, tông màu
@@ -27,6 +29,16 @@ struct Params: Codable, Equatable {
     var sc: Float = 0.6, sa: Float = 0, hc: Float = 0.1, ha2: Float = 0
     // mặt người: tâm, bán kính, bù sáng, mắt và miệng
     var fcg: [[Float]] = []
+
+    var focus: Focus? { bo > 0.005 ? Focus(bo: bo, boh: boh, bs: bs, bx: bx, by: by) : nil }
+    struct Focus: Equatable { var bo, boh: Float, bs: [Int], bx, by: Float }
+
+    /// Đọc bài lưu từ bản app cũ hơn: thông số nào chưa có thì lấy mặc định.
+    static func restore(_ o: [String: Any]) -> Params? {
+        guard let d = try? JSONEncoder().encode(Params()), var all = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        for (k, v) in o where all[k] != nil { all[k] = v }
+        return (try? JSONSerialization.data(withJSONObject: all)).flatMap { try? JSONDecoder().decode(Params.self, from: $0) }
+    }
 
     struct Curves: Codable, Equatable {
         static let id: [Float] = [0, 0.25, 0.5, 0.75, 1]

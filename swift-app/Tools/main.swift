@@ -4,6 +4,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import AVFoundation
 import Metal
 
 struct Job { var i, o: String, p: [String: Any], side: Double, auto: Bool, srgb: Bool }
@@ -12,18 +13,32 @@ GPU.librarySource = try! String(contentsOf: root.appendingPathComponent("Engine/
 Catalog.folder = root.appendingPathComponent("Resources")
 let list = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: args[2]))) as! [[String: Any]]
 let sw = ContinuousClock()
+/// Ảnh thử có kèm bản đồ độ gần như ảnh chân dung iPhone.
+func withDepth(_ u: URL, _ turn: Int) throws -> URL {
+    let src = CGImageSourceCreateWithURL(u as CFURL, nil)!, img = CGImageSourceCreateImageAtIndex(src, 0, nil)!, w = 300, h = 200
+    var d = [Float32](repeating: 0, count: w * h); for y in 0..<h { for x in 0..<w { d[y * w + x] = x < w / 2 ? 2 : 0.3 } }
+    let data = d.withUnsafeBytes { Data($0) }, desc: [CFString: Any] = [kCGImagePropertyPixelFormat: kCVPixelFormatType_DisparityFloat32, kCGImagePropertyWidth: w, kCGImagePropertyHeight: h, kCGImagePropertyBytesPerRow: w * 4]
+    let depth = try AVDepthData(fromDictionaryRepresentation: [kCGImageAuxiliaryDataInfoData: data, kCGImageAuxiliaryDataInfoDataDescription: desc])
+    let out = URL(fileURLWithPath: "/tmp/gan\(turn).heic"), o = CGImageDestinationCreateWithURL(out as CFURL, "public.heic" as CFString, 1, nil)!
+    CGImageDestinationAddImage(o, img, [kCGImagePropertyOrientation: turn] as CFDictionary)
+    var type: NSString?; if let info = depth.dictionaryRepresentation(forAuxiliaryDataType: &type), let type { CGImageDestinationAddAuxiliaryDataInfo(o, type, info as CFDictionary) }
+    CGImageDestinationFinalize(o); return out
+}
 for j in list {
     autoreleasepool {
         let srgb = j["space"] as? String == "srgb"
         Photo.p3 = CGColorSpace(name: srgb ? CGColorSpace.sRGB : CGColorSpace.displayP3)!; Photo.p3x = CGColorSpace(name: srgb ? CGColorSpace.extendedSRGB : CGColorSpace.extendedDisplayP3)!
         do {
-            var s: Source!; let t0 = try sw.measure { s = try Photo.open(URL(fileURLWithPath: j["in"] as! String)) }
+            var input = URL(fileURLWithPath: j["in"] as! String); if let r = j["depth"] as? Int { input = try withDepth(input, r) }
+            var s: Source!; let t0 = try sw.measure { s = try Photo.open(input) }
             let auto = j["auto"] as? Bool ?? false
             let t1 = sw.measure { if auto || j["scene"] as? Bool == true { Photo.analyse(s) } }
             var p = Params(); if let c = j["cam"] as? String { p.use(camera: Catalog.cam(c)!) }; if let c = j["look"] as? String { p.use(look: Catalog.look(c)) }
             let t2 = sw.measure { if auto { Auto.light(&p, s.scene); Auto.faces(&p, s, Renderer()) } }
             var d = try JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]; for (k, v) in j["p"] as? [String: Any] ?? [:] where d[k] != nil { d[k] = v }
             p = try JSONDecoder().decode(Params.self, from: JSONSerialization.data(withJSONObject: d))
+            if p.focus != nil { let t = sw.measure { _ = s.focusSubject().matte(p.bs) }, q = s.focusSubject(); print("  chủ thể", q.auto, "độ gần", q.depth != nil, "chân", q.matte([])?.foot ?? -1, t) }
+            if let u = j["matte"] as? String, let m = s.focusSubject().matte([]), let g = Photo.cgImage(m.texture, maxSide: 1200), let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: u) as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
             let r = Renderer(), side = j["side"] as? Double ?? 1200, out = URL(fileURLWithPath: j["out"] as! String)
             var t: MTLTexture!; let t3 = sw.measure { t = r.still(s, p, maxSide: side) }
             if j["export"] as? Bool == true { let e = try Photo.export(s, p, .heic); print("export", e.w, e.h, (try? Data(contentsOf: e.url).count) ?? 0) }

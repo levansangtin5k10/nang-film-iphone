@@ -64,6 +64,7 @@ struct StageOverlay: View {
     var body: some View {
         ZStack {
             if m.tab == .spot && m.hasPhoto { SpotRing(rev: m.spotRev + m.rev) }
+            if m.tab == .blur, let q = m.focusRing { FocusRing(at: q) }
             if m.tab == .crop && m.hasPhoto { CropGrid().stroke(.white.opacity(0.38), lineWidth: 0.6).frame(width: m.photoRect.width, height: m.photoRect.height).position(x: m.photoRect.midX, y: m.photoRect.midY) }
             if let i = m.menu {
                 VStack(spacing: 0) {
@@ -85,6 +86,20 @@ struct StageOverlay: View {
     private struct Pill: View {
         let t: String, big: Bool; init(_ t: String, big: Bool = false) { self.t = t; self.big = big }
         var body: some View { Text(t).font(.system(size: big ? 17 : 14, weight: .semibold)).monospacedDigit().multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 9).background(.black.opacity(0.62), in: Capsule()) }
+    }
+}
+
+struct FocusRing: View {
+    @Environment(Editor.self) private var m
+    let at: CGPoint
+    @State private var on = false
+    var body: some View {
+        let r = m.photoRect
+        if let s = m.source {
+            let u = Geometry(m.p, source: s.size, maxSide: 1000).fromSource(at.x, at.y)
+            RoundedRectangle(cornerRadius: 14).stroke(Theme.sun, lineWidth: 1.6).frame(width: 72, height: 72).scaleEffect(on ? 1 : 1.35)
+                .position(x: r.minX + u.x * r.width, y: r.minY + u.y * r.height).onAppear { withAnimation(.snappy(duration: 0.22)) { on = true } }.id("\(at.x)-\(at.y)")
+        }
     }
 }
 
@@ -157,6 +172,7 @@ struct ShareSheet: UIViewControllerRepresentable {
             try? await Task.sleep(for: .seconds(9))
             if let c = e["NF_CAM"] { m.choose(c) }
             if m.tab == .spot { m.edit { $0.rex = 0.5; $0.rx = 0.4; $0.ry = 0.4; $0.rr = 0.5 } }
+            if m.tab == .blur { m.focus(at: CGPoint(x: 0.5, y: 0.4)); try? await Task.sleep(for: .seconds(3)) }
             if e["NF_MENU"] != nil { m.menu = 3 }
             if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
         }

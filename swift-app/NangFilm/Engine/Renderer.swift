@@ -14,6 +14,10 @@ final class Source: @unchecked Sendable {
     var isRaw = false
     var scene = Scene()
     var maskTexture: MTLTexture?
+    private var subject: Subject?, lock = NSLock()
+    /// Tách chủ thể ở lần dùng đầu tiên, mất khoảng nửa giây.
+    func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); subject = q; return q }
+    func share(from o: Source) { o.lock.lock(); subject = o.subject; o.lock.unlock() }
     init(texture: MTLTexture, headroom: Float) { self.texture = texture; self.headroom = headroom }
 }
 
@@ -29,7 +33,7 @@ final class Layer {
 final class GPU: @unchecked Sendable {
     static let shared = GPU()
     let device: MTLDevice, queue: MTLCommandQueue
-    let geo, bright, blur, color, layer8, layer16: MTLRenderPipelineState
+    let geo, bright, blur, color, layer8, layer16, coc, back, lens, fill, focus: MTLRenderPipelineState
     let grid: MTLComputePipelineState
     static var librarySource: String?      // công cụ thử trên máy Mac nạp thẳng mã shader
     static let displayFormat: MTLPixelFormat = .bgr10a2Unorm
@@ -54,6 +58,7 @@ final class GPU: @unchecked Sendable {
         geo = pipe("geoFS", .rgba16Float); bright = pipe("brightFS", .rgba16Float); blur = pipe("blurFS", .rgba16Float)
         color = pipe("colorFS", .rgba16Float)
         layer8 = pipe("layerFS", GPU.displayFormat, blend: true); layer16 = pipe("layerFS", .rgba16Float, blend: true)
+        coc = pipe("cocFS", .rgba16Float); back = pipe("backFS", .rgba16Float); lens = pipe("lensFS", .rgba16Float); fill = pipe("fillFS", .rgba16Float); focus = pipe("focusFS", .rgba16Float)
         grid = try! device.makeComputePipelineState(function: lib.makeFunction(name: "gridCS")!)
     }
 
@@ -93,7 +98,7 @@ struct LayU { var cx, cy, cw, ch, px, py, pw, ph, pr, pg, pb, alpha, hasTop, has
 /// Tính một ảnh theo bộ thông số. Mỗi Renderer giữ bộ nhớ đệm riêng; dùng trên một luồng.
 final class Renderer {
     let gpu = GPU.shared
-    private struct Base { var geo: Geometry, src: UUID, tex, grid, tight, wide: MTLTexture }
+    private struct Base { var geo: Geometry, src: UUID, focus: Params.Focus?, raw, tex, grid, tight, wide: MTLTexture }
     private var bases: [Base] = []
     private var lut: MTLTexture?, lutKey: Params.LutKey?
     private var face: MTLTexture?, faceKey: [[Float]]?, faceSrc: UUID?
@@ -105,26 +110,35 @@ final class Renderer {
     var dateInk: DateInk?
     var plainFX = false                      // ảnh thu nhỏ: bỏ hạt và bụi
 
-    private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, keep: Int) -> Base? {
+    private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ fo: Params.Focus?, keep: Int) -> Base? {
         let id = s.id
-        if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g }) { let b = bases.remove(at: i); bases.append(b); return b }
+        if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus == fo }) { let b = bases.remove(at: i); bases.append(b); return b }
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
         func geom(_ t: MTLTexture) { gpu.pass(cb, gpu.geo, to: t) { e in
             e.setFragmentBytes(&u, length: 24, index: 0); e.setFragmentTexture(s.texture, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) } }
         // dùng lại bộ đệm cùng cỡ khi kéo nghiêng ảnh, khỏi xin bộ nhớ mới mỗi khung hình
         var old: Base?
-        if bases.count >= keep { old = bases.removeFirst() }
+        if fo != nil, let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus != nil }) { old = bases.remove(at: i) } else if bases.count >= keep { old = bases.removeFirst() }
         func same(_ t: MTLTexture?, _ w: Int, _ h: Int) -> MTLTexture? { if let t, t.width == w, t.height == h { return t }; return nil }
         let tw = max(1, Int((Double(g.width) / Double(g.height) * 64).rounded()))
         let k = min(1, 512 / Double(max(g.width, g.height))), hw = max(1, Int(Double(g.width) * k)), hh = max(1, Int(Double(g.height) * k))
         let identity = g.m == .identity && g.width == s.texture.width && g.height == s.texture.height
-        guard let tex = identity ? s.texture : (old?.tex === s.texture ? nil : same(old?.tex, g.width, g.height)) ?? gpu.texture(g.width, g.height),
+        guard let raw = identity ? s.texture : (old?.raw === s.texture ? nil : same(old?.raw, g.width, g.height)) ?? gpu.texture(g.width, g.height),
               let thumb = gpu.texture(tw, 64),
               let grid = same(old?.grid, tw, 576) ?? gpu.texture(tw, 576, .r16Float, usage: [.shaderRead, .shaderWrite]),
               let small = gpu.texture(hw, hh), let br = gpu.texture(hw, hh), let tmp = gpu.texture(hw, hh),
               let tight = same(old?.tight, hw, hh) ?? gpu.texture(hw, hh), let wide = same(old?.wide, hw, hh) ?? gpu.texture(hw, hh) else { return nil }
-        if !identity { geom(tex) }
-        geom(thumb); geom(small)
+        if !identity { geom(raw) }
+        geom(thumb)
+        var tex = raw
+        if let fo {
+            let spare = old.flatMap { $0.tex === $0.raw ? nil : same($0.tex, g.width, g.height) }
+            if let t = defocus(cb, s, g, fo, raw, thumb, spare) { tex = t }
+        }
+        if tex === raw { geom(small) } else {
+            var one: [Float] = [1, 0, 0, 1, 0, 0]
+            gpu.pass(cb, gpu.geo, to: small) { e in e.setFragmentBytes(&one, length: 24, index: 0); e.setFragmentTexture(tex, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) }
+        }
         if let e = cb.makeComputeCommandEncoder() {
             e.setComputePipelineState(gpu.grid); e.setTexture(thumb, index: 0); e.setTexture(grid, index: 1)
             var q: [Float] = [Float(min(g.width, g.height)), Float(g.height)]; e.setBytes(&q, length: 8, index: 0)
@@ -141,11 +155,43 @@ final class Renderer {
             }
         }
         blur(br, tight, mn * 0.011); blur(br, wide, mn * 0.042)
-        let b = Base(geo: g, src: id, tex: tex, grid: grid, tight: tight, wide: wide)
+        let b = Base(geo: g, src: id, focus: fo, raw: raw, tex: tex, grid: grid, tight: tight, wide: wide)
         bases.append(b); return b
     }
 
-    func reset() { bases = []; prot = nil; dust = nil; top = nil; face = nil; faceKey = nil }
+    private struct Defocus { let w, h: Int, coc, back, lens, fill: MTLTexture }
+    private var work: Defocus?
+    /// Làm mờ phông. Trả về ảnh cùng cỡ với `raw`.
+    private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?) -> MTLTexture? {
+        let sub = s.focusSubject(), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
+        let k = min(1, 2400 / Double(max(g.width, g.height))), w = max(8, Int(Double(g.width) * k)), h = max(8, Int(Double(g.height) * k))
+        if work == nil || work!.w != w || work!.h != h {
+            guard let c = gpu.texture(w, h), let b = gpu.texture(w, h, mips: true), let l = gpu.texture(w, h), let q = gpu.texture(w, h) else { return nil }
+            work = Defocus(w: w, h: h, coc: c, back: b, lens: l, fill: q)
+        }
+        guard let t = work, let out = spare ?? gpu.texture(g.width, g.height) else { return nil }
+        // chưa thấy chủ thể thì lấy nét ở giữa ảnh
+        let at = point ? g.fromSource(CGFloat(f.bx), CGFloat(f.by)) : CGPoint(x: 0.5, y: 0.5)
+        let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? 1
+        // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
+        let zoom = Double(max(1, min(3, 1 / max(g.span.width, g.span.height))))
+        var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
+        u += [Float(w), Float(h), Float(Double(min(w, h)) * 0.05 * zoom) * powf(f.bo, 1.3), f.boh, m == nil ? 0 : 1, sub.depth == nil ? 0 : 1, d0, m?.foot ?? 2, Float(at.x), Float(at.y), m == nil ? 1 : 0, s.headroom]
+        func go(_ p: MTLRenderPipelineState, _ to: MTLTexture, _ T: [MTLTexture]) {
+            gpu.pass(cb, p, to: to) { e in
+                e.setFragmentBytes(&u, length: u.count * 4, index: 0); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }
+                e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            }
+        }
+        go(gpu.coc, t.coc, [raw, m?.texture ?? white, sub.depth ?? white])
+        go(gpu.back, t.back, [raw, t.coc, thumb])
+        if let b = cb.makeBlitCommandEncoder() { b.generateMipmaps(for: t.back); b.endEncoding() }
+        go(gpu.lens, t.lens, [t.back, t.coc]); go(gpu.fill, t.fill, [t.lens, t.coc])
+        go(gpu.focus, out, [raw, t.coc, t.back, t.fill])
+        return out
+    }
+
+    func reset() { work = nil; bases = []; prot = nil; dust = nil; top = nil; face = nil; faceKey = nil }
 
     private func lutTexture(_ p: Params) -> MTLTexture? {
         let k = p.lutKey
@@ -167,7 +213,7 @@ final class Renderer {
     @discardableResult
     func encode(_ cb: MTLCommandBuffer, _ s: Source, _ p: Params, maxSide: CGFloat, into old: Layer?, keepBases: Int = 2, shared: Bool = false, topMax: CGFloat = 4096) -> Layer? {
         let g = Geometry(p, source: s.size, maxSide: maxSide), id = s.id
-        guard let b = base(cb, s, g, keep: keepBases), let lut = lutTexture(p) else { return nil }
+        guard let b = base(cb, s, g, p.focus, keep: keepBases), let lut = lutTexture(p) else { return nil }
         let photo: MTLTexture
         if let t = old?.photo, t.width == g.width, t.height == g.height { photo = t } else {
             guard let t = gpu.texture(g.width, g.height, storage: .shared) else { return nil }; photo = t

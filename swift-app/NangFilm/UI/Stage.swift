@@ -11,6 +11,7 @@ struct Stage: UIViewRepresentable {
 ///
 /// Máy ảnh, Film: kéo ngang lật sang màu kế tiếp theo ngón tay, kéo dọc chỉnh độ đậm film.
 /// Thẻ có thanh trượt: kéo ngang chỉnh giá trị, kéo dọc chọn công cụ.
+/// Xóa phông: kéo ngang chỉnh độ mờ, chạm vào người hay vật để giữ nét.
 /// Điểm sáng: chạm đặt vùng, kéo để dời, chụm để đổi cỡ. Cắt: kéo, chụm, xoay hai ngón.
 /// Mọi thẻ: giữ để xem ảnh gốc, chụm để phóng, chạm đúp phóng nhanh, chạm hai ngón để hoàn tác.
 final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
@@ -271,7 +272,14 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         wake(0.6)
     }
     @objc private func onTwoTap() { if model.busy == nil { model.undo() } }
-    @objc private func onTap(_ g: UITapGestureRecognizer) { if model.hasPhoto, model.busy == nil, model.tab == .spot { place(g.location(in: self)); model.commit() } }
+    @objc private func onTap(_ g: UITapGestureRecognizer) {
+        if model.tab == .blur, model.hasPhoto, model.busy == nil, let s = source {
+            let q = g.location(in: self), r = model.photoRect; if !r.contains(q) { return }
+            let u = Geometry(model.p, source: s.size, maxSide: 1000).toSource((q.x - r.minX) / r.width, (q.y - r.minY) / r.height)
+            model.focus(at: CGPoint(x: min(1, max(0, u.x)), y: min(1, max(0, u.y)))); return
+        }
+        if model.hasPhoto, model.busy == nil, model.tab == .spot { place(g.location(in: self)); model.commit() }
+    }
     @objc private func onHold(_ g: UILongPressGestureRecognizer) {
         guard model.hasPhoto, model.busy == nil else { return }
         if g.state == .began { model.comparing = true; Haptic.tap(); wake() }
