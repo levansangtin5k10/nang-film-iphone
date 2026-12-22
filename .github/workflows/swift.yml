@@ -10,7 +10,8 @@ permissions: { contents: write }
 jobs:
   tat_ca:      # gộp một việc: máy Mac của GitHub hay hết chỗ, xin một máy dễ hơn xin ba
     name: Swift
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }     # máy nào rảnh trước thì có kết quả trước
+    runs-on: ${{ matrix.may }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
