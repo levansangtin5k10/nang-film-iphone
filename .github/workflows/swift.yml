@@ -26,16 +26,6 @@ jobs:
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh mau /tmp/ra
-      - name: Đóng gói .ipa chưa ký
-        if: always()
-        run: |
-          set -o pipefail
-          xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > /tmp/ios.log 2>&1 || { grep -E 'error:|error ' /tmp/ios.log | sort -u | head -60; tail -5 /tmp/ios.log; exit 1; }
-          mkdir -p /tmp/ipa/Payload && cp -R /tmp/dd/Build/Products/Release-iphoneos/NangFilm.app /tmp/ipa/Payload/ && cd /tmp/ipa && zip -qry NangFilm-Swift.ipa Payload && ls -lh *.ipa
-      - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
-        if: always()
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: bash Tools/gui.sh ipa /tmp/ipa/NangFilm-Swift.ipa
       - name: Chạy trên iPhone giả lập
         if: always()
         run: |
@@ -50,3 +40,18 @@ jobs:
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh man /tmp/man
+  ipa:         # máy Intel: hàng chờ riêng, thường rảnh hơn
+    name: Đóng gói
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Đóng gói .ipa chưa ký
+        if: always()
+        run: |
+          set -o pipefail
+          xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > /tmp/ios.log 2>&1 || { grep -E 'error:|error ' /tmp/ios.log | sort -u | head -60; tail -5 /tmp/ios.log; exit 1; }
+          mkdir -p /tmp/ipa/Payload && cp -R /tmp/dd/Build/Products/Release-iphoneos/NangFilm.app /tmp/ipa/Payload/ && cd /tmp/ipa && zip -qry NangFilm-Swift.ipa Payload && ls -lh *.ipa
+      - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash Tools/gui.sh ipa /tmp/ipa/NangFilm-Swift.ipa
