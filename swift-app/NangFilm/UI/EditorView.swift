@@ -22,7 +22,9 @@ struct EditorView: View {
             if let k = try? Editor.keep(u) { m.open(k) } else { m.flash("Không đọc được file này.") }
         }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
-        .onAppear { m.start(); #if DEBUG
+        .onAppear {
+            m.start()
+            #if DEBUG
             Demo.run(m)
             #endif
         }

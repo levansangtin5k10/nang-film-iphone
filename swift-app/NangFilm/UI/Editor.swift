@@ -178,7 +178,7 @@ final class Editor {
 
     // MARK: nhớ bài đang làm
 
-    private static let folder: URL = { let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("dang-lam", isDirectory: true); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
+    nonisolated private static let folder: URL = { let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("dang-lam", isDirectory: true); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
     /// Chép file gốc vào kho riêng của app để lưu đủ độ phân giải về sau.
     nonisolated static func keep(_ url: URL) throws -> URL {
         let fm = FileManager.default, ext = url.pathExtension.isEmpty ? "jpg" : url.pathExtension.lowercased(), out = folder.appendingPathComponent("anh-\(Int(Date().timeIntervalSince1970 * 1000)).\(ext)")
@@ -202,6 +202,10 @@ final class Editor {
 
     // MARK: lưu
 
+    nonisolated private static func toLibrary(_ u: URL) async throws {
+        try await PHPhotoLibrary.shared().performChanges { PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: u, options: nil) }
+    }
+
     func save() {
         guard let s = source, busy == nil else { return }
         busy = "Đang tráng ảnh…"; let q = p, f = format
@@ -211,7 +215,7 @@ final class Editor {
                 saved = r.url
                 let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
                 guard ok == .authorized || ok == .limited else { busy = nil; flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
-                try await PHPhotoLibrary.shared().performChanges { PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: r.url, options: nil) }
+                try await Self.toLibrary(r.url)
                 busy = nil; Haptic.done(); flash("Đã lưu vào Ảnh, \(r.w) × \(r.h)")
             } catch { busy = nil; flash((error as? PhotoError)?.errorDescription ?? PhotoError.save.errorDescription!) }
         }

@@ -17,7 +17,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private unowned let model: Editor
     private var rA = Renderer(), rB = Renderer()
     private var source: Source?
-    private var current: Layer?, previous: Layer?, next: Layer?, plain: Layer?
+    private var current: Layer?, previous: Layer?, coming: Layer?, plain: Layer?
     private var plainKey: Params?
     private var dirty = false, wantFade = false, fadeStart: CFTimeInterval = 0
     private var active = false, awakeUntil: CFTimeInterval = 0
@@ -56,14 +56,14 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
 
     // MARK: gọi từ Editor
 
-    func load(_ s: Source) { source = s; rA = Renderer(); rB = Renderer(); current = nil; previous = nil; next = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
+    func load(_ s: Source) { source = s; rA = Renderer(); rB = Renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
     /// Đã cân màu xong: ảnh gốc tan dần sang ảnh film.
     func ready() { model.comparing = false; previous = plain; current = nil; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
     func crossfade() { wantFade = true }
     func changed(final: Bool = false) { dirty = true; active = !final; wake() }
     func tabChanged() { cancelFlip(); wake() }
     private func wake(_ t: CFTimeInterval = 0.25) { awakeUntil = max(awakeUntil, CACurrentMediaTime() + t); if isPaused { isPaused = false } }
-    private func cancelFlip() { flip = nil; next = nil }
+    private func cancelFlip() { flip = nil; coming = nil }
     override func layoutSubviews() { super.layoutSubviews(); dirty = true; wake() }
 
     // MARK: vẽ
@@ -109,7 +109,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
                 if !model.comparing { previous = nil }
                 rA.draw(e, l, at: r)
             }
-            if !model.comparing, let f = flip, let n = next {
+            if !model.comparing, let f = flip, let n = coming {
                 // mép lật chạy theo ngón tay
                 let W = drawableSize.width, x = f.dir > 0 ? W - f.x : f.x, H = Int(drawableSize.height)
                 let a = Int(max(0, min(W, f.dir > 0 ? x : 0))), b = Int(max(0, min(W, f.dir > 0 ? W : x)))
@@ -151,7 +151,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         if var f = flip, let t = f.target {
             f.x += (t - f.x) * 0.24
             if abs(t - f.x) < 2 {
-                if f.commit, let n = next { swap(&rA, &rB); current = n; previous = nil; next = nil; flip = nil; let id = f.id; let q = model.params(for: id); model.p = q; model.commit(); active = false } else { cancelFlip() }
+                if f.commit, let n = coming { swap(&rA, &rB); current = n; previous = nil; coming = nil; flip = nil; let id = f.id; let q = model.params(for: id); model.p = q; model.commit(); active = false } else { cancelFlip() }
             } else { flip = f }
             wake(0.1)
         }
@@ -194,7 +194,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             let dir: CGFloat = d.x < 0 ? 1 : -1
             if flip == nil || flip!.dir != dir {
                 let L = model.strip, i = (model.stripIndex + Int(dir) + L.count) % L.count, id = L[i]; guard let s = source, let cb = GPU.shared.queue.makeCommandBuffer() else { return }
-                let q = model.params(for: id); rB.dateInk = nil; next = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); cb.commit()
+                let q = model.params(for: id); rB.dateInk = nil; coming = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); cb.commit()
                 flip = Flip(id: id, dir: dir); model.hud = model.name(id); Haptic.tick()
             }
             flip?.x = abs(d.x) * contentScaleFactor * 1.15; wake()
