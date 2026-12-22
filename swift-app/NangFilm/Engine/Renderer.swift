@@ -33,7 +33,7 @@ final class Layer {
 final class GPU: @unchecked Sendable {
     static let shared = GPU()
     let device: MTLDevice, queue: MTLCommandQueue
-    let geo, bright, blur, color, layer8, layer16, coc, back, lens, fill, focus: MTLRenderPipelineState
+    let geo, bright, blur, color, layer8, layer16, coc, back, lens, fill, focus, bulb: MTLRenderPipelineState
     let grid: MTLComputePipelineState
     static var librarySource: String?      // công cụ thử trên máy Mac nạp thẳng mã shader
     static let displayFormat: MTLPixelFormat = .bgr10a2Unorm
@@ -44,21 +44,22 @@ final class GPU: @unchecked Sendable {
         queue = device.makeCommandQueue()!
         let lib = try! GPU.librarySource.map { try device.makeLibrary(source: $0, options: nil) } ?? device.makeDefaultLibrary()!
         let vs = lib.makeFunction(name: "fullVS")
-        func pipe(_ fs: String, _ f: MTLPixelFormat, blend: Bool = false) -> MTLRenderPipelineState {
+        func pipe(_ fs: String, _ f: MTLPixelFormat, blend: Bool = false, add: String? = nil) -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = vs; d.fragmentFunction = lib.makeFunction(name: fs)
+            d.vertexFunction = add.map { lib.makeFunction(name: $0)! } ?? vs; d.fragmentFunction = lib.makeFunction(name: fs)
             let c = d.colorAttachments[0]!; c.pixelFormat = f
             if blend {
                 c.isBlendingEnabled = true
                 c.sourceRGBBlendFactor = .sourceAlpha; c.destinationRGBBlendFactor = .oneMinusSourceAlpha
                 c.sourceAlphaBlendFactor = .one; c.destinationAlphaBlendFactor = .oneMinusSourceAlpha
             }
+            if add != nil { c.isBlendingEnabled = true; c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one; c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one }
             return try! lib.device.makeRenderPipelineState(descriptor: d)
         }
         geo = pipe("geoFS", .rgba16Float); bright = pipe("brightFS", .rgba16Float); blur = pipe("blurFS", .rgba16Float)
         color = pipe("colorFS", .rgba16Float)
         layer8 = pipe("layerFS", GPU.displayFormat, blend: true); layer16 = pipe("layerFS", .rgba16Float, blend: true)
-        coc = pipe("cocFS", .rgba16Float); back = pipe("backFS", .rgba16Float); lens = pipe("lensFS", .rgba16Float); fill = pipe("fillFS", .rgba16Float); focus = pipe("focusFS", .rgba16Float)
+        coc = pipe("cocFS", .rgba16Float); back = pipe("backFS", .rgba16Float); lens = pipe("lensFS", .rgba16Float); fill = pipe("fillFS", .rgba16Float); focus = pipe("focusFS", .rgba16Float); bulb = pipe("bulbFS", .rgba16Float, add: "bulbVS")
         grid = try! device.makeComputePipelineState(function: lib.makeFunction(name: "gridCS")!)
     }
 
@@ -212,6 +213,22 @@ final class Renderer {
         go(gpu.back, t.back, [raw, t.coc, thumb])
         if let b = cb.makeBlitCommandEncoder() { b.generateMipmaps(for: t.back); b.endEncoding() }
         go(gpu.lens, t.lens, [t.back, t.coc]); go(gpu.fill, t.fill, [t.lens, t.coc])
+        if lens.bulb > 0, f.boh > 0.01, !sub.bulbs.isEmpty {
+            // từng ngọn đèn thành một đốm sắc nét, cộng thêm lên phông đã mờ
+            let rim = lens.outline.map { SIMD2<Float>(Float($0.x), Float($0.y)) }
+            var B: [SIMD4<Float>] = []
+            for b in sub.bulbs {
+                let q = g.fromSource(CGFloat(b.x), CGFloat(b.y)), c = b.color * (b.power * 1.5 * f.boh * lens.bulb)
+                B.append(SIMD4<Float>(Float(q.x), Float(q.y), lens.rim, 0)); B.append(SIMD4<Float>(c.x, c.y, c.z, 0))
+            }
+            if let buf = gpu.device.makeBuffer(bytes: B, length: B.count * 16, options: .storageModeShared) {
+                gpu.pass(cb, gpu.bulb, to: t.fill, keep: true) { e in
+                    e.setVertexBytes(&u, length: u.count * 4, index: 0); e.setVertexBytes(rim, length: rim.count * 8, index: 1); e.setVertexBuffer(buf, offset: 0, index: 2); e.setVertexTexture(t.coc, index: 0)
+                    e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentTexture(t.coc, index: 0)
+                    e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: rim.count * 3, instanceCount: sub.bulbs.count)
+                }
+            }
+        }
         go(gpu.focus, out, [raw, t.coc, t.back, t.fill])
         return out
     }

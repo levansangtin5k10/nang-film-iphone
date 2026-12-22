@@ -10,7 +10,7 @@ permissions: { contents: write }
 jobs:
   tat_ca:      # gộp một việc: máy Mac của GitHub hay hết chỗ, xin một máy dễ hơn xin ba
     name: Swift
-    strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26, macos-14] } }     # máy nào rảnh trước thì có kết quả trước
+    strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }     # máy nào rảnh trước thì có kết quả trước
     runs-on: ${{ matrix.may }}
     timeout-minutes: 50
     steps:
@@ -28,8 +28,13 @@ jobs:
         with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-${{ matrix.may }}', restore-keys: anh- }
       - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
         run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
+      - name: Dựng ảnh xóa phông
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt
+          bash Tools/gui.sh mo /tmp/mo
       - name: Dựng ảnh
-        run: mkdir -p /tmp/ra && python3 Tools/viec.py /tmp/anh /tmp/ra > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt
+        run: mkdir -p /tmp/ra && python3 Tools/viec.py /tmp/anh /tmp/ra mau > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }

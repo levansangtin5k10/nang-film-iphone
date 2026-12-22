@@ -31,7 +31,7 @@ for f in sorted(os.listdir(a)):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
 for i in range(1, 7):
     # từng ống kính của mục Xóa phông
-    for n in ('danglong0', 'pho0', 'pho1'):
+    for n in ('danglong0', 'pho0', 'neon0', 'cho0'):
         if os.path.exists(f'{a}/{n}.jpg'): J.append({'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ong{i}.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.75, bl=i)})
 for f in sorted(os.listdir(a)):
     # lưu đủ độ phân giải, có ngày và có xoay nghiêng
@@ -43,4 +43,6 @@ for t in json.load(open(f'{here}/web.json')):
 # ảnh có kèm bản đồ độ gần: nửa trái (trước khi xoay) gần, nửa phải xa. Nửa gần phải nét.
 for r, q in ((1, [.25, .5]), (6, [.5, .25])):
     J.append({'in': mau, 'depth': r, 'out': f'{o}/gan{r}.png', 'look': 'goc', 'p': dict(goc, bo=.8, bx=q[0], by=q[1])})
+mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '/gan'))
+if len(sys.argv) > 3: J = [j for j in J if mo(j) == (sys.argv[3] == 'mo')]     # phần xóa phông dựng trước để xem sớm
 json.dump(J, sys.stdout)

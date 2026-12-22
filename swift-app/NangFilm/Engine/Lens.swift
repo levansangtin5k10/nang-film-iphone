@@ -11,15 +11,16 @@ struct Lens: Identifiable {
     var eye: Float = 0.55        // ra gần góc đốm dẹt dần như mắt mèo, số lớn thì phông xoáy quanh tâm
     var glow: Float = 1          // độ chói của đèn
     var size: Float = 1
+    var bulb: Float = 0          // vẽ riêng từng ngọn đèn theo hình của ống, 0 = chỉ mờ quang học
 
     static let all: [Lens] = [
         Lens(id: 0, name: "Tròn mềm", shape: .disc),
-        Lens(id: 1, name: "Bong bóng", shape: .disc, rim: 1.6, eye: 0.3, glow: 1.5, size: 1.12),
+        Lens(id: 1, name: "Bong bóng", shape: .disc, rim: 1.6, eye: 0.3, glow: 1.2, size: 1.12, bulb: 0.55),
         Lens(id: 2, name: "Xoáy", shape: .disc, rim: 0.3, eye: 1.05, glow: 1.2, size: 1.15),
-        Lens(id: 3, name: "Điện ảnh", shape: .disc, wide: 0.56, rim: 0.3, eye: 0.2, glow: 1.3, size: 1.25),
-        Lens(id: 4, name: "Lục giác", shape: .hexagon, rim: 0.4, eye: 0, glow: 1.4, size: 1.1),
-        Lens(id: 5, name: "Trái tim", shape: .heart, eye: 0, glow: 2.4, size: 1.2),
-        Lens(id: 6, name: "Ngôi sao", shape: .star, eye: 0, glow: 2.6, size: 1.35)
+        Lens(id: 3, name: "Điện ảnh", shape: .disc, wide: 0.56, rim: 0.3, eye: 0.2, glow: 1.2, size: 1.3, bulb: 0.7),
+        Lens(id: 4, name: "Lục giác", shape: .hexagon, rim: 0.4, eye: 0, glow: 1, size: 1.15, bulb: 0.8),
+        Lens(id: 5, name: "Trái tim", shape: .heart, eye: 0, glow: 0.8, size: 1.25, bulb: 1),
+        Lens(id: 6, name: "Ngôi sao", shape: .star, eye: 0, glow: 0.8, size: 1.4, bulb: 1)
     ]
     static func at(_ i: Int) -> Lens { all.indices.contains(i) ? all[i] : all[0] }
 

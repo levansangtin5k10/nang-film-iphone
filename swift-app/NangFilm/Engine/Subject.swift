@@ -14,6 +14,9 @@ final class Subject: @unchecked Sendable {
         var depth: Float         // độ gần của chủ thể, 0..1
         var behind: MTLTexture?  // độ gần của phông, đã gỡ phần dính vào chủ thể
     }
+    /// Những ngọn đèn và điểm lóe trong ảnh, theo ảnh gốc, để ống kính vẽ thành đốm có hình.
+    struct Bulb { var x, y: Float, color: SIMD3<Float>, power: Float }
+    private(set) var bulbs: [Bulb] = []
     private(set) var auto: [Int] = []
     private(set) var depth: MTLTexture?
     private var depthPx: [Float] = [], dw = 0, dh = 0
@@ -31,7 +34,7 @@ final class Subject: @unchecked Sendable {
     var hasSubject: Bool { !auto.isEmpty || person != nil }
 
     init(_ s: Source) {
-        source = s.texture; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side)
+        source = s.texture; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side); findBulbs()
         if let cg = Photo.cgImage(s.texture, maxSide: 2048) {
             if depth == nil { guess(cg) }
             let h = VNImageRequestHandler(cgImage: cg, options: [:]), q = VNGenerateForegroundInstanceMaskRequest()
@@ -47,6 +50,36 @@ final class Subject: @unchecked Sendable {
         }
         if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
     }
+
+    private func findBulbs() {
+        guard let g = Photo.pixels(source, maxSide: 800) else { return }
+        let w = g.w, h = g.h, n = w * h, long = max(w, h)
+        var top = [Float](repeating: 0, count: n), lum = top, R = top, G = top, B = top
+        for i in 0..<n {
+            let r = Float(g.px[i * 4]) / 255, v = Float(g.px[i * 4 + 1]) / 255, b = Float(g.px[i * 4 + 2]) / 255
+            top[i] = max(r, v, b); lum[i] = r * 0.3 + v * 0.59 + b * 0.11
+            let k = Subject.ramp(0.62, 0.95, top[i]); R[i] = r * k; G[i] = v * k; B[i] = b * k
+        }
+        let wide = max(4, long / 45), lumA = Near.box(lum, w, h, wide), topA = Near.box(top, w, h, wide)
+        // màu lấy theo quầng quanh đèn, vì lõi đèn thường cháy trắng
+        let K = Near.box(top.map { Subject.ramp(0.62, 0.95, $0) }, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
+        var pick: [(i: Int, p: Float)] = []
+        for i in 0..<n where top[i] > 0.66 {
+            let bright = Subject.ramp(0.62, 0.95, top[i]), dark = 1 - Subject.ramp(0.45, 0.85, lumA[i]), pop = Subject.ramp(0.06, 0.3, top[i] - topA[i]), p = bright * dark * pop
+            if p > 0.08 { pick.append((i, p)) }
+        }
+        pick.sort { $0.p > $1.p }
+        // mỗi vùng nhỏ chỉ giữ một đèn sáng nhất
+        let gap = max(5, long / 60); var used = [Bool](repeating: false, count: n)
+        for q in pick where !used[q.i] {
+            let x = q.i % w, y = q.i / w, k = max(1e-3, K[q.i])
+            for v in max(0, y - gap)...min(h - 1, y + gap) { for u in max(0, x - gap)...min(w - 1, x + gap) where (u - x) * (u - x) + (v - y) * (v - y) <= gap * gap { used[v * w + u] = true } }
+            let c = SIMD3<Float>(R[q.i] / k, G[q.i] / k, B[q.i] / k)
+            bulbs.append(Bulb(x: (Float(x) + 0.5) / Float(w), y: (Float(y) + 0.5) / Float(h), color: SIMD3<Float>(powf(c.x, 3.2), powf(c.y, 3.2), powf(c.z, 3.2)), power: q.p))
+            if bulbs.count >= 260 { break }
+        }
+    }
+    private static func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
     private static func labels(_ o: VNInstanceMaskObservation) -> Labels {
         let pb = o.instanceMask; CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
