@@ -29,6 +29,7 @@ struct Params: Codable, Equatable {
     var qs = [Float](repeating: 0, count: 8), qk = [Float](repeating: 0, count: 8), ql = [Float](repeating: 0, count: 8)
     var cvs = Curves()
     var sc: Float = 0.6, sa: Float = 0, hc: Float = 0.1, ha2: Float = 0
+    var pw: Float = 0            // độ trắng của giấy ảnh do nút Tự động đặt, 0 = theo film
     // mặt người: tâm, bán kính, bù sáng, mắt và miệng
     var fcg: [[Float]] = []
 
@@ -48,9 +49,9 @@ struct Params: Codable, Equatable {
     }
 
     /// Chỉ những thông số nằm trong bảng màu 3D.
-    var lutKey: LutKey { LutKey(look: look, amt: amt, neg: neg, push: push, deep: deep, qs: qs, qk: qk, ql: ql, cvs: cvs, sc: sc, sa: sa, hc: hc, ha2: ha2) }
+    var lutKey: LutKey { LutKey(look: look, amt: amt, neg: neg, push: push, deep: deep, qs: qs, qk: qk, ql: ql, cvs: cvs, sc: sc, sa: sa, hc: hc, ha2: ha2, pw: pw) }
     struct LutKey: Equatable {
-        var look: String, amt, neg, push, deep: Float, qs, qk, ql: [Float], cvs: Curves, sc, sa, hc, ha2: Float
+        var look: String, amt, neg, push, deep: Float, qs, qk, ql: [Float], cvs: Curves, sc, sa, hc, ha2, pw: Float
     }
 }
 
@@ -108,10 +109,12 @@ extension Params {
         // máy lạnh như CCD cộng thêm độ lạnh vào cân trắng tự động
         warm = s.warm.map { aw + $0 } ?? aw
         date = s.date ?? false; ds = s.ds ?? ds; frame = s.frame ?? 0
-        fe = 0; pr = 0; bm = 0; fd = 0; dh = 0
+        fe = 0; pr = 0; bm = 0; fd = 0; dh = 0; clearAuto()
         depth = Catalog.look(look).dp
     }
+    /// Bỏ những thứ chỉ nút Tự động mới đặt, để máy ảnh hay film khác ra đúng màu của nó.
+    private mutating func clearAuto() { pw = 0; sa = 0; ha2 = 0; if qs[1] == -0.1 && qs[2] == -0.3 { qs[1] = 0; qs[2] = 0 } }
     mutating func use(look f: Look) {
-        look = f.id; grain = f.gr; vig = f.v; hal = f.ha; depth = f.dp
+        look = f.id; grain = f.gr; vig = f.v; hal = f.ha; depth = f.dp; clearAuto()
     }
 }

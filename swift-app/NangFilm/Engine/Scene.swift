@@ -206,12 +206,13 @@ enum Auto {
     /// Ảnh này thuộc kiểu nào: đêm, chiều nắng, chân dung, trời rộng, cây lá...
     static func mood(_ s: Scene) -> Mood {
         let d = s.square, N = 96, T = Double(N * N); if d.count < N * N * 4 { return .day }
-        var Y = 0.0, dark = 0.0, lit = 0.0, warm = 0.0, blue = 0.0, green = 0.0, ch = 0.0, red = 0.0
+        var Y = 0.0, dark = 0.0, lit = 0.0, warm = 0.0, blue = 0.0, green = 0.0, ch = 0.0, red = 0.0, seen = 0.0, soft = 0.0
         for i in 0..<N * N {
             let r = Double(d[i * 4]) / 255, g = Double(d[i * 4 + 1]) / 255, b = Double(d[i * 4 + 2]) / 255, l = 0.2126 * r + 0.7152 * g + 0.0722 * b, mx = max(r, g, b), c = mx - min(r, g, b)
             Y += l / T; ch += c / T; if l < 0.14 { dark += 1 / T }
             if l > 0.5 { lit += 1 / T; if i < N * N * 2 / 3 { warm += (r - b) / T } }
             if i < N * N / 2 && b == mx && c > 0.08 && l > 0.28 { blue += 1 / T }
+            if i < N * N * 3 / 4 && l > 0.3 { seen += 1 / T; if r - b > 0.05 { soft += 1 / T } }
             if g == mx && c > 0.08 && g > r * 1.03 { green += 1 / T }
             if r == mx && c > 0.15 && l < 0.6 { red += 1 / T }
         }
@@ -219,10 +220,22 @@ enum Auto {
         if s.hasPerson && (big > 0.1 || body > 0.16) && Y > 0.16 { return .person }
         if Y < 0.27 && dark > 0.35 && lit < 0.12 { return .night }
         if lit > 0.1 && warm / lit > 0.13 { return .golden }
+        if lit > 0.12 && dark > 0.28 && soft / max(0.01, seen) > 0.3 { return .golden }     // ngược sáng lúc chiều muộn: trời chỉ hồng nhẹ nhưng vẫn là hoàng hôn
         if blue > 0.12 { return .sky }
         if green > 0.3 { return .green }
         if red > 0.35 { return .indoor }
         return ch < 0.09 ? .grey : .day
+    }
+
+    private static func warmth(_ s: Scene, _ m: Mood) -> Float {
+        let n = s.square.count / 4; if n == 0 || (m != .golden && m != .grey) { return 0 }
+        var c = 0.0, dark = 0.0
+        for i in 0..<n {
+            let r = Double(s.square[i * 4]) / 255, g = Double(s.square[i * 4 + 1]) / 255, b = Double(s.square[i * 4 + 2]) / 255
+            c += max(r, g, b) - min(r, g, b); if 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.14 { dark += 1 }
+        }
+        c /= Double(n); dark /= Double(n)
+        return Float(m == .golden ? max(0, 1 - c / 0.25) : dark > 0.2 ? 0.45 : 0)
     }
 
     /// Những kiểu film hợp với từng loại ảnh, hợp nhất đứng đầu: (film, độ đậm, chất âm bản).
@@ -244,15 +257,18 @@ enum Auto {
         let s = src.scene, m = mood(s), L = recipes(m), r = L[turn % L.count]
         light(&p, s); p.warm = p.aw
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
-        // chân trời hoàng hôn giữ màu cam, film không đẩy sang vàng chanh
-        if m == .golden { if p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 } } else if p.qs[1] == -0.1 && p.qs[2] == -0.3 { p.qs[1] = 0; p.qs[2] = 0 }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg
+        // chân trời hoàng hôn giữ màu cam, film không đẩy sang vàng chanh
+        if m == .golden && p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 }
         // thân máy sạch: chỉ giữ quầng sáng và hạt mịn, bỏ bụi, viền màu, đèn chớp
-        p.ana = 0.35; p.dust = 0.04; p.fringe = 0; p.flash = 0; p.fe = 0; p.pr = 0; p.fd = 0; p.push = 0; p.deep = 0; p.leak = 0; p.lks = 0
+        p.ana = 0.35; p.dust = 0; p.fringe = 0; p.flash = 0; p.fe = 0; p.pr = 0; p.fd = 0; p.push = 0; p.deep = 0; p.leak = 0; p.lks = 0
         p.grain = min(0.2, p.grain); p.gz = 0.22; p.vig = min(0.24, p.vig); p.hal = max(0.12, min(0.35, p.hal)); p.bm = m == .golden ? 0.22 : m == .night ? 0.16 : 0.1
         p.shp = 0.26; p.dh = 0; p.rex = 0; p.rwm = 0; p.rsat = 0; p.rr = 0
         let y = s.square.isEmpty ? [] : stride(from: 0, to: s.square.count, by: 4).map { 0.2126 * Double(s.square[$0]) + 0.7152 * Double(s.square[$0 + 1]) + 0.0722 * Double(s.square[$0 + 2]) }.sorted()
         if !y.isEmpty { let range = (y[y.count * 97 / 100] - y[y.count * 3 / 100]) / 255; if range < 0.62 { p.dh = Float(min(0.3, (0.62 - range) * 0.9)) } }     // ảnh bệt, có sương thì làm trong
+        // hai tông: vùng sáng ngả vàng nắng, vùng tối ngả nâu. Ảnh vốn đã rực thì không thêm.
+        let tone = warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.6 * tone
+        p.pw = m == .night ? 0.95 : m == .golden || m == .sky ? 0.97 : 0.985
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0
         if s.hasPerson && big > 0.05 { p.smooth = big > 0.12 ? 0.32 : 0.22; p.bright = 0.08; p.rosy = 0.1; p.even = 0.22 } else { p.smooth = 0; p.bright = 0; p.rosy = 0; p.even = 0 }
         p.fcg = []

@@ -91,6 +91,10 @@ enum Grade {
             return c - lum(c)
         }
         let S = tintOf(p.sc), H = tintOf(p.hc), bt = f.bt.map { SIMD3($0[0], $0[1], $0[2]) } ?? .zero
+        // trắng của film thường xám đi một chút: kéo riêng vùng sáng lên trắng giấy, giữ nguyên sắc ấm
+        var white: Float = 1
+        if p.pw > 0 { var q = p; q.pw = 0; white = max(0.6, make(q)(.one).max()) }
+        let lift = p.pw > 0 ? max(0, p.pw / white - 1) : 0
         return { c in
             var o: SIMD3<Float>
             if f.id == "goc" { o = c } else if f.bw != 0 {
@@ -109,6 +113,7 @@ enum Grade {
                 let y = cl(lum(o)), w0 = 1 - cl(y / 0.32), w = w0 * w0, m = 1 - w * f.bn
                 o = SIMD3(repeating: y) + (o - y) * m + bt * w
             }
+            if lift > 0 { let y = cl(lum(o) / white); o *= 1 + lift * y * y }
             return o
         }
     }

@@ -193,8 +193,9 @@ final class Editor {
                 }.value
                 guard id == loadID else { return }
                 p = r; last = r; past = []; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); busy = nil
-                Task.detached(priority: .utility) { Near.warm() }
                 publish(); stage?.ready(); persist(); makeThumbs(s, r, id)
+                // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
+                Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { await Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) }.value } }
             } catch {
                 if id == loadID { busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
             }
