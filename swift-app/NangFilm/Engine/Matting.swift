@@ -33,6 +33,7 @@ enum Matting {
             } }
             let cells = near.indices.filter { near[$0] }
             solve(&x, I, open, cells, w, r, area)
+            attach(&x, open, w, h)
             fit(x, I, cells, w, r, area, &out)
         }
         for i in 0..<n where out.coef[i * 4 + 3] == 0 && !open[i] && out.coef[i * 4] == 0 { out.coef[i * 4 + 3] = Float16(x[i]) }
@@ -85,6 +86,19 @@ enum Matting {
             }
             for i in U { x[i] = max(0, min(1, x[i])) }
         }
+    }
+
+    /// Bỏ các mảnh vụn rời khỏi chủ thể: vệt phông tối giống màu tóc nằm lơ lửng ngoài viền.
+    private static func attach(_ x: inout [Float], _ open: [Bool], _ w: Int, _ h: Int) {
+        var on = [Bool](repeating: false, count: x.count), Q: [Int] = []
+        for i in x.indices where !open[i] && x[i] > 0.5 { on[i] = true; Q.append(i) }
+        var k = 0
+        while k < Q.count {
+            let i = Q[k], u = i % w, v = i / w; k += 1
+            func go(_ j: Int) { if !on[j] && x[j] > 0.3 { on[j] = true; Q.append(j) } }
+            if u > 0 { go(i - 1) }; if u < w - 1 { go(i + 1) }; if v > 0 { go(i - w) }; if v < h - 1 { go(i + w) }
+        }
+        for i in x.indices where open[i] && !on[i] && x[i] > 0.3 { x[i] = 0 }
     }
 
     /// Đổi kết quả thành hệ số theo màu, để ảnh đủ độ phân giải vẫn có mép nét từng sợi.
