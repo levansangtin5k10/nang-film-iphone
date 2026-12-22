@@ -66,7 +66,7 @@ final class Subject: @unchecked Sendable {
             let t = things.at((CGFloat(x) + 0.5) / CGFloat(people.w), (CGFloat(y) + 0.5) / CGFloat(people.h))
             if t > 0 { both[p, default: [:]][t, default: 0] += 1 }
         } }
-        for (p, b) in both { for (t, n) in b where Double(n) > Double(size[p] ?? 1) * 0.25 { whole[t, default: []].append(p) } }
+        for (p, b) in both { for (t, n) in b where (0.25...0.75).contains(Double(n) / Double(size[p] ?? 1)) { whole[t, default: []].append(p) } }
     }
 
     /// Giữ nét người chính và thú cưng, không có thì vật lớn nhất. Người nhỏ ở xa được làm mờ cùng phông.
@@ -109,17 +109,17 @@ final class Subject: @unchecked Sendable {
         var m: Matte?
         if let hd = handler, !ids.isEmpty {
             var a: [UInt8] = [], w = 0, h = 0
-            func add(_ o: VNInstanceMaskObservation?, _ n: IndexSet) {
+            func add(_ o: VNInstanceMaskObservation?, _ n: IndexSet, _ lo: Float, _ hi: Float) {
                 guard let o, !n.isEmpty, let pb = try? o.generateScaledMaskForImage(forInstances: n, from: hd) else { return }
                 CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
                 let ww = CVPixelBufferGetWidth(pb), hh = CVPixelBufferGetHeight(pb), rb = CVPixelBufferGetBytesPerRow(pb) / 4
                 if a.isEmpty { w = ww; h = hh; a = [UInt8](repeating: 0, count: w * h) } else if ww != w || hh != h { return }
                 let d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: Float32.self)
-                a.withUnsafeMutableBufferPointer { q in for y in 0..<h { for x in 0..<w { q[y * w + x] = max(q[y * w + x], UInt8(max(0, min(1, d[y * rb + x])) * 255)) } } }
+                a.withUnsafeMutableBufferPointer { q in for y in 0..<h { for x in 0..<w { q[y * w + x] = max(q[y * w + x], UInt8(max(0, min(1, (d[y * rb + x] - lo) / (hi - lo))) * 255)) } } }
             }
             let t = ids.filter { $0 < Subject.human }
-            add(found, IndexSet(t))
-            add(folk, IndexSet(ids.filter { $0 > Subject.human }.map { $0 - Subject.human } + t.flatMap { whole[$0] ?? [] }))
+            add(found, IndexSet(t), 0, 1)
+            add(folk, IndexSet(ids.filter { $0 > Subject.human }.map { $0 - Subject.human } + t.flatMap { whole[$0] ?? [] }), 0.3, 0.9)     // mặt nạ người có quầng mờ quanh viền, cắt bỏ
             if !a.isEmpty, let tx = GPU.shared.r8(a, w, h) {
                 let f = Subject.foot(w, h) { Float(a[$0]) / 255 }
                 m = Matte(texture: tx, foot: f, depth: mean(ids))

@@ -365,12 +365,12 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
         else if (u.foot < 1.5) k = clamp(abs(s.y - u.foot) / (s.y > u.foot ? .3 : .42), .1, 1.);
         else k = 1.;
         if (u.hasMatte > .5) {
-            float3 o = t.sample(lin, p).rgb; float a = 0., w = 0.;
+            float3 o = t.sample(lin, p).rgb; float a = 0., w = 0., all = 0.;
             for (int i = 0; i < 20; i++) {
                 float f = float(i); float2 e = p + gold(f, .4) * sqrt(f / 20.) * mn * .005 / z; float3 c = t.sample(lin, e).rgb - o;
-                float g = exp(-dot(c, c) * 90.); a += matte.sample(lin, aff(e, u.a, u.b, u.c, u.d, u.tx, u.ty)).r * g; w += g;
+                float g = exp(-dot(c, c) * 90.), v = matte.sample(lin, aff(e, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; a += v * g; w += g; all += v / 20.;
             }
-            m = smoothstep(.04, .94, a / w);
+            m = smoothstep(.1, .94, a / w) * smoothstep(.03, .2, all);     // vệt tối của phông nằm ngoài viền không được bám theo tóc
         }
     }
     return float4(k, m, 0., 1.);
