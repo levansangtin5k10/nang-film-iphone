@@ -223,15 +223,27 @@ final class Renderer {
             // từng ngọn đèn thành một đốm sắc nét, cộng thêm lên phông đã mờ
             let rim = lens.outline.map { SIMD2<Float>(Float($0.x), Float($0.y)) }
             var B: [SIMD4<Float>] = []
-            for b in sub.bulbs {
-                let q = g.fromSource(CGFloat(b.x), CGFloat(b.y)), c = b.color * (b.power * 1.8 * f.boh * lens.bulb)
+            // đèn nằm sát nhau thì ngọn yếu mờ dần đi, để viền các đốm không chồng thành búi
+            var kept: [SIMD3<Float>] = []; let far: Float = max(0.2, d0 * 0.82), W = Float(w), H = Float(h)
+            for b in sub.bulbs.sorted(by: { $0.power > $1.power }) {
+                let q = g.fromSource(CGFloat(b.x), CGFloat(b.y)), here = SIMD2<Float>(Float(q.x) * W, Float(q.y) * H)
+                var blur: Float = 1
+                if sub.depth != nil { let d: Float = sub.depth(at: CGPoint(x: CGFloat(b.x), y: CGFloat(b.y))); blur = max(0.1, min(1, abs(d0 - d) / far)) }
+                let near: Float = R * blur * 0.35, wide: Float = max(1, R * blur * 0.35); var show: Float = 1
+                for k in kept {
+                    let gap: Float = simd_distance(SIMD2<Float>(k.x, k.y), here); if gap >= near + wide { continue }
+                    show *= 1 - k.z * (1 - max(0, gap - near) / wide); if show < 0.02 { break }
+                }
+                if show < 0.02 { continue }
+                kept.append(SIMD3<Float>(here.x, here.y, show))
+                let gain: Float = b.power * 1.8 * f.boh * lens.bulb * show, c = b.color * gain
                 B.append(SIMD4<Float>(Float(q.x), Float(q.y), lens.edging, lens.core)); B.append(SIMD4<Float>(c.x, c.y, c.z, 0))
             }
-            if let buf = gpu.device.makeBuffer(bytes: B, length: B.count * 16, options: .storageModeShared) {
+            if !B.isEmpty, let buf = gpu.device.makeBuffer(bytes: B, length: B.count * 16, options: .storageModeShared) {
                 gpu.pass(cb, gpu.bulb, to: t.fill, keep: true) { e in
                     e.setVertexBytes(&u, length: u.count * 4, index: 0); e.setVertexBytes(rim, length: rim.count * 8, index: 1); e.setVertexBuffer(buf, offset: 0, index: 2); e.setVertexTexture(t.coc, index: 0)
                     e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentTexture(t.coc, index: 0)
-                    e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: rim.count * 3, instanceCount: sub.bulbs.count)
+                    e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: rim.count * 3, instanceCount: B.count / 2)
                 }
             }
         }
