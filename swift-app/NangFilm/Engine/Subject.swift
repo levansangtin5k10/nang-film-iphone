@@ -60,7 +60,9 @@ final class Subject: @unchecked Sendable {
             top[i] = max(r, v, b); lum[i] = r * 0.3 + v * 0.59 + b * 0.11
             let k = Subject.ramp(0.62, 0.95, top[i]); R[i] = r * k; G[i] = v * k; B[i] = b * k
         }
-        let wide = max(4, long / 45), lumA = Near.box(lum, w, h, wide), topA = Near.box(top, w, h, wide)
+        let wide = max(4, long / 45), lumA = Near.box(lum, w, h, wide), dot = max(4, long / 60)
+        // xóa hết đốm sáng nhỏ: phần còn lại là mảng sáng lớn như trời, tường, nền cát, không tính là đèn
+        let topA = Near.extreme(Near.extreme(top, w, h, dot, big: false), w, h, dot, big: true)
         // màu lấy theo quầng quanh đèn, vì lõi đèn thường cháy trắng
         let K = Near.box(top.map { Subject.ramp(0.62, 0.95, $0) }, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
         var pick: [(i: Int, p: Float)] = []

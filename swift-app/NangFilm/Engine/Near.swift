@@ -73,6 +73,26 @@ enum Near {
         return o
     }
 
+    /// Giá trị lớn nhất (hoặc nhỏ nhất) trong ô vuông cạnh 2r+1.
+    static func extreme(_ s: [Float], _ w: Int, _ h: Int, _ r: Int, big: Bool) -> [Float] {
+        var t = s, o = s
+        s.withUnsafeBufferPointer { s in t.withUnsafeMutableBufferPointer { t in
+            for y in 0..<h { for x in 0..<w {
+                var m = s[y * w + x]
+                for u in max(0, x - r)...min(w - 1, x + r) { let q = s[y * w + u]; m = big ? max(m, q) : min(m, q) }
+                t[y * w + x] = m
+            } }
+        } }
+        t.withUnsafeBufferPointer { t in o.withUnsafeMutableBufferPointer { o in
+            for y in 0..<h {
+                let a = max(0, y - r), b = min(h - 1, y + r)
+                for x in 0..<w { o[y * w + x] = t[a * w + x] }
+                if b > a { for v in (a + 1)...b { for x in 0..<w { let q = t[v * w + x]; o[y * w + x] = big ? max(o[y * w + x], q) : min(o[y * w + x], q) } } }
+            }
+        } }
+        return o
+    }
+
     /// Độ gần của riêng phông: sát viền chủ thể lấy theo phông bên cạnh, để không còn quầng nét quanh người.
     static func behind(_ d: [Float], _ mask: [Float], _ w: Int, _ h: Int) -> [Float] {
         let n = w * h, grow = max(2, max(w, h) / 90), fat = box(mask, w, h, grow)
