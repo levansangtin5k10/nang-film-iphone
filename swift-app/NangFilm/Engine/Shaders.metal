@@ -1,0 +1,339 @@
+// Lõi màu của Nắng Film trên GPU. Công thức màu lấy từ bản web (index.html), chạy ở 16 bit
+// thay cho 8 bit, thêm quầng sáng nhiều tầng, khoảng sáng dư của RAW và làm nét có chặn viền.
+#include <metal_stdlib>
+using namespace metal;
+
+constant float3 L = float3(.2126, .7152, .0722);
+constexpr sampler lin(coord::normalized, address::clamp_to_edge, filter::linear);
+constexpr sampler linMip(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear, max_anisotropy(4));
+
+struct VOut { float4 pos [[position]]; float2 uv; };
+
+vertex VOut fullVS(uint id [[vertex_id]]) {
+    float2 q = float2(id == 1 ? 3. : -1., id == 2 ? 3. : -1.);
+    VOut o; o.pos = float4(q, 0., 1.); o.uv = float2(q.x * .5 + .5, .5 - q.y * .5);
+    return o;
+}
+
+// ---- Cắt, xoay, nghiêng: ảnh gốc -> ảnh nền ----
+struct GeoU { float a, b, c, d, tx, ty; };   // uv ảnh nền -> uv ảnh gốc
+
+static float2 aff(float2 p, float a, float b, float c, float d, float tx, float ty) {
+    return float2(a * p.x + c * p.y + tx, b * p.x + d * p.y + ty);
+}
+
+fragment float4 geoFS(VOut in [[stage_in]], constant GeoU &g [[buffer(0)]], texture2d<float> src [[texture(0)]]) {
+    return float4(src.sample(linMip, aff(in.uv, g.a, g.b, g.c, g.d, g.tx, g.ty)).rgb, 1.);
+}
+
+// ---- Nền sáng cục bộ (lưới song phương), tính một lần cho mỗi khung ảnh ----
+struct GridU { float mn, h; };
+
+kernel void gridCS(texture2d<float, access::sample> thumb [[texture(0)]],
+                   texture2d<float, access::write> out [[texture(1)]],
+                   constant GridU &g [[buffer(0)]],
+                   uint2 id [[thread_position_in_grid]]) {
+    uint W = thumb.get_width(), H = thumb.get_height();
+    if (id.x >= W || id.y >= H * 9) return;
+    uint k = id.y / H;
+    float2 c = float2(float(id.x) + .5, float(id.y % H) + .5), px = 1. / float2(W, H);
+    float R0 = g.mn * .09 * float(H) / g.h;
+    if (k == 8) { out.write(float4(0.), id); return; }
+    float l0 = float(k) / 7., bs = l0 * .6, bw = .6;
+    for (int i = 0; i < 40; i++) {
+        float f = float(i) + .5;
+        float le = min(1., dot(thumb.sample(lin, (c + float2(cos(f * 2.39996), sin(f * 2.39996)) * sqrt(f / 40.) * R0) * px).rgb, L));
+        float w = exp(-(le - l0) * (le - l0) * 16.);
+        bs += le * w; bw += w;
+    }
+    out.write(float4(min(1., bs / bw)), id);
+}
+
+// ---- Quầng sáng: tách vùng chói rồi làm nhoè hai cỡ ----
+fragment float4 brightFS(VOut in [[stage_in]], texture2d<float> base [[texture(0)]]) {
+    float3 c = min(base.sample(lin, in.uv).rgb, float3(1.6));
+    float le = dot(c, L), h = max(0., le - .74) * 3.;
+    // đèn màu bão hoà vẫn phải toả sáng dù độ chói thấp
+    float m = max(c.r, max(c.g, c.b));
+    h = max(h, max(0., m - .93) * 5. * smoothstep(.12, .5, m - min(c.r, min(c.g, c.b))));
+    return float4(c / max(m, 1e-3) * h, h);
+}
+
+struct BlurU { float dx, dy, sigma, pad; };
+
+fragment float4 blurFS(VOut in [[stage_in]], constant BlurU &b [[buffer(0)]], texture2d<float> t [[texture(0)]]) {
+    int r = int(ceil(b.sigma * 2.6));
+    float2 px = float2(b.dx, b.dy) / float2(t.get_width(), t.get_height());
+    float4 s = t.sample(lin, in.uv); float w = 1.;
+    for (int i = 1; i <= r; i += 2) {
+        float g0 = exp(-float(i * i) / (2. * b.sigma * b.sigma)), g1 = exp(-float((i + 1) * (i + 1)) / (2. * b.sigma * b.sigma));
+        float g = g0 + g1, o = float(i) + g1 / g;
+        s += (t.sample(lin, in.uv + px * o) + t.sample(lin, in.uv - px * o)) * g;
+        w += 2. * g;
+    }
+    return s / w;
+}
+
+// ---- Công thức chính ----
+struct ColorU {
+    float zx, zy, a, b, c, d, tx, ty;                    // kích thước, phép đổi uv nền -> uv gốc
+    float amt, smooth_, bright, rosy, even, ex, con, hi;
+    float sh, wh, bk, warm, tint, sat, dh, nr;
+    float grain, gz, vig, hal, leak, depth, pop, shp;
+    float skp, ana, deepUnused, fr, fe, pr, fd, bm;
+    float rr, rcx, rcy, rex, rwm, rsat, rinv, headroom;
+    float hasMask, hasFace, flash, leakN, hasDust, hasProt, seed, outScale;
+    float lk[24];                                         // 3 vệt sáng: cx, cy, r, a, màu rgb, trống
+};
+
+static float skin(float3 q) {
+    float v = dot(q, float3(.299, .587, .114)), x = ((q.r - v) * .713 - .1) / .1, w = ((q.b - v) * .564 + .08) / .1;
+    return clamp(1.8 - x * x - w * w, 0., 1.) * clamp((v - .12) / .15, 0., 1.);
+}
+static float rnd(float2 q) {
+    q = fract(q * float2(.1031, .1030)); q += dot(q, q.yx + 33.33);
+    return fract((q.x + q.y) * q.x * 7.13 + q.y);
+}
+static float vn(float2 q) {
+    float2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
+    return mix(mix(rnd(i), rnd(i + float2(1., 0.)), f.x), mix(rnd(i + float2(0., 1.)), rnd(i + float2(1., 1.)), f.x), f.y);
+}
+static float hat(float2 q) { return (vn(q * .95) + vn(q * .52 + 31.) * .8) / 1.8 - .5; }
+static float3 film(texture3d<float> lut, float3 q) {
+    return lut.sample(lin, (clamp(q, 0., 1.) * 32. + .5) / 33.).rgb;
+}
+static float3 screen3(float3 b, float3 s) { return 1. - (1. - b) * (1. - s); }
+static float2 gold(float f, float k) { return float2(cos(f * 2.39996 + k), sin(f * 2.39996 + k)); }
+
+fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
+                        texture2d<float> t [[texture(0)]], texture3d<float> lut [[texture(1)]],
+                        texture2d<float> bg [[texture(2)]], texture2d<float> gT [[texture(3)]],
+                        texture2d<float> gW [[texture(4)]], texture2d<float> mask [[texture(5)]],
+                        texture2d<float> face [[texture(6)]], texture2d<float> dust [[texture(7)]],
+                        texture2d<float> prot [[texture(8)]]) {
+    float2 z = float2(u.zx, u.zy), p0 = in.uv, p = p0;
+    float mn = min(z.x, z.y), fm = 1., amt = u.amt;
+    if (u.fe > 0.) {
+        float2 c = (p0 - .5) * z / mn * 2.; float r = length(c);
+        p = .5 + (p0 - .5) * (1. - u.fe * .42 + u.fe * .21 * r * r);
+        fm = 1. - u.fe * smoothstep(1.05, 1.35, r);
+    }
+    float3 o = max(t.sample(lin, p).rgb, 0.);
+    if (u.pr > 0.) {
+        float3 g1 = t.sample(lin, p + float2(.07, .01) * u.pr).rgb, g2 = t.sample(lin, p - float2(.02, .06) * u.pr).rgb;
+        o = 1. - (1. - min(o, 1.)) * (1. - min(g1, 1.) * float3(.45, .3, .38) * u.pr) * (1. - min(g2, 1.) * float3(.3, .4, .45) * u.pr);
+    }
+    if (u.fr > 0.) {
+        float2 dd = (p - .5) * u.fr * .009 * min(1., dot(p - .5, p - .5) * 4.);
+        o.r = t.sample(lin, p + dd).r; o.b = t.sample(lin, p - dd).b;
+    }
+    // giảm nhiễu: độ sáng nhẹ tay, nhiễu màu mạnh tay ở vùng tối
+    if (u.nr > 0.) {
+        float y = dot(o, L), aw = 1., ay = y; float3 ac = o - y;
+        for (int i = 0; i < 12; i++) {
+            float f = float(i) + .5; float3 c = t.sample(lin, p + gold(f, 0.) * sqrt(f / 12.) * mn * .006 / z).rgb;
+            float ye = dot(c, L), w = exp(-(ye - y) * (ye - y) * 300.); ac += (c - ye) * w; ay += ye * w; aw += w;
+        }
+        float sd = 1. - smoothstep(.08, .6, y); float3 ac2 = o - y; float aw2 = 1.;
+        for (int i = 0; i < 16; i++) {
+            float f = float(i) + .5; float3 c = t.sample(lin, p + gold(f, 1.) * sqrt(f / 16.) * mn * .02 / z).rgb;
+            float ye = dot(c, L), w = exp(-(ye - y) * (ye - y) * 900.); ac2 += (c - ye) * w; aw2 += w;
+        }
+        float3 cc2 = mix(ac / aw, ac2 / aw2, smoothstep(.2, .8, sd));
+        o = mix(y, ay / aw, u.nr * .65 * sd) + mix(o - y, cc2, min(1., u.nr * (.9 + 1.2 * sd))) * (1. - .36 * u.nr * (1. - smoothstep(.03, .22, y)));
+    }
+    float2 sp = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty);
+    float av = 0., pg = 1.;
+    if (u.hasMask > .5) {
+        pg = mix(.2, 1., smoothstep(.15, .55, mask.sample(lin, sp).r));
+        if (u.pop > 0.) {
+            for (int i = 0; i < 16; i++) {
+                float f = float(i) + .5; float2 e = p + gold(f, 0.) * sqrt(f / 16.) * mn * .05 / z;
+                av += mask.sample(lin, aff(e, u.a, u.b, u.c, u.d, u.tx, u.ty)).r;
+            }
+            av = (av + mask.sample(lin, sp).r) / 17.;
+        }
+    }
+    float3 q = o; float k = skin(o) * pg;
+    // chi tiết nhỏ (thớ vải, lỗ chân lông), chỉ lấy độ sáng; hai cỡ để ảnh lớn vẫn căng nét
+    float2 px = max(mn * .0011, 1.) / z, p1 = 1. / z;
+    float lo = dot(o, L);
+    float n1 = dot(t.sample(lin, p + float2(px.x, 0.)).rgb, L), n2 = dot(t.sample(lin, p - float2(px.x, 0.)).rgb, L),
+          n3 = dot(t.sample(lin, p + float2(0., px.y)).rgb, L), n4 = dot(t.sample(lin, p - float2(0., px.y)).rgb, L);
+    float hf = lo - (n1 + n2 + n3 + n4) * .25, hs = hf;
+    {
+        float m1 = dot(t.sample(lin, p + p1).rgb, L), m2 = dot(t.sample(lin, p - p1).rgb, L),
+              m3 = dot(t.sample(lin, p + float2(p1.x, -p1.y)).rgb, L), m4 = dot(t.sample(lin, p + float2(-p1.x, p1.y)).rgb, L);
+        float fine = lo - (m1 + m2 + m3 + m4) * .25;
+        hs = hf * .65 + fine * .75;
+        // chặn viền trắng quanh mép tương phản mạnh, bỏ qua nhiễu li ti ở vùng tối
+        float hiL = max(max(n1, n2), max(n3, n4)), loL = min(min(n1, n2), min(n3, n4)), e = .018 + (hiL - loL) * .22;
+        hs = clamp(hs, -e, e) * smoothstep(.0, .006 + .012 * (1. - smoothstep(.05, .3, lo)), abs(hs));
+    }
+    float fp = 0., fq = 0., fg = .5;
+    if (u.hasFace > .5) { float4 sf = face.sample(lin, sp); fg = sf.g; fp = sf.b; fq = 1. - sf.a; }
+    if (u.smooth_ > 0.) {
+        float3 s = o, va = o; float w = 1., na = 1.;
+        for (int i = 1; i < 33; i++) {
+            float f = float(i), r = sqrt(f / 32.) * mn * .014;
+            float3 e = t.sample(lin, p + gold(f, 0.) * r / z).rgb, d = e - o;
+            float dl = dot(d, L); float3 dk = d - dl;
+            float v = exp(-dl * dl * (dl > 0. ? 34. : 70.) - dot(dk, dk) * 240.);
+            s += e * v; w += v; va += e; na += 1.;
+        }
+        s /= w; va /= na;
+        float sm = min(1., k * u.smooth_ * (u.hasFace > .5 ? mix(.6, 1.15, fp) * (1. - .88 * fq) : 1.));
+        q = mix(o, s, sm * .9) + clamp(hf, -.022, .022) * sm * mix(.45, .34, u.smooth_);
+        float ly = dot(q, L), la0 = dot(va, L);
+        q *= mix(1., min(1., (la0 * 1.06 + .03) / max(ly, 1e-3)), sm * .7 * smoothstep(.6, .88, ly));
+    }
+    q = max(q, 0.);
+    q = mix(q, pow(q, float3(1. / (1. + .45 * u.bright))), k);
+    q = mix(q, q * float3(1. + .05 * u.rosy, 1. - .025 * u.rosy, 1. + .015 * u.rosy), k);
+    if (u.even > 0.) {
+        float yy = dot(q, L); float3 ch = q - yy, id = normalize(float3(.62, -.1, -.78));
+        float cl0 = length(ch), al = max(0., dot(ch, id)); float3 tg = id * mix(al, .075 + yy * .05, .55);
+        q = mix(q, yy + mix(ch, tg, .8), u.even * k * smoothstep(0., .04, cl0));
+    }
+    // nền sáng cục bộ
+    float l0 = dot(q, L), ba; {
+        float gw = float(bg.get_width()), gh = float(bg.get_height()) / 9.;
+        float2 pc = float2(clamp(p.x, .5 / gw, 1. - .5 / gw), clamp(p.y, .5 / gh, 1. - .5 / gh));
+        float lk = clamp(l0, 0., 1.) * 7., k0 = min(floor(lk), 6.);
+        ba = mix(bg.sample(lin, float2(pc.x, (k0 + pc.y) / 9.)).r, bg.sample(lin, float2(pc.x, (k0 + 1. + pc.y) / 9.)).r, lk - k0);
+    }
+    float4 g1 = gT.sample(lin, p), g2 = gW.sample(lin, p);
+    float3 l = pow(max(q, 0.), float3(2.2)); float y0 = dot(l, L);
+    if (u.headroom < 1.01) {   // vùng cháy của ảnh thường: kéo về trung tính. RAW còn dư sáng thì giữ màu thật.
+        float mo = max(min(o.r, o.g), min(max(o.r, o.g), o.b)), cl = smoothstep(.9, .995, mo);
+        if (cl > 0.) { float ml = max(l.r, max(l.g, l.b)); l = mix(l, float3(mix(dot(l, L), ml, .65)), cl * .55); y0 = dot(l, L); }
+    }
+    l *= exp2(float3(.42 * u.warm + .1 * u.tint, -.24 * u.tint, -.5 * u.warm + .1 * u.tint));
+    l *= mix(1., y0 / max(dot(l, L), 1e-5), .85);
+    float E = u.ex * 1.65 + u.pop * mix(-.75, .4, smoothstep(.1, .9, av)), B = clamp(ba * exp2(E / 2.2), 0., 1.4);
+    l *= exp2(E + u.sh * 1.7 * (1. - smoothstep(.05, .6, B)) * smoothstep(0., .07, B + .015)
+              + u.hi * 1.5 * smoothstep(.4, .85, B) * (1. - (u.headroom > 1.01 ? 0. : .75) * smoothstep(.86, 1., B)));
+    if (u.hasFace > .5) l *= exp2((fg - .5) * 4. * mix(.6, 1., k));
+    float rw = 0.;
+    if (u.rr > 0.) {
+        rw = 1. - smoothstep(u.rr * .45, u.rr, length((p - float2(u.rcx, u.rcy)) * z) / mn);
+        if (u.rinv > .5) rw = 1. - rw;
+        l *= exp2(float3(u.rex * 1.6 + .42 * u.rwm, u.rex * 1.6, u.rex * 1.6 - .5 * u.rwm) * rw);
+    }
+    // vai film: vùng sáng cong dần về trắng, không cháy cụt
+    {
+        float S0 = amt > 0. ? .62 : .97, W = max(S0 + .45, exp2(E + u.hi * 1.5 * (u.hi < 0. ? .25 : 1.)) * u.headroom), m = max(l.r, max(l.g, l.b));
+        if (m > S0) {
+            float a = (W - S0) / (1. - S0) - 1., t0 = min(1., (m - S0) / (W - S0)), nm = S0 + (1. - S0) * t0 * (1. + a) / (1. + a * t0);
+            l = mix(l * nm / m, float3(nm), .35 * max(0., m - 1.) / (m + .2));
+        }
+    }
+    q = pow(clamp(l, 0., 1.), float3(1. / 2.2));
+    q += u.con * 1.7 * (q - .45) * q * (1. - q) * 1.4;
+    if (u.wh != 0.) q += u.wh * .16 * q * q * q * (u.wh < 0. ? float3(1.) : 1. - q * .35);
+    if (u.bk != 0.) { float3 ib = 1. - q; q += u.bk * .13 * ib * ib * ib * ib; }
+    if (u.dh > 0.) {
+        float A = ba * .55 * u.dh; q = clamp((q - A * .35) / (1. - A * .35), 0., 1.);
+        float vv = dot(q, L); q = vv + (q - vv) * (1. + .25 * u.dh);
+    } else if (u.dh < 0.) q = mix(q, float3(.62, .64, .66) * (.5 + ba * .6), -u.dh * .32);
+    float v = dot(q, L), c = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b));
+    q = v + (q - v) * (1. + (u.sat > 0. ? u.sat * (1.15 - c) * (1. - .6 * k) : u.sat));
+    if (rw > 0. && u.rsat != 0.) { float vv = dot(q, L); q = vv + (q - vv) * (1. + u.rsat * rw); }
+    q *= 1. + u.depth * .5 * (l0 - ba) / (ba + .3) * (1. - .75 * k);
+    q += hs * u.shp * 1.7 * (1. - .75 * k) - hf * u.ana * .12;
+    q = clamp(q, 0., 1.);
+    c = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b)); v = dot(q, L);
+    if (c > .5 && amt > 0.) { float c2 = .5 + .36 * (1. - exp(-(c - .5) / .36)); q = clamp(v + (q - v) * c2 / c, 0., 1.); }
+    float3 qa = q; q = film(lut, q);
+    if (u.skp > 0. && amt > 0.) {   // giữ màu da thật khi phủ film
+        float ks = skin(qa) * pg;
+        if (ks > .01) {
+            float ya = dot(qa, L), yb = dot(q, L); float3 ca = qa - ya, cb = q - yb, id = float3(.74, -.16, -.65);
+            float la = length(ca), lb = length(cb);
+            if (la > .012 && lb > .012) q = yb + normalize(mix(cb / lb, normalize(mix(ca / la, id, .25)), u.skp * ks)) * lb;
+        }
+    }
+    {   // nén màu chói về trong gam, giữ nguyên sắc
+        float gy = dot(q, L); float3 gk = q - gy; float hu = max(.988 - gy, .002), lw = max(gy - .014, .002);
+        float3 gu = max(gk / hu, -gk / lw); float gm = max(gu.r, max(gu.g, gu.b));
+        if (gm > .7 && amt > 0.) { float gt = min((gm - .7) / .3, 1.), gf = .7 + .3 * (gt - .42 * gt * gt); q = gy + gk * gf / gm; }
+    }
+    if (u.skp < 0. && fp > .01) { float yb = dot(q, L); q += fp * (.09 * (1. - smoothstep(0., .3, yb)) - .06 * smoothstep(.62, .95, yb)); }
+    if (u.headroom < 1.01) {
+        float wc = smoothstep(.93, 1., min(o.r, min(o.g, o.b))) * step(.001, amt);
+        if (wc > 0.) q = mix(q, float3(max(q.r, max(q.g, q.b))) * float3(1., .985, .955), wc * .6);
+    }
+    q = mix(q, float3(.024) + q * float3(.968, .96, .94), u.ana);
+    // Quầng đỏ quanh đèn: ánh sáng dội lại từ lưng film, đỏ cam ở rìa, bản thân đèn không bị nhuộm
+    float bwk = u.skp < 0. ? 1. : 0.;
+    {
+        float n0 = clamp(g1.a * .5 + g2.a * .5, 0., 1.), own = clamp(max(0., dot(min(o, 1.), L) - .74) * 3., 0., 1.);
+        q = screen3(q, clamp(g2.a, 0., 1.) * float3(1., .72, .46) * u.ana * .16);
+        float core = clamp(g1.a * 1.15 - own * .4, 0., 1.), wide = clamp(g2.a - own * .15, 0., 1.);
+        float3 src = g1.rgb / max(g1.a, 1e-4);
+        float3 tint = mix(mix(float3(.95, .27, .08), src, .18), float3(.42), bwk);
+        float3 tw = mix(float3(.80, .36, .17), float3(.42), bwk);
+        q = screen3(q, clamp((core * tint * .62 + wide * tw * .5) * u.hal * .9, 0., 1.));
+        if (u.bm > 0.) {
+            float gw = smoothstep(.45, 1., ba); float3 cl = mix(float3(n0), g2.rgb, .5);
+            q = screen3(q, clamp((float3(1., .97, .92) * (gw * gw * .5) + cl * .55) * u.bm, 0., 1.));
+        }
+    }
+    if (u.fd > 0.) { q = float3(.105, .095, .09) * u.fd + q * (1. - u.fd * .2); float vv = dot(q, L); q = vv + (q - vv) * (1. - u.fd * .18); }
+    float r = length((p - float2(1.04, .28)) * z) / (max(z.x, z.y) * .62);
+    q = screen3(q, mix(float3(1., .45, .17), float3(.6), bwk) * pow(max(0., 1. - r), 1.3) * u.leak * .85);
+    r = length((p - .5) * z) / (length(z) * .5); q *= 1. - u.vig * .5 * smoothstep(.45, 1.08, r);
+    // hạt film: ba cỡ hạt, đậm nhất ở vùng giữa, ảnh lớn có thêm hạt mịn để không thành đốm
+    {
+        float gs = mn / 850. * (.6 + u.gz * 1.6); float2 P = p * z / gs; v = clamp(dot(q, L), 0., 1.);
+        float ga = u.grain > .001 ? u.grain + u.ana * .22 : 0.;
+        if (ga > 0.) {
+            float sw = 1. - smoothstep(.15, .7, v), f1 = vn(P * 1.9 + 13.) - .5, f3 = vn(P * .47 + 57.) - .5;
+            float big = smoothstep(1300., 2600., mn), f0 = (vn(P * 4.3 + 71.) - .5) * .55 + (vn(P * 8.1 + 19.) - .5) * .4;
+            float gq = (f1 * .5 + hat(P) * .75 + f3 * .42 * sw + f0 * big) * .95;
+            float3 c3 = float3(vn(P * 1.1 + 101.), vn(P * 1.25 + 203.), vn(P * .9 + 307.)) - .5; c3 -= dot(c3, float3(.3333));
+            float3 no = float3(gq) + c3 * (u.skp < 0. ? 0. : .42) * (1. - v * .6);
+            q += no * ga * .42 * (.1 + 2.6 * v * (1. - v)) * pow(max(mn / 800., 1.), .15) * (1. - .3 * k);
+        }
+    }
+    q = clamp(q * fm, 0., 1.);
+    // ---- thân máy: đèn flash, vệt sáng, bụi ----
+    float2 W = z, x = p0 * z;
+    if (u.flash > 0.) {
+        float H = length(W), d = length(x - W * float2(.5, .45)), a = d / (H * .6);
+        a = a < .35 ? mix(.32, .1, a / .35) : mix(.1, 0., min(1., (a - .35) / .65)); a *= u.flash;
+        float3 cs = float3(1., .98, .96), D = select(sqrt(q), ((16. * q - 12.) * q + 4.) * q, q <= .25);
+        q = mix(q, q + (2. * cs - 1.) * (D - q), a);
+        float e = clamp((d - mn * .3) / (H * .62 - mn * .3), 0., 1.);
+        q = mix(q, q * float3(.039, .024, .016), e * .55 * u.flash);
+    }
+    if (u.leakN > 0.) {
+        float keep = u.hasProt > .5 ? 1. - prot.sample(lin, p0).r : 1.; float3 s = float3(0.);
+        for (int i = 0; i < int(u.leakN); i++) {
+            constant float *K = u.lk + i * 8; float d = length(x - float2(K[0], K[1]) * W) / (K[2] * mn);
+            float a = d < .5 ? mix(1., .6, d * 2.) : mix(.6, 0., min(1., d * 2. - 1.));
+            a *= 1. + .10 * (vn(x / mn * 3. + K[2] * 90.) - .5) * 2.;
+            s = screen3(s, float3(K[4], K[5], K[6]) * clamp(a * K[3], 0., 1.));
+        }
+        q = screen3(q, s * keep);
+    }
+    if (u.hasDust > .5) { float4 d = dust.sample(lin, p0); q = q * (1. - d.a) + d.rgb; }
+    q += (rnd(in.pos.xy + u.seed) + rnd(in.pos.xy + float2(17.3, 41.9)) - 1.) / 255. * u.outScale;
+    return float4(clamp(q, 0., 1.), 1.);
+}
+
+// ---- Ghép khung, chữ và đưa lên màn hình ----
+struct LayU { float cx, cy, cw, ch, px, py, pw, ph, pr, pg, pb, alpha, hasTop, hasPhoto, vw, vh; };
+
+fragment float4 layerFS(VOut in [[stage_in]], constant LayU &u [[buffer(0)]],
+                        texture2d<float> photo [[texture(0)]], texture2d<float> top [[texture(1)]]) {
+    float2 q = (in.pos.xy - float2(u.cx, u.cy)) / float2(u.cw, u.ch);       // toạ độ trong khung ảnh hoàn chỉnh
+    float2 e = min(q, 1. - q) * float2(u.cw, u.ch); float cov = clamp(min(e.x, e.y) + .5, 0., 1.);
+    if (cov <= 0.) discard_fragment();
+    float3 c = float3(u.pr, u.pg, u.pb);
+    float2 s = (q - float2(u.px, u.py)) / float2(u.pw, u.ph);
+    float2 es = min(s, 1. - s) * float2(u.pw * u.cw, u.ph * u.ch); float cp = clamp(min(es.x, es.y) + .5, 0., 1.);
+    if (cp > 0.) c = mix(c, photo.sample(lin, s).rgb, cp);
+    if (u.hasTop > .5) { float4 o = top.sample(lin, q); c = c * (1. - o.a) + o.rgb; }
+    return float4(c, cov * u.alpha);
+}

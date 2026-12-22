@@ -1,0 +1,103 @@
+import Foundation
+import simd
+
+/// Mọi thông số chỉnh ảnh. Tên trường giữ như bản web để so màu và chuyển dữ liệu dễ dàng.
+struct Params: Codable, Equatable {
+    var cam = "nang", look = "amban"
+    var amt: Float = 0.85, neg: Float = 0.45, ana: Float = 0.45
+    // ánh sáng
+    var exp: Float = 0, con: Float = 0, hi: Float = 0, sh: Float = 0, wh: Float = 0, bk: Float = 0
+    var warm: Float = 0, tint: Float = 0, sat: Float = 0, dh: Float = 0, nr: Float = 0, pop: Float = 0
+    var aw: Float = 0
+    // da
+    var smooth: Float = 0, bright: Float = 0, rosy: Float = 0, even: Float = 0
+    // hiệu ứng
+    var deep: Float = 0, shp: Float = 0.1, depth: Float = 0.5, grain: Float = 0.18, vig: Float = 0.24, hal: Float = 0.1
+    var push: Float = 0, bm: Float = 0, fd: Float = 0, gz: Float = 0.25, leak: Float = 0
+    // thân máy
+    var dust: Float = 0.2, fringe: Float = 0, flash: Float = 0, lks: Float = 0.25, lk = 1, fe: Float = 0, pr: Float = 0
+    var date = true, ds = 0, frame = 0, cap = ""
+    // vùng sáng đặt bằng tay
+    var rx: Float = 0.5, ry: Float = 0.45, rr: Float = 0, rex: Float = 0, rwm: Float = 0, rsat: Float = 0, rinv = false
+    // cắt
+    var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
+    // từng màu, đường cong, tông màu
+    var qs = [Float](repeating: 0, count: 8), qk = [Float](repeating: 0, count: 8), ql = [Float](repeating: 0, count: 8)
+    var cvs = Curves()
+    var sc: Float = 0.6, sa: Float = 0, hc: Float = 0.1, ha2: Float = 0
+    // mặt người: tâm, bán kính, bù sáng, mắt và miệng
+    var fcg: [[Float]] = []
+
+    struct Curves: Codable, Equatable {
+        static let id: [Float] = [0, 0.25, 0.5, 0.75, 1]
+        var m = Curves.id, r = Curves.id, g = Curves.id, b = Curves.id
+    }
+
+    /// Chỉ những thông số nằm trong bảng màu 3D.
+    var lutKey: LutKey { LutKey(look: look, amt: amt, neg: neg, push: push, deep: deep, qs: qs, qk: qk, ql: ql, cvs: cvs, sc: sc, sa: sa, hc: hc, ha2: ha2) }
+    struct LutKey: Equatable {
+        var look: String, amt, neg, push, deep: Float, qs, qk, ql: [Float], cvs: Curves, sc, sa, hc, ha2: Float
+    }
+}
+
+enum Ratio {
+    static let all: [(name: String, value: Float)] = [("Gốc", 0), ("1:1", 1), ("4:5", 0.8), ("3:4", 0.75), ("2:3", 2.0 / 3), ("9:16", 0.5625), ("16:9", 16.0 / 9), ("3:2", 1.5)]
+}
+
+struct Look: Decodable, Identifiable {
+    let id, n, d: String
+    let p, c: Float
+    let l, y, g: [Float]
+    let s, m: Float
+    let a, h: [Float]
+    let bw, gr, v, ha, dp: Float
+    let cv, hs, hk, hl: [Float]
+    let bn: Float
+    let bt: [Float]?
+    let skp: Float
+}
+
+struct Camera: Decodable, Identifiable {
+    let id, n, d: String
+    let k: [String]
+    let p: Int
+    let s: Settings
+    struct Settings: Decodable {
+        var look: String
+        var amt, neg, grain, vig, hal, ana, dust, fringe, flash, lks, shp, warm, even, gz: Float?
+        var date: Bool?
+        var ds, frame: Int?
+    }
+}
+
+enum Catalog {
+    static let looks: [Look] = load("looks")
+    static let cams: [Camera] = load("cams")
+    static var folder: URL?
+    private static func load<T: Decodable>(_ name: String) -> [T] {
+        let url = folder?.appendingPathComponent(name + ".json") ?? Bundle.main.url(forResource: name, withExtension: "json")!
+        return try! JSONDecoder().decode([T].self, from: Data(contentsOf: url))
+    }
+    static func look(_ id: String) -> Look { looks.first { $0.id == id } ?? looks[0] }
+    static func cam(_ id: String) -> Camera? { cams.first { $0.id == id } }
+}
+
+extension Params {
+    /// Đổi máy ảnh: như useCam() của bản web. Các chỉnh ánh sáng riêng của ảnh được giữ lại.
+    mutating func use(camera c: Camera, reroll: Bool = false) {
+        let d = Params(), s = c.s
+        if reroll { lk += 1 }
+        cam = c.id; look = s.look
+        amt = s.amt ?? amt; grain = s.grain ?? grain; vig = s.vig ?? vig; hal = s.hal ?? hal; ana = s.ana ?? ana
+        dust = s.dust ?? dust; fringe = s.fringe ?? fringe; flash = s.flash ?? flash; lks = s.lks ?? lks
+        shp = max(s.shp ?? d.shp, 0.22); neg = s.neg ?? 0; even = s.even ?? 0; gz = s.gz ?? 0.25
+        // máy lạnh như CCD cộng thêm độ lạnh vào cân trắng tự động
+        warm = s.warm.map { aw + $0 } ?? aw
+        date = s.date ?? false; ds = s.ds ?? ds; frame = s.frame ?? 0
+        fe = 0; pr = 0; bm = 0; fd = 0; dh = 0
+        depth = Catalog.look(look).dp
+    }
+    mutating func use(look f: Look) {
+        look = f.id; grain = f.gr; vig = f.v; hal = f.ha; depth = f.dp
+    }
+}

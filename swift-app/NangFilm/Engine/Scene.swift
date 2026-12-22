@@ -1,0 +1,208 @@
+import CoreGraphics
+import CoreImage
+import Foundation
+import Metal
+import Vision
+
+/// Những gì máy nhìn thấy trong ảnh: người, mặt, độ sáng. Chạy ngay trên iPhone, không gửi đi đâu.
+struct Scene {
+    struct Face { var box: CGRect; var eyes: [CGPoint]; var mouth: CGPoint? }     // 0..1, gốc trên trái
+    var mask: [Float] = []                 // 256x256, trải kín ảnh
+    var faces: [Face] = []
+    var hasPerson = false
+    var thumb: [UInt8] = [], tw = 0, th = 0 // RGBA sRGB, cạnh dài 320
+    var square: [UInt8] = []               // 96x96 sRGB để đo sáng
+
+    func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
+        if mask.isEmpty || x < 0 || y < 0 || x > 1 || y > 1 { return 0 }
+        let X = min(254.999, max(0, Float(x) * 256 - 0.5)), Y = min(254.999, max(0, Float(y) * 256 - 0.5)), u = Int(X), v = Int(Y), a = X - Float(u), b = Y - Float(v), j = v * 256 + u
+        return (mask[j] * (1 - a) + mask[j + 1] * a) * (1 - b) + (mask[j + 256] * (1 - a) + mask[j + 257] * a) * b
+    }
+
+    static func pixels(_ img: CGImage, _ w: Int, _ h: Int) -> [UInt8] {
+        var a = [UInt8](repeating: 0, count: w * h * 4)
+        a.withUnsafeMutableBytes { b in
+            let c = CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            c.interpolationQuality = .high; c.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        return a
+    }
+
+    /// `img`: ảnh đã xoay đúng chiều, cạnh dài khoảng 1024 đến 1600.
+    static func read(_ img: CGImage, gpu: GPU) -> (Scene, MTLTexture?) {
+        var s = Scene(), tex: MTLTexture?
+        let k = min(1, 320 / Double(max(img.width, img.height)))
+        s.tw = max(1, Int((Double(img.width) * k).rounded())); s.th = max(1, Int((Double(img.height) * k).rounded()))
+        s.thumb = pixels(img, s.tw, s.th); s.square = pixels(img, 96, 96)
+        let seg = VNGeneratePersonSegmentationRequest(); seg.qualityLevel = .accurate; seg.outputPixelFormat = kCVPixelFormatType_OneComponent8
+        let fl = VNDetectFaceLandmarksRequest(), H = VNImageRequestHandler(cgImage: img, options: [:])
+        try? H.perform([seg]); try? H.perform([fl])
+        if let pb = seg.results?.first?.pixelBuffer {
+            CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+            let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), rb = CVPixelBufferGetBytesPerRow(pb), d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self)
+            var m = [Float](repeating: 0, count: 65536), n = 0, sure = 0, mid = 0
+            for y in 0..<256 { for x in 0..<256 {
+                let x0 = x * w / 256, x1 = max(x0 + 1, (x + 1) * w / 256), y0 = y * h / 256, y1 = max(y0 + 1, (y + 1) * h / 256); var a = 0
+                for v in y0..<y1 { for u in x0..<x1 { a += Int(d[v * rb + u]) } }
+                let q = Float(a) / Float((x1 - x0) * (y1 - y0) * 255); m[y * 256 + x] = q
+                if q > 0.6 { n += 1 }; if q > 0.9 { sure += 1 }; if q > 0.15 && q < 0.85 { mid += 1 }
+            } }
+            s.mask = m; s.hasPerson = Double(n) > 65536 * 0.012 && Double(sure) > Double(n) * 0.6 && Double(mid) < Double(n) * 1.2
+            if s.hasPerson, let t = gpu.texture(w, h, .r8Unorm, usage: .shaderRead, storage: .shared) { t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: d, bytesPerRow: rb); tex = t }
+        }
+        for o in fl.results ?? [] where o.confidence > 0.5 && o.boundingBox.height > 0.03 {
+            let b = o.boundingBox
+            func mid(_ r: VNFaceLandmarkRegion2D?) -> CGPoint? {
+                guard let P = r?.normalizedPoints, !P.isEmpty else { return nil }
+                let c = P.reduce(CGPoint.zero) { CGPoint(x: $0.x + $1.x, y: $0.y + $1.y) }, n = CGFloat(P.count)
+                return CGPoint(x: b.minX + c.x / n * b.width, y: 1 - (b.minY + c.y / n * b.height))
+            }
+            let L = o.landmarks
+            s.faces.append(Face(box: CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height), eyes: [mid(L?.leftEye), mid(L?.rightEye)].compactMap { $0 }, mouth: mid(L?.outerLips)))
+        }
+        return (s, tex)
+    }
+}
+
+/// Vùng cần giữ sạch (người, nhất là mặt) khi rải vệt sáng và bụi. Theo protM() của bản web.
+final class Protect {
+    var d: [Float] = [], w = 0, h = 0, texture: MTLTexture?
+    func at(_ x: Double, _ y: Double) -> Double { Double(d[min(h - 1, max(0, Int(y * Double(h)))) * w + min(w - 1, max(0, Int(x * Double(w))))]) }
+
+    static func make(_ s: Scene, _ g: Geometry, _ gpu: GPU) -> Protect? {
+        let k = 160 / Double(max(g.width, g.height)), w = max(2, Int(Double(g.width) * k)), h = max(2, Int(Double(g.height) * k)), n = w * h
+        var P = [Float](repeating: 0, count: n), S = P
+        for y in 0..<h { for x in 0..<w {
+            let q = g.toSource((CGFloat(x) + 0.5) / CGFloat(w), (CGFloat(y) + 0.5) / CGFloat(h)); P[y * w + x] = min(1, s.maskAt(q.x, q.y) * 1.6)
+            for f in s.faces {
+                let rx = f.box.width / 2 * 1.35, ry = f.box.height / 2 * 1.5, dx = (q.x - f.box.midX) / rx, dy = (q.y - f.box.midY - ry * 0.05) / ry, r = Float(sqrt(dx * dx + dy * dy))
+                S[y * w + x] = max(S[y * w + x], r < 0.7 ? 1 : max(0, (1 - r) / 0.3))
+            }
+        } }
+        func box(_ A: [Float], _ r: Int) -> [Float] {
+            var t = A, o = A
+            for v in 0..<h { var s: Float = 0; for u in -r...r { s += A[v * w + min(w - 1, max(0, u))] }
+                for u in 0..<w { t[v * w + u] = s / Float(2 * r + 1); s += A[v * w + min(w - 1, u + r + 1)] - A[v * w + max(0, u - r)] } }
+            for u in 0..<w { var s: Float = 0; for v in -r...r { s += t[min(h - 1, max(0, v)) * w + u] }
+                for v in 0..<h { o[v * w + u] = s / Float(2 * r + 1); s += t[min(h - 1, v + r + 1) * w + u] - t[max(0, v - r) * w + u] } }
+            return o
+        }
+        let mn = Double(min(w, h)), rb = max(3, Int((mn * 0.075).rounded())), rs = max(1, Int((mn * 0.015).rounded()))
+        let Pb = box(box(box(P, rb), rb), rb), Sb = box(box(S, rs), rs), fc = !s.faces.isEmpty, o = Protect(); o.w = w; o.h = h
+        var a = [UInt8](repeating: 0, count: n); o.d = [Float](repeating: 0, count: n)
+        for i in 0..<n {
+            o.d[i] = max(P[i], Pb[i], fc ? Sb[i] : 0)
+            let v = 1 - (1 - 0.52 * min(1, Pb[i] * 1.3)) * (1 - 0.96 * min(1, max(S[i], Sb[i]) * 1.25)); a[i] = UInt8(max(0, min(1, v)) * 255)
+        }
+        o.texture = gpu.r8(a, w, h); return o
+    }
+}
+
+// MARK: tự cân sáng
+
+enum Auto {
+    private static func st(_ t: Double, _ l: Double) -> Double { 2.2 * log2(t / max(0.04, l)) / 1.65 }
+    private static func lim(_ q: Double, _ a: Double, _ z: Double) -> Float { Float((min(z, max(a, q)) * 100).rounded() / 100) }
+    private static func med(_ a: [Double], _ f: Double) -> Double { a.isEmpty ? 0 : a.sorted()[min(a.count - 1, Int(Double(a.count) * f))] }
+
+    /// Đo ảnh rồi đặt phơi sáng, cân trắng, vùng tối, vùng sáng. Theo auto() của bản web.
+    static func light(_ R: inout Params, _ s: Scene) {
+        let N = 96, T = Double(N * N), d = s.square; if d.count < N * N * 4 { return }
+        var sk: [Double] = [], sc: [Double] = [], pp: [Double] = [], ne = [0.0, 0, 0, 0], sl = ne, white = 0.0, dark = 0.0, cm = 0.0
+        for i in 0..<N * N {
+            let r = Double(d[i * 4]) / 255, g = Double(d[i * 4 + 1]) / 255, b = Double(d[i * 4 + 2]) / 255, l = 0.2126 * r + 0.7152 * g + 0.0722 * b, y = 0.299 * r + 0.587 * g + 0.114 * b, ch = max(r, g, b) - min(r, g, b)
+            let e1 = ((r - y) * 0.713 - 0.1) / 0.1, e2 = ((b - y) * 0.564 + 0.08) / 0.1, k = 1.8 - e1 * e1 - e2 * e2
+            let q = s.hasPerson ? Double(s.mask[(i / N) * 256 / N * 256 + (i % N) * 256 / N]) : 1
+            sc.append(l); cm += ch / T; if q > 0.7 { pp.append(l) }
+            if k > 0.9 && y > 0.2 && ch > 0.06 && q > 0.7 { sk.append(l) }
+            func add(_ a: inout [Double]) { a[0] += pow(r, 2.2); a[1] += pow(g, 2.2); a[2] += pow(b, 2.2); a[3] += 1 }
+            if (s.hasPerson ? k > 0.3 : k > 0.9) && y > 0.15 && y < 0.92 && ch > 0.04 && q > 0.7 { add(&sl) }
+            if l > 0.94 { white += 1 }; if l < 0.14 { dark += 1 }
+            if ch < 0.11 && l > 0.2 && l < (b > r ? 0.62 : 0.93) { add(&ne) }
+        }
+        let face = Double(sk.count) > T * 0.008, S = med(sc, 0.5), lo = med(sc, 0.05), hi = med(sc, 0.96)
+        let sub: Double? = face ? st(0.6, med(sk, 0.6)) : s.hasPerson && Double(pp.count) > T * 0.04 ? st(0.4, med(pp, 0.55)) : nil
+        let all = st(0.44, sc.reduce(0, +) / T), e = sub.map { $0 * 0.5 + all * 0.22 } ?? all * 0.6
+        var w = 0.0, ti = 0.0
+        if ne[3] > T * 0.03 { w = log2(ne[2] / ne[0]) * 0.5; ti = log2(ne[1] / sqrt(ne[0] * ne[2])) * 1.1 }
+        if face && sl[3] > T * 0.006 {
+            let U = log2(sl[0] / sl[1]), V = log2(sl[2] / sl[1]), sv = U * 0.838 - V * 0.545, ev = U * 0.545 + V * 0.838, hn = ne[3] > T * 0.03
+            var ws = -(max(0, sv - 1.2) - max(0, 0.6 - sv)) / 0.62 * 0.8 + (ev > 0.12 ? min(0.3, (ev - 0.12) / 0.19 * 0.6) : 0)
+            let ts = ev < -0.13 ? min(0.4, (-0.13 - ev) / 0.47 * 1.6) * (sv > 1.3 ? 0.6 : 1) : 0
+            ws = max(-0.3, min(0.3, ws)); w = hn ? w * 0.5 + ws * 0.5 : ws * 0.85; ti = hn ? ti * 0.5 + ts * 0.5 : ts * 0.85
+        }
+        R.nr = lim((0.3 - S) * 2.2 + (dark / T > 0.35 ? 0.1 : 0), 0, 0.6)
+        R.exp = lim(e < 0 ? e * (S > 0.62 ? 0.95 : 0.6) : e, S > 0.62 ? -0.5 : -0.22, S < 0.14 ? 0.75 : 0.45)
+        R.hi = lim(-0.06 - min(white / T, 0.12) * 1.6 - max(0, e) * 0.4, -0.4, 0)
+        R.sh = lim(dark / T * 0.55 + (face && med(sk, 0.15) < 0.38 ? 0.18 : 0) + (S < 0.14 ? 0.18 : 0), 0, 0.62)
+        R.con = lim((0.8 - (hi - lo)) * 0.7 + 0.08, 0, 0.35)
+        R.aw = lim(w + 0.05, face ? -0.3 : -0.08, face ? 0.3 : 0.1)
+        R.warm = Catalog.cam(R.cam)?.s.warm.map { R.aw + $0 } ?? R.aw
+        R.tint = lim(ti, -0.2, face ? 0.4 : 0.2); R.sat = lim(0.16 - cm * 0.75, -0.16, 0.12)
+        R.pop = s.hasPerson && Double(pp.count) < T * 0.72 ? 0.35 : 0
+    }
+
+    private struct M { var L, s, rg: Double }
+    private static func lin(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+    private static func LS(_ y: Double) -> Double { y > 0.008856 ? 116 * cbrt(y) - 16 : 903.3 * y }
+    private static func YL(_ l: Double) -> Double { l > 8 ? pow((l + 16) / 116, 3) : l / 903.3 }
+
+    private static func face(_ b: CGRect, _ W: Int, _ H: Int, _ px: (Int) -> (Double, Double, Double)) -> M? {
+        let x0 = max(0, Int((b.minX + b.width * 0.2) * CGFloat(W))), x1 = min(W, Int((b.maxX - b.width * 0.2) * CGFloat(W))), y0 = max(0, Int((b.minY + b.height * 0.2) * CGFloat(H))), y1 = min(H, Int((b.maxY - b.height * 0.2) * CGFloat(H)))
+        if x1 <= x0 || y1 <= y0 { return nil }
+        var a: [Double] = [], sa: [Double] = [], rg: [Double] = []; let st = max(1, (x1 - x0) / 40)
+        for y in stride(from: y0, to: y1, by: st) { for x in stride(from: x0, to: x1, by: st) {
+            let (r, g, b) = px(y * W + x), M = max(r, g, b); a.append(LS(0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)))
+            sa.append(M > 0 ? (M - min(r, g, b)) / M : 0); rg.append(r > 0.031 ? (r - g) / r : 0)
+        } }
+        return a.count < 4 ? nil : M(L: a.reduce(0, +) / Double(a.count), s: med(sa, 0.5), rg: med(rg, 0.5))
+    }
+
+    /// Dựng thử ảnh, đo độ sáng từng khuôn mặt rồi bù cho tới khi đẹp. Da ngăm được giữ đúng màu da.
+    static func faces(_ R: inout Params, _ src: Source, _ rd: Renderer) {
+        R.fcg = []; let s = src.scene; if s.faces.isEmpty || !s.hasPerson { return }
+        struct I { var f: Scene.Face, L0, lo, hi: Double, dk: Bool }
+        let O = s.thumb; func t8(_ i: Int) -> (Double, Double, Double) { (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }
+        let F = s.faces.compactMap { f in face(f.box, s.tw, s.th, t8).map { (f, $0) } }; if F.isEmpty { return }
+        let mr = F.map { $0.1.rg }.min()!
+        let L = F.map { f, m -> I in
+            let dk = (m.rg >= 0.36 && m.s >= 0.5 && m.L < 64) || (F.count > 1 && m.rg - mr >= 0.05 && m.s >= 0.4 && m.L < 62)
+            return I(f: f, L0: m.L, lo: dk ? m.L - 3 : 57, hi: dk ? m.L + 1.5 : 67.5, dk: dk)
+        }
+        if L.contains(where: { $0.dk }) && R.sh > 0.3 { R.sh = 0.3 }
+        R.fcg = L.map { o in
+            let b = o.f.box; var v: [Float] = [b.midX, b.midY, b.width / 2, b.height / 2, 0].map(Float.init)
+            if o.f.eyes.count == 2, let m = o.f.mouth { v += [o.f.eyes[0].x, o.f.eyes[0].y, o.f.eyes[1].x, o.f.eyes[1].y, m.x, m.y].map(Float.init) } else { v += [-1, -1, -1, -1, -1, -1] }
+            return v
+        }
+        // đo trên ảnh đầy đủ, chưa cắt, không khung, không ngày
+        for _ in 0..<3 {
+            var q = R; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0
+            guard let t = rd.still(src, q, maxSide: 900, flat: true) else { return }
+            let px = t.floats(); var A: [Double] = [], B: [Double] = [], ok = true
+            for o in L {
+                let m = face(o.f.box, px.w, px.h) { i in (Double(px.px[i * 4]), Double(px.px[i * 4 + 1]), Double(px.px[i * 4 + 2])) }, v = m?.L ?? o.L0
+                let up = log2(YL(o.lo) / YL(max(1, v))), dn = log2(YL(o.hi) / YL(max(1, v)))
+                A.append(up > 0 ? up : dn < 0 ? dn : min(0, up)); B.append(dn < 0 ? dn : max(0, dn)); if v < o.lo - 0.5 || v > o.hi + 0.5 { ok = false }
+            }
+            if ok { break }
+            let lo = A.map { $0 - 0.6 }.max()!, hi = B.map { $0 + 0.45 }.min()!
+            var gg = lo <= hi ? (lo > 0 ? lo : hi < 0 ? hi : 0) : (lo + hi) / 2; gg = max(-0.5, min(0.5, gg))
+            let ne = min(0.9, max(-0.6, Double(R.exp) + gg / 1.65)); gg = (ne - Double(R.exp)) * 1.65; R.exp = Float((ne * 100).rounded() / 100)
+            for i in L.indices { let a = A[i] - gg, b = B[i] - gg, l = a > 0 ? a : b < 0 ? b : 0; R.fcg[i][4] = Float((max(-0.9, min(0.75, Double(R.fcg[i][4]) + l * 1.15)) * 100).rounded() / 100) }
+        }
+    }
+
+    /// Máy ảnh hợp với ảnh này.
+    static func suggest(_ s: Scene) -> String {
+        let d = s.square, n = Double(d.count / 4); if n == 0 { return "nang" }
+        var Y = 0.0, G = 0.0, B = 0.0, W = 0.0, S = 0.0
+        for i in stride(from: 0, to: d.count, by: 4) {
+            let r = Double(d[i]) / 255, g = Double(d[i + 1]) / 255, b = Double(d[i + 2]) / 255, mx = max(r, g, b), ch = mx - min(r, g, b); Y += 0.2126 * r + 0.7152 * g + 0.0722 * b; S += ch
+            if ch > 0.12 { if g == mx && g > r * 1.05 { G += 1 } else if b == mx { B += 1 } else if r == mx && g > b { W += 1 } }
+        }
+        Y /= n; S /= n
+        if Y < 0.22 { return "dem" }; if s.hasPerson { return Y > 0.55 ? "ky" : "nang" }
+        return (G + B) / n > 0.35 ? "he98" : W / n > 0.45 && S > 0.25 ? "dung" : S < 0.12 ? "bac" : "nang"
+    }
+}

@@ -1,0 +1,217 @@
+import SwiftUI
+
+struct Dock: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        VStack(spacing: 0) {
+            Group {
+                switch m.tab {
+                case .cam, .film: LookPanel()
+                case .crop: CropPanel()
+                case .frame: FramePanel()
+                case .color: ColorPanel()
+                default: ToolPanel()
+                }
+            }.frame(maxHeight: .infinity, alignment: .center).disabled(!m.hasPhoto || m.busy != nil)
+            TabStrip()
+        }
+    }
+}
+
+struct TabStrip: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        ScrollViewReader { sv in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(Tab.allCases) { t in
+                        let on = t == m.tab
+                        Button { Haptic.tick(); m.tab = t; m.syncLive(); withAnimation(.snappy) { sv.scrollTo(t, anchor: .center) } } label: {
+                            VStack(spacing: 4) { Image(systemName: t.icon).font(.system(size: 18, weight: on ? .semibold : .regular)).frame(height: 22); Text(t.rawValue).font(.system(size: 11, weight: on ? .semibold : .medium)) }
+                                .foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.62)).frame(minWidth: 66, minHeight: 52).contentShape(Rectangle())
+                        }.buttonStyle(.plain).id(t).accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }.padding(.horizontal, 8)
+            }
+        }.frame(height: 56)
+    }
+}
+
+/// Dải ảnh thu nhỏ của chính tấm ảnh đang chỉnh, kèm một hàng công cụ và thanh trượt.
+struct LookPanel: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        let film = m.tab == .film, sel = film ? m.look : m.cam, ids = m.strip
+        VStack(spacing: 6) {
+            ScrollViewReader { sv in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 9) {
+                        ForEach(ids, id: \.self) { id in
+                            Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], on: id == sel, hint: !film && id == m.suggested) }.buttonStyle(.plain).id(id)
+                        }
+                    }.padding(.horizontal, 14)
+                }.frame(height: 88)
+                .onChange(of: sel) { _, v in withAnimation(.snappy(duration: 0.3)) { sv.scrollTo(v, anchor: .center) } }
+                .onAppear { sv.scrollTo(sel, anchor: .center) }
+                .id(film)
+            }
+            ToolChips(); ToolSlider()
+        }
+    }
+}
+
+struct LookCell: View {
+    let name: String, image: UIImage?, on: Bool, hint: Bool
+    var body: some View {
+        VStack(spacing: 5) {
+            ZStack { RoundedRectangle(cornerRadius: 13).fill(Theme.up.opacity(0.6)); if let image { Image(uiImage: image).resizable().scaledToFill() } }
+                .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 13))
+                .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
+                .overlay(alignment: .topTrailing) { if hint { Circle().fill(Theme.sun).frame(width: 9, height: 9).padding(5).accessibilityLabel("Hợp ảnh này") } }
+            Text(name).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
+        }.frame(width: 72).accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+struct Chip: View {
+    let t: String, on: Bool; var dot = false, icon: String?
+    var body: some View {
+        HStack(spacing: 6) { if dot { Circle().fill(Theme.sun).frame(width: 5, height: 5) }; if let icon { Image(systemName: icon).font(.system(size: 13, weight: .medium)) }; Text(t) }
+            .font(.system(size: 13.5, weight: on ? .semibold : .regular)).padding(.horizontal, 13).frame(height: 34)
+            .background(on ? Theme.up : Theme.up.opacity(0.28), in: Capsule()).contentShape(Rectangle())
+    }
+}
+
+struct ToolChips: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        let _ = m.rev, cur = m.tool
+        ScrollViewReader { sv in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 7) {
+                    if m.tab == .light { Button { m.auto() } label: { Chip(t: "Tự động", on: false, icon: "wand.and.stars") }.buttonStyle(.plain) }
+                    ForEach(m.tools.filter { $0.id != "pop" || m.hasPerson }) { t in
+                        Button { m.pick(t); Haptic.tick() } label: { Chip(t: t.name, on: t == cur, dot: abs(m.p[keyPath: t.key]) > 0.005) }.buttonStyle(.plain).id(t.id)
+                    }
+                    if m.tab == .cam { Button { m.edit { $0.date.toggle() } } label: { Chip(t: "In ngày", on: m.p.date) }.buttonStyle(.plain) }
+                }.padding(.horizontal, 14)
+            }.onChange(of: cur?.id) { _, v in if let v { withAnimation(.snappy) { sv.scrollTo(v, anchor: .center) } } }
+        }.frame(height: 36)
+    }
+}
+
+/// Thanh trượt: chạm đâu kéo cũng được, đi theo quãng tay kéo chứ không nhảy tới chỗ chạm. Chạm đúp về mặc định.
+struct ToolSlider: View {
+    @Environment(Editor.self) private var m
+    @State private var v0: Float?
+    @State private var lastTap = Date.distantPast
+    var body: some View {
+        if let t = m.tool {
+            let v = m.live
+            HStack(spacing: 14) {
+                GeometryReader { g in
+                    let W = g.size.width - 24, x = CGFloat((v - t.lo) / (1 - t.lo)) * W, z = CGFloat(-t.lo / (1 - t.lo)) * W
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.ink.opacity(0.17)).frame(width: W, height: 4)
+                        Capsule().fill(Theme.sun).frame(width: abs(x - z), height: 4).offset(x: min(x, z))
+                        if t.lo < 0 { Capsule().fill(Theme.ink.opacity(0.5)).frame(width: 2, height: 11).offset(x: z - 1) }
+                        Circle().fill(Theme.ink).frame(width: v0 == nil ? 22 : 27, height: v0 == nil ? 22 : 27).shadow(color: .black.opacity(0.4), radius: 3, y: 1).frame(width: 28).offset(x: x - 14).animation(.snappy(duration: 0.18), value: v0 == nil)
+                    }.padding(.horizontal, 12).frame(maxHeight: .infinity).contentShape(Rectangle())
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { d in
+                        if v0 == nil { v0 = m.p[keyPath: t.key] }; if abs(d.translation.width) < 2 && m.live == v0 { return }
+                        m.drag(v0! + Float(d.translation.width / W) * (1 - t.lo))
+                    }.onEnded { d in
+                        let tap = abs(d.translation.width) < 4; v0 = nil
+                        if tap && Date().timeIntervalSince(lastTap) < 0.35 { m.resetTool(); lastTap = .distantPast } else { if tap { lastTap = Date() }; m.commit() }
+                    })
+                }
+                Text(Editor.text(v, t.lo)).font(.system(size: 14, weight: .medium)).monospacedDigit().frame(width: 40, alignment: .trailing)
+            }.padding(.horizontal, 18).frame(height: 42)
+            .accessibilityElement().accessibilityLabel(t.name).accessibilityValue(Editor.text(v, t.lo))
+            .accessibilityAdjustableAction { d in m.drag(m.p[keyPath: t.key] + (d == .increment ? 0.05 : -0.05)); m.commit() }
+        }
+    }
+}
+
+struct ToolPanel: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        VStack(spacing: 14) {
+            ToolChips(); ToolSlider()
+            HStack {
+                Text(hint).font(.system(size: 12.5)).opacity(0.6).lineLimit(2).multilineTextAlignment(.center)
+                if m.tab == .spot, m.rev >= 0, m.p.rex != 0 || m.p.rwm != 0 || m.p.rsat != 0 {
+                    Button { m.edit { $0.rinv.toggle() } } label: { Chip(t: "Bên ngoài", on: m.p.rinv) }.buttonStyle(.plain)
+                    Button { m.edit { $0.rex = 0; $0.rwm = 0; $0.rsat = 0; $0.rinv = false } } label: { Chip(t: "Bỏ", on: false) }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal, 16).frame(minHeight: 34)
+        }
+    }
+    private var hint: String {
+        switch m.tab {
+        case .spot: "Chạm vào ảnh để đặt vùng sáng, chụm để đổi cỡ."
+        case .skin: m.hasPerson ? "Chỉ tác động lên da, giữ mắt, môi và lỗ chân lông." : "Ảnh này không thấy người."
+        default: "Vuốt ngang trên ảnh để chỉnh, vuốt dọc để đổi công cụ."
+        }
+    }
+}
+
+struct ColorPanel: View {
+    @Environment(Editor.self) private var m
+    private let hues: [(String, Double)] = [("Đỏ", 0), ("Cam", 30), ("Vàng", 60), ("Lục", 120), ("Ngọc", 170), ("Trời", 215), ("Lam", 250), ("Hồng", 310)]
+    var body: some View {
+        let _ = m.rev
+        VStack(spacing: 14) {
+            HStack(spacing: 0) {
+                ForEach(hues.indices, id: \.self) { i in
+                    Button { m.hue = i; m.syncLive(); Haptic.tick() } label: {
+                        Circle().fill(Color(hue: hues[i].1 / 360, saturation: 0.72, brightness: 0.92)).frame(width: 27, height: 27).padding(4).overlay { Circle().strokeBorder(m.hue == i ? Theme.ink : .clear, lineWidth: 2) }
+                            .overlay(alignment: .bottom) { if m.p.qk[i] != 0 || m.p.qs[i] != 0 || m.p.ql[i] != 0 { Circle().fill(Theme.sun).frame(width: 5, height: 5).offset(y: 8) } }.frame(maxWidth: .infinity, minHeight: 44)
+                    }.buttonStyle(.plain).accessibilityLabel(hues[i].0).accessibilityAddTraits(m.hue == i ? .isSelected : [])
+                }
+            }.padding(.horizontal, 12)
+            ToolChips(); ToolSlider()
+        }
+    }
+}
+
+struct CropPanel: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        let _ = m.rev
+        VStack(spacing: 10) {
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
+                Button { m.edit { $0.turn = ($0.turn + 1) % 4; $0.cx = 0; $0.cy = 0 } } label: { Chip(t: "Xoay", on: false, icon: "rotate.right") }
+                Button { m.edit { $0.flip.toggle() } } label: { Chip(t: "Lật", on: m.p.flip, icon: "arrow.left.and.right.righttriangle.left.righttriangle.right") }
+                Button { m.edit { $0.ang = 0; $0.cz = 1; $0.cx = 0; $0.cy = 0; $0.ratio = 0; $0.turn = 0; $0.flip = false } } label: { Chip(t: "Đặt lại", on: false) }
+            }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
+                ForEach(Ratio.all.indices, id: \.self) { i in Button { m.edit { $0.ratio = i; $0.cx = 0; $0.cy = 0 } } label: { Chip(t: Ratio.all[i].name, on: m.p.ratio == i) } }
+            }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
+            ToolSlider()
+            Text("Kéo để dời khung, chụm để cắt gần, xoay hai ngón để chỉnh nghiêng.").font(.system(size: 12)).opacity(0.6)
+        }
+    }
+}
+
+struct FramePanel: View {
+    @Environment(Editor.self) private var m
+    @State private var cap = ""
+    @FocusState private var typing: Bool
+    var body: some View {
+        let _ = m.rev
+        VStack(spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
+                ForEach(Overlay.frames.indices, id: \.self) { i in Button { m.edit { $0.frame = i } } label: { Chip(t: Overlay.frames[i], on: m.p.frame == i) } }
+            }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
+                Button { m.edit(fade: false) { $0.date.toggle() } } label: { Chip(t: "In ngày", on: m.p.date, icon: "calendar") }
+                if m.p.date { ForEach(0..<3, id: \.self) { i in Button { m.edit(fade: false) { $0.ds = i } } label: { Chip(t: ["Cam", "Đỏ", "Trắng"][i], on: m.p.ds == i) } } }
+            }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
+            if m.p.frame == 2 {
+                TextField("Viết chú thích dưới ảnh", text: $cap).focused($typing).submitLabel(.done).padding(.horizontal, 14).frame(height: 42).background(Theme.up.opacity(0.4), in: RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 14)
+                    .onChange(of: cap) { _, v in let c = String(v.prefix(40)); if c != m.p.cap { m.p.cap = c; m.stage?.changed(final: true) } }.onSubmit { m.commit() }.onAppear { cap = m.p.cap }
+            }
+        }
+    }
+}

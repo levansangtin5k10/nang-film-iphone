@@ -1,0 +1,280 @@
+import MetalKit
+import SwiftUI
+
+struct Stage: UIViewRepresentable {
+    @Environment(Editor.self) private var model
+    func makeUIView(context: Context) -> StageView { let v = StageView(model); model.stage = v; return v }
+    func updateUIView(_ v: StageView, context: Context) {}
+}
+
+/// Khung xem ảnh: vẽ thẳng bằng Metal và nhận mọi thao tác chạm.
+///
+/// Máy ảnh, Film: kéo ngang lật sang màu kế tiếp theo ngón tay, kéo dọc chỉnh độ đậm film.
+/// Thẻ có thanh trượt: kéo ngang chỉnh giá trị, kéo dọc chọn công cụ.
+/// Điểm sáng: chạm đặt vùng, kéo để dời, chụm để đổi cỡ. Cắt: kéo, chụm, xoay hai ngón.
+/// Mọi thẻ: giữ để xem ảnh gốc, chụm để phóng, chạm đúp phóng nhanh, chạm hai ngón để hoàn tác.
+final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
+    private unowned let model: Editor
+    private var rA = Renderer(), rB = Renderer()
+    private var source: Source?
+    private var current: Layer?, previous: Layer?, next: Layer?, plain: Layer?
+    private var plainKey: Params?
+    private var dirty = false, wantFade = false, fadeStart: CFTimeInterval = 0
+    private var active = false, awakeUntil: CFTimeInterval = 0
+    private var quality: CGFloat = 1
+    private let gate = DispatchSemaphore(value: 2)
+    // phóng ảnh
+    private var zoom: CGFloat = 1, pan = CGPoint.zero, zoomTo: (CGFloat, CGPoint)?
+    // lật màu
+    private struct Flip { var id: String, dir: CGFloat, x: CGFloat = 0, target: CGFloat?, commit = false }
+    private var flip: Flip?
+    private enum Mode { case none, flip, amount, value, menu, pan, spot, crop }
+    private var mode = Mode.none, v0: Float = 0, i0 = 0, start = Params(), panStart = CGPoint.zero
+    private var pinchZoom: CGFloat = 1, pinchPan = CGPoint.zero, pinchAt = CGPoint.zero
+
+    init(_ m: Editor) {
+        model = m
+        super.init(frame: .zero, device: GPU.shared.device)
+        delegate = self; colorPixelFormat = GPU.displayFormat; framebufferOnly = true; isPaused = true; enableSetNeedsDisplay = false
+        preferredFramesPerSecond = 120; clearColor = MTLClearColor(red: 0.063, green: 0.049, blue: 0.043, alpha: 1)
+        if let l = layer as? CAMetalLayer { l.colorspace = Photo.p3; l.maximumDrawableCount = 3 }
+        isMultipleTouchEnabled = true; isAccessibilityElement = true; accessibilityLabel = "Ảnh đang chỉnh"; accessibilityHint = "Giữ để xem ảnh gốc"
+
+        let pg = UIPanGestureRecognizer(target: self, action: #selector(onPan)); pg.maximumNumberOfTouches = 1
+        let pi = UIPinchGestureRecognizer(target: self, action: #selector(onPinch)), ro = UIRotationGestureRecognizer(target: self, action: #selector(onRotate))
+        let dt = UITapGestureRecognizer(target: self, action: #selector(onDouble)); dt.numberOfTapsRequired = 2
+        let tt = UITapGestureRecognizer(target: self, action: #selector(onTwoTap)); tt.numberOfTouchesRequired = 2
+        let st = UITapGestureRecognizer(target: self, action: #selector(onTap)); st.require(toFail: dt)
+        let lp = UILongPressGestureRecognizer(target: self, action: #selector(onHold)); lp.minimumPressDuration = 0.18; lp.allowableMovement = 12
+        for g in [pg, pi, ro, dt, tt, st, lp] as [UIGestureRecognizer] { g.delegate = self; addGestureRecognizer(g) }
+    }
+    required init(coder: NSCoder) { fatalError() }
+
+    func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool {
+        (a is UIPinchGestureRecognizer && b is UIRotationGestureRecognizer) || (b is UIPinchGestureRecognizer && a is UIRotationGestureRecognizer)
+    }
+
+    // MARK: gọi từ Editor
+
+    func load(_ s: Source) { source = s; rA = Renderer(); rB = Renderer(); current = nil; previous = nil; next = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
+    /// Đã cân màu xong: ảnh gốc tan dần sang ảnh film.
+    func ready() { model.comparing = false; previous = plain; current = nil; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
+    func crossfade() { wantFade = true }
+    func changed(final: Bool = false) { dirty = true; active = !final; wake() }
+    func tabChanged() { cancelFlip(); wake() }
+    private func wake(_ t: CFTimeInterval = 0.25) { awakeUntil = max(awakeUntil, CACurrentMediaTime() + t); if isPaused { isPaused = false } }
+    private func cancelFlip() { flip = nil; next = nil }
+    override func layoutSubviews() { super.layoutSubviews(); dirty = true; wake() }
+
+    // MARK: vẽ
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { dirty = true; wake() }
+
+    /// Cạnh dài cần dựng để ảnh vừa khít từng pixel màn hình.
+    private func side(_ s: Source, _ p: Params) -> CGFloat {
+        let g = Geometry(p, source: s.size, maxSide: 1000), c = Overlay.frame(p, Double(g.width), Double(g.height)).0
+        let k = min(drawableSize.width / c.width, drawableSize.height / c.height), z: CGFloat = !active && zoom > 1.25 ? min(2.5, zoom) : 1
+        return min(3000, max(200, CGFloat(max(g.width, g.height)) * k * z * (active ? quality : 1)))
+    }
+    private func fit(_ l: Layer) -> CGRect {
+        let k = min(drawableSize.width / l.canvas.width, drawableSize.height / l.canvas.height) * zoom, w = l.canvas.width * k, h = l.canvas.height * k, s = contentScaleFactor
+        return CGRect(x: (drawableSize.width - w) / 2 + pan.x * s, y: (drawableSize.height - h) / 2 + pan.y * s, width: w, height: h)
+    }
+
+    func draw(in view: MTKView) {
+        let now = CACurrentMediaTime()
+        guard let s = source, drawableSize.width > 10 else { isPaused = true; return }
+        guard gate.wait(timeout: .now()) == .success else { return }
+        guard let cb = GPU.shared.queue.makeCommandBuffer() else { gate.signal(); return }
+        step()
+        let measured = dirty, dragging = active
+        if model.comparing {
+            var q = Params(); let p = model.p; q.look = "goc"; q.amt = 0; q.neg = 0; q.ana = 0; q.shp = 0; q.depth = 0; q.grain = 0; q.vig = 0; q.hal = 0; q.dust = 0; q.lks = 0; q.date = false
+            q.turn = p.turn; q.flip = p.flip; q.ratio = p.ratio; q.ang = p.ang; q.cz = p.cz; q.cx = p.cx; q.cy = p.cy; q.frame = p.frame; q.cap = p.cap
+            if plainKey != q || plain == nil { plain = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); plainKey = q }
+        } else if dirty || current == nil {
+            if wantFade, let c = current { previous = c; current = nil; fadeStart = now; wake(0.35) }
+            wantFade = false
+            if let l = rA.encode(cb, s, model.p, maxSide: side(s, model.p), into: current) { current = l }
+            dirty = false
+        }
+        guard let d = currentDrawable, let rp = currentRenderPassDescriptor, let e = cb.makeRenderCommandEncoder(descriptor: rp) else { cb.commit(); gate.signal(); return }
+        e.setRenderPipelineState(GPU.shared.layer8)
+        let shown = model.comparing ? plain : current
+        if let l = shown {
+            let r = fit(l), t = min(1, (now - fadeStart) / 0.28)
+            if !model.comparing, let q = previous, t < 1 {
+                rA.draw(e, q, at: fit(q)); rA.draw(e, l, at: r, alpha: Float(t * t * (3 - 2 * t))); wake(0.05)
+            } else {
+                if !model.comparing { previous = nil }
+                rA.draw(e, l, at: r)
+            }
+            if !model.comparing, let f = flip, let n = next {
+                // mép lật chạy theo ngón tay
+                let W = drawableSize.width, x = f.dir > 0 ? W - f.x : f.x, H = Int(drawableSize.height)
+                let a = Int(max(0, min(W, f.dir > 0 ? x : 0))), b = Int(max(0, min(W, f.dir > 0 ? W : x)))
+                if b > a {
+                    e.setScissorRect(MTLScissorRect(x: a, y: 0, width: b - a, height: H)); clearStrip(e); rB.draw(e, n, at: fit(n))
+                    e.setScissorRect(MTLScissorRect(x: 0, y: 0, width: Int(W), height: H))
+                }
+            }
+            report(r, l)
+        }
+        e.endEncoding(); cb.present(d)
+        let g = gate, me = Weak(self)
+        cb.addCompletedHandler { c in
+            g.signal(); let ms = (c.gpuEndTime - c.gpuStartTime) * 1000
+            if measured { DispatchQueue.main.async { me.v?.done(ms, dragging) } }
+        }
+        cb.commit()
+        if !dirty && flip?.target == nil && zoomTo == nil && !active && now > awakeUntil { isPaused = true }
+    }
+    private struct Weak: @unchecked Sendable { weak var v: StageView?; init(_ v: StageView) { self.v = v } }
+    /// Khung khác cỡ (viền trắng, không viền): che phần ảnh cũ thò ra ngoài.
+    private lazy var blank: Layer = { let l = Layer(photo: GPU.shared.r8([0], 1, 1)!); l.canvas = CGSize(width: 1, height: 1); l.rect = CGRect(x: 2, y: 2, width: 1, height: 1); l.paper = SIMD3(0.063, 0.049, 0.043); return l }()
+    private func clearStrip(_ e: MTLRenderCommandEncoder) { rA.draw(e, blank, at: CGRect(x: -4, y: -4, width: drawableSize.width + 8, height: drawableSize.height + 8)) }
+
+    private func done(_ ms: Double, _ dragging: Bool) {
+        if dragging { quality = ms > 11 ? max(0.5, quality - 0.08) : ms < 5 ? min(1, quality + 0.04) : quality }
+        // số ngày: đọc nền phía sau rồi chọn màu dễ nhìn
+        if !active, model.p.date, let l = current, let s = source, !dirty {
+            let ink = DateInk.measure(l, model.p, s); if ink?.key != rA.dateInk?.key { rA.dateInk = ink; rB.dateInk = ink; dirty = true; wake() }
+        }
+    }
+    private func report(_ r: CGRect, _ l: Layer) {
+        let s = contentScaleFactor, kx = r.width / l.canvas.width / s, q = CGRect(x: r.minX / s + l.rect.minX * kx, y: r.minY / s + l.rect.minY * kx, width: l.rect.width * kx, height: l.rect.height * kx)
+        if abs(q.minX - model.photoRect.minX) + abs(q.minY - model.photoRect.minY) + abs(q.width - model.photoRect.width) + abs(q.height - model.photoRect.height) > 0.5 { DispatchQueue.main.async { self.model.photoRect = q } }
+    }
+
+    /// Các chuyển động tự chạy: thả tay lật nốt màu, phóng ảnh.
+    private func step() {
+        if var f = flip, let t = f.target {
+            f.x += (t - f.x) * 0.24
+            if abs(t - f.x) < 2 {
+                if f.commit, let n = next { swap(&rA, &rB); current = n; previous = nil; next = nil; flip = nil; let id = f.id; let q = model.params(for: id); model.p = q; model.commit(); active = false } else { cancelFlip() }
+            } else { flip = f }
+            wake(0.1)
+        }
+        if let (z, q) = zoomTo {
+            zoom += (z - zoom) * 0.22; pan.x += (q.x - pan.x) * 0.22; pan.y += (q.y - pan.y) * 0.22
+            if abs(z - zoom) < 0.004 && abs(q.x - pan.x) < 0.5 && abs(q.y - pan.y) < 0.5 { zoom = z; pan = q; zoomTo = nil; dirty = true }
+            wake(0.1)
+        }
+    }
+
+    // MARK: thao tác chạm
+
+    private func bounded(_ q: CGPoint, _ z: CGFloat) -> CGPoint {
+        guard let l = current else { return .zero }
+        let s = contentScaleFactor, k = min(drawableSize.width / l.canvas.width, drawableSize.height / l.canvas.height) * z / s
+        let mx = max(0, (l.canvas.width * k - bounds.width) / 2), my = max(0, (l.canvas.height * k - bounds.height) / 2)
+        return CGPoint(x: min(mx, max(-mx, q.x)), y: min(my, max(-my, q.y)))
+    }
+
+    @objc private func onPan(_ g: UIPanGestureRecognizer) {
+        guard model.hasPhoto, model.busy == nil else { return }
+        let d = g.translation(in: self), W = max(200, bounds.width)
+        switch g.state {
+        case .began:
+            let v = g.velocity(in: self), h = abs(v.x) > abs(v.y); start = model.p; panStart = pan
+            if model.tab == .spot { mode = .spot } else if model.tab == .crop { mode = .crop } else if zoom > 1.02 { mode = .pan }
+            else if model.tab == .cam || model.tab == .film { mode = h ? .flip : .amount; v0 = model.p.amt } else if model.tool != nil { mode = h ? .value : .menu; v0 = model.tool.map { model.p[keyPath: $0.key] } ?? 0; i0 = model.toolIndex } else { mode = .none }
+            if flip?.target != nil { finishFlipNow() }
+            g.setTranslation(.zero, in: self); if mode == .spot { place(g.location(in: self)) }
+        case .changed: move(d, W, g)
+        case .ended, .cancelled, .failed:
+            let v = g.velocity(in: self); end(d, v, W, g.state == .ended)
+        default: break
+        }
+    }
+
+    private func move(_ d: CGPoint, _ W: CGFloat, _ g: UIPanGestureRecognizer) {
+        switch mode {
+        case .flip:
+            let dir: CGFloat = d.x < 0 ? 1 : -1
+            if flip == nil || flip!.dir != dir {
+                let L = model.strip, i = (model.stripIndex + Int(dir) + L.count) % L.count, id = L[i]; guard let s = source, let cb = GPU.shared.queue.makeCommandBuffer() else { return }
+                let q = model.params(for: id); rB.dateInk = nil; next = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); cb.commit()
+                flip = Flip(id: id, dir: dir); model.hud = model.name(id); Haptic.tick()
+            }
+            flip?.x = abs(d.x) * contentScaleFactor * 1.15; wake()
+        case .amount:
+            let v = min(1, max(0, v0 - Float(d.y / max(260, bounds.height) * 1.1))); if v != model.p.amt { if v == 0 || v == 1 { Haptic.tick() }; model.p.amt = v; model.syncLive(); model.hud = "Độ đậm film  \(Int((v * 100).rounded()))"; changed() }
+        case .value:
+            guard let t = model.tool else { return }
+            model.drag(v0 + Float(d.x / W) * (1 - t.lo) * 0.85); model.hud = "\(t.name)  \(Editor.text(model.p[keyPath: t.key], t.lo))"
+        case .menu:
+            let n = model.tools.count, i = min(n - 1, max(0, i0 + Int((d.y / 34).rounded()))); if model.menu != i { if model.menu != nil { Haptic.tick() }; model.menu = i }
+        case .pan: pan = bounded(CGPoint(x: panStart.x + d.x, y: panStart.y + d.y), zoom); wake()
+        case .spot: place(g.location(in: self))
+        case .crop:
+            guard let s = source else { return }; let r = model.photoRect, q = Geometry(start, source: s.size, maxSide: 1000)
+            model.p.cx = Float(q.offset.x - d.x / max(1, r.width) * q.span.width); model.p.cy = Float(q.offset.y - d.y / max(1, r.height) * q.span.height)
+            let c = Geometry(model.p, source: s.size, maxSide: 1000).offset; model.p.cx = Float(c.x); model.p.cy = Float(c.y); changed()
+        case .none: break
+        }
+    }
+
+    private func end(_ d: CGPoint, _ v: CGPoint, _ W: CGFloat, _ ok: Bool) {
+        switch mode {
+        case .flip:
+            if var f = flip {
+                let far = abs(d.x) > W * 0.3, fast = v.x * -f.dir > 350; f.commit = ok && (far || fast) && v.x * -f.dir > -200
+                f.target = f.commit ? drawableSize.width + 2 : 0; flip = f; if f.commit { Haptic.tap() }; wake(0.5)
+            }
+        case .menu: if let i = model.menu, model.tools.indices.contains(i) { model.pick(model.tools[i]); Haptic.tap() }; model.menu = nil
+        case .amount, .value, .spot, .crop: model.commit()
+        case .pan, .none: break
+        }
+        mode = .none; active = false; clearHud()
+    }
+    /// Vuốt liên tiếp: chốt ngay lần lật trước để không phải chờ.
+    private func finishFlipNow() { if var f = flip, f.target != nil { f.x = f.target!; flip = f; step() } }
+    private func clearHud() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in if self?.mode == Mode.none { self?.model.hud = nil } } }
+
+    private func place(_ q: CGPoint) {
+        let r = model.photoRect; if r.width < 1 { return }
+        model.p.rx = Float(min(1, max(0, (q.x - r.minX) / r.width))); model.p.ry = Float(min(1, max(0, (q.y - r.minY) / r.height)))
+        if model.p.rr == 0 { model.p.rr = 0.45 }; if model.p.rex == 0 && model.p.rwm == 0 && model.p.rsat == 0 { model.p.rex = 0.35; Haptic.tap() }
+        model.syncLive(); model.spotMoved(); changed()
+    }
+
+    @objc private func onPinch(_ g: UIPinchGestureRecognizer) {
+        guard model.hasPhoto, model.busy == nil else { return }
+        let at = g.location(in: self)
+        if g.state == .began { start = model.p; pinchZoom = zoom; pinchPan = pan; pinchAt = at; zoomTo = nil; active = true; cancelFlip() }
+        if model.tab == .spot { model.p.rr = min(1.2, max(0.08, (start.rr == 0 ? 0.45 : start.rr) * Float(g.scale))); model.spotMoved(); changed() }
+        else if model.tab == .crop { model.p.cz = min(6, max(1, start.cz * Float(g.scale))); model.hud = String(format: "Phóng %.1f×", model.p.cz); changed() }
+        else if g.numberOfTouches >= 2 || g.state == .ended {
+            // giữ đúng điểm ảnh nằm dưới hai ngón tay
+            let z = min(8, max(0.8, pinchZoom * g.scale)), c = CGPoint(x: bounds.midX, y: bounds.midY), k = z / pinchZoom
+            if g.state != .ended { zoom = z; pan = CGPoint(x: at.x - c.x - (pinchAt.x - c.x - pinchPan.x) * k, y: at.y - c.y - (pinchAt.y - c.y - pinchPan.y) * k) }; wake()
+        }
+        if g.state == .ended || g.state == .cancelled {
+            active = false
+            if model.tab == .spot || model.tab == .crop { model.commit(); clearHud() } else { let z = zoom < 1.05 ? 1 : min(6, zoom); zoomTo = (z, z == 1 ? .zero : bounded(pan, z)); wake() }
+        }
+    }
+
+    @objc private func onRotate(_ g: UIRotationGestureRecognizer) {
+        guard model.tab == .crop, model.busy == nil else { return }
+        if g.state == .began { v0 = model.p.ang }
+        var a = min(1, max(-1, v0 + Float(g.rotation) / (.pi / 12))); if abs(a) < 0.03 { a = 0 }
+        if a != model.p.ang { if a == 0 { Haptic.tick() }; model.p.ang = a; model.syncLive(); changed() }
+        if g.state == .ended || g.state == .cancelled { model.commit() }
+    }
+
+    @objc private func onDouble(_ g: UITapGestureRecognizer) {
+        guard model.hasPhoto else { return }; Haptic.tap()
+        if model.tab == .crop { model.edit { $0.cz = 1; $0.cx = 0; $0.cy = 0; $0.ang = 0 }; return }
+        if zoom > 1.02 { zoomTo = (1, .zero) } else { let q = g.location(in: self); zoomTo = (2.6, bounded(CGPoint(x: -(q.x - bounds.midX) * 1.6, y: -(q.y - bounds.midY) * 1.6), 2.6)) }
+        wake(0.6)
+    }
+    @objc private func onTwoTap() { if model.busy == nil { model.undo() } }
+    @objc private func onTap(_ g: UITapGestureRecognizer) { if model.hasPhoto, model.busy == nil, model.tab == .spot { place(g.location(in: self)); model.commit() } }
+    @objc private func onHold(_ g: UILongPressGestureRecognizer) {
+        guard model.hasPhoto, model.busy == nil else { return }
+        if g.state == .began { model.comparing = true; Haptic.tap(); wake() }
+        if g.state == .ended || g.state == .cancelled || g.state == .failed { model.comparing = false; wake() }
+    }
+}

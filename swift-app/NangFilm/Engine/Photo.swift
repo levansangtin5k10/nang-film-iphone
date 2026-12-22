@@ -1,0 +1,128 @@
+import CoreGraphics
+import CoreImage
+import Foundation
+import ImageIO
+import Metal
+import UniformTypeIdentifiers
+
+enum PhotoError: LocalizedError {
+    case unreadable, raw, memory, save
+    var errorDescription: String? {
+        switch self {
+        case .unreadable: "Không đọc được ảnh này."
+        case .raw: "iPhone chưa hỗ trợ file RAW của máy ảnh này."
+        case .memory: "Ảnh quá lớn so với bộ nhớ còn trống."
+        case .save: "Chưa lưu được ảnh. Hãy thử lại."
+        }
+    }
+}
+
+/// Đọc và ghi ảnh. Mọi bước giữ 16 bit và dải màu Display P3.
+enum Photo {
+    nonisolated(unsafe) static var p3 = CGColorSpace(name: CGColorSpace.displayP3)!, p3x = CGColorSpace(name: CGColorSpace.extendedDisplayP3)!
+    static let ci = CIContext(mtlCommandQueue: GPU.shared.queue, options: [.workingFormat: CIFormat.RGBAh, .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!, .cacheIntermediates: false])
+
+    static func isRaw(_ url: URL) -> Bool {
+        if let s = CGImageSourceCreateWithURL(url as CFURL, nil), let t = CGImageSourceGetType(s) as String?, let u = UTType(t) { return u.conforms(to: .rawImage) }
+        return UTType(filenameExtension: url.pathExtension)?.conforms(to: .rawImage) ?? false
+    }
+
+    static func image(_ url: URL, maxSide: CGFloat?) throws -> (CIImage, raw: Bool) {
+        if isRaw(url) {
+            guard let r = CIRAWFilter(imageURL: url) else { throw PhotoError.raw }
+            if r.isLensCorrectionSupported { r.isLensCorrectionEnabled = true }
+            if r.isSharpnessSupported { r.sharpnessAmount = 0.15 }
+            if r.isDetailSupported { r.detailAmount = 0.2 }
+            r.extendedDynamicRangeAmount = 1        // giữ phần sáng còn dư trong file RAW
+            let n = max(r.nativeSize.width, r.nativeSize.height)
+            if let m = maxSide, n > m { r.scaleFactor = Float(m / n) }
+            guard let o = r.outputImage else { throw PhotoError.raw }
+            return (o, true)
+        }
+        guard let i = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else { throw PhotoError.unreadable }
+        return (i, false)
+    }
+
+    static func texture(_ i0: CIImage, maxSide: CGFloat?, mips: Bool, raw: Bool) throws -> MTLTexture {
+        let gpu = GPU.shared
+        var i = i0.transformed(by: CGAffineTransform(translationX: -i0.extent.minX, y: -i0.extent.minY))
+        if let m = maxSide, max(i.extent.width, i.extent.height) > m + 1 {
+            let k = m / max(i.extent.width, i.extent.height)
+            i = i.clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: ["inputScale": k, "inputAspectRatio": 1]).cropped(to: CGRect(x: 0, y: 0, width: (i.extent.width * k).rounded(.down), height: (i.extent.height * k).rounded(.down)))
+        }
+        let w = Int(i.extent.width.rounded(.down)), h = Int(i.extent.height.rounded(.down))
+        guard w > 0, h > 0, w <= 16384, h <= 16384 else { throw PhotoError.unreadable }
+        guard let t = gpu.texture(w, h, mips: mips, usage: [.shaderRead, .shaderWrite, .renderTarget]), let cb = gpu.queue.makeCommandBuffer() else { throw PhotoError.memory }
+        let d = CIRenderDestination(mtlTexture: t, commandBuffer: cb); d.colorSpace = raw ? p3x : p3; d.isFlipped = true; d.isClamped = !raw
+        _ = try ci.startTask(toRender: i, from: CGRect(x: 0, y: 0, width: w, height: h), to: d, at: .zero)
+        if mips && t.mipmapLevelCount > 1, let b = cb.makeBlitCommandEncoder() { b.generateMipmaps(for: t); b.endEncoding() }
+        cb.commit(); cb.waitUntilCompleted()
+        if cb.error != nil { throw PhotoError.memory }
+        return t
+    }
+
+    static let previewSide: CGFloat = 3000
+
+    /// Mở ảnh để chỉnh: bản 3000 px.
+    static func open(_ url: URL) throws -> Source {
+        let (i, raw) = try image(url, maxSide: previewSide)
+        let s = Source(texture: try texture(i, maxSide: previewSide, mips: true, raw: raw), headroom: raw ? 2 : 1)
+        s.url = url; s.isRaw = raw; s.date = date(url)
+        return s
+    }
+
+    /// Tìm người, mặt và đo sáng. Tách riêng để ảnh hiện lên trước.
+    static func analyse(_ s: Source) {
+        guard let cg = cgImage(s.texture, maxSide: 1280) else { return }
+        (s.scene, s.maskTexture) = Scene.read(cg, gpu: GPU.shared)
+    }
+
+    /// Ảnh đủ độ phân giải để lưu. Máy ít bộ nhớ thì giới hạn lại.
+    static func full(of s: Source, crop: Bool) throws -> Source {
+        guard let url = s.url else { return s }
+        let gb = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824
+        let mp: Double = gb > 7 ? (crop ? 32 : 48) : gb > 5 ? 24 : 12
+        var limit: CGFloat?
+        if let q = CGImageSourceCreateWithURL(url as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(q, 0, nil) as? [CFString: Any], let w = p[kCGImagePropertyPixelWidth] as? Double, let h = p[kCGImagePropertyPixelHeight] as? Double {
+            if max(w, h) <= Double(previewSide) { return s }
+            if w * h > mp * 1e6 { limit = max(w, h) * sqrt(mp * 1e6 / (w * h)) }
+        } else { limit = sqrt(mp * 1e6 * 1.33) }
+        let (i, raw) = try image(url, maxSide: limit)
+        let f = Source(texture: try texture(i, maxSide: limit, mips: false, raw: raw), headroom: s.headroom)
+        f.scene = s.scene; f.maskTexture = s.maskTexture; f.date = s.date; f.url = url; return f
+    }
+
+    static func date(_ url: URL) -> Date {
+        if let s = CGImageSourceCreateWithURL(url as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any], let e = p[kCGImagePropertyExifDictionary] as? [CFString: Any], let d = e[kCGImagePropertyExifDateTimeOriginal] as? String {
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy:MM:dd HH:mm:ss"; if let q = f.date(from: d) { return q }
+        }
+        return Date()
+    }
+
+    static func ciImage(_ t: MTLTexture) -> CIImage? {
+        CIImage(mtlTexture: t, options: [.colorSpace: p3])?.transformed(by: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: CGFloat(t.height)))
+    }
+    static func cgImage(_ t: MTLTexture, maxSide: CGFloat? = nil) -> CGImage? {
+        guard var i = ciImage(t) else { return nil }
+        if let m = maxSide, max(i.extent.width, i.extent.height) > m { let k = m / max(i.extent.width, i.extent.height); i = i.samplingLinear().transformed(by: CGAffineTransform(scaleX: k, y: k)) }
+        return ci.createCGImage(i, from: i.extent.integral, format: .RGBA8, colorSpace: p3)
+    }
+
+    enum Format: String, CaseIterable { case heic = "HEIC 10 bit", jpeg = "JPEG" }
+
+    /// Dựng ảnh đủ độ phân giải rồi ghi ra file.
+    static func export(_ s: Source, _ p: Params, _ format: Format) throws -> (url: URL, w: Int, h: Int) {
+        let f = try full(of: s, crop: !Geometry.identityCrop(p)), r = Renderer()
+        guard let t = r.still(f, p, maxSide: 16384) else { throw PhotoError.memory }
+        r.reset()
+        guard var i = ciImage(t) else { throw PhotoError.save }
+        let df = DateFormatter(); df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        i = i.settingProperties([kCGImagePropertyExifDictionary as String: [kCGImagePropertyExifDateTimeOriginal as String: df.string(from: s.date)], kCGImagePropertyTIFFDictionary as String: [kCGImagePropertyTIFFSoftware as String: "Nang Film"]])
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("NangFilm-\(Int(Date().timeIntervalSince1970))").appendingPathExtension(format == .heic ? "heic" : "jpg")
+        let q = [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.95]
+        if format == .heic {
+            do { try ci.writeHEIF10Representation(of: i, to: url, colorSpace: p3, options: q) } catch { try ci.writeHEIFRepresentation(of: i, to: url, format: .RGBA8, colorSpace: p3, options: q) }
+        } else { try ci.writeJPEGRepresentation(of: i, to: url, colorSpace: p3, options: q) }
+        return (url, t.width, t.height)
+    }
+}

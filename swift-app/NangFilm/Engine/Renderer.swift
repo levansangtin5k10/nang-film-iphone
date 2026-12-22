@@ -1,0 +1,274 @@
+import CoreGraphics
+import Foundation
+import Metal
+import simd
+
+/// Ảnh gốc đã nằm trên GPU (16 bit mỗi kênh, Display P3), kèm mặt nạ người.
+final class Source: @unchecked Sendable {
+    let texture: MTLTexture
+    let headroom: Float               // RAW: phần sáng còn dư trên trắng, ảnh thường = 1
+    var size: CGSize { CGSize(width: texture.width, height: texture.height) }
+    var date = Date()
+    var url: URL?
+    var isRaw = false
+    var scene = Scene()
+    var maskTexture: MTLTexture?
+    init(texture: MTLTexture, headroom: Float) { self.texture = texture; self.headroom = headroom }
+}
+
+/// Một khung hình đã tính màu xong, sẵn sàng đưa lên màn hình.
+final class Layer {
+    var photo: MTLTexture
+    var top: MTLTexture?
+    var canvas = CGSize.zero, rect = CGRect.zero     // khung hoàn chỉnh và chỗ đặt ảnh, đơn vị pixel
+    var paper = SIMD3<Float>(0, 0, 0)
+    init(photo: MTLTexture) { self.photo = photo }
+}
+
+final class GPU: @unchecked Sendable {
+    static let shared = GPU()
+    let device: MTLDevice, queue: MTLCommandQueue
+    let geo, bright, blur, color, layer8, layer16: MTLRenderPipelineState
+    let grid: MTLComputePipelineState
+    static var librarySource: String?      // công cụ thử trên máy Mac nạp thẳng mã shader
+    static let displayFormat: MTLPixelFormat = .bgr10a2Unorm
+
+    init() {
+        device = MTLCreateSystemDefaultDevice()!
+        queue = device.makeCommandQueue()!
+        let lib = try! GPU.librarySource.map { try device.makeLibrary(source: $0, options: nil) } ?? device.makeDefaultLibrary()!
+        let vs = lib.makeFunction(name: "fullVS")
+        func pipe(_ fs: String, _ f: MTLPixelFormat, blend: Bool = false) -> MTLRenderPipelineState {
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = vs; d.fragmentFunction = lib.makeFunction(name: fs)
+            let c = d.colorAttachments[0]!; c.pixelFormat = f
+            if blend {
+                c.isBlendingEnabled = true
+                c.sourceRGBBlendFactor = .sourceAlpha; c.destinationRGBBlendFactor = .oneMinusSourceAlpha
+                c.sourceAlphaBlendFactor = .one; c.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+            }
+            return try! lib.device.makeRenderPipelineState(descriptor: d)
+        }
+        geo = pipe("geoFS", .rgba16Float); bright = pipe("brightFS", .rgba16Float); blur = pipe("blurFS", .rgba16Float)
+        color = pipe("colorFS", .rgba16Float)
+        layer8 = pipe("layerFS", GPU.displayFormat, blend: true); layer16 = pipe("layerFS", .rgba16Float, blend: true)
+        grid = try! device.makeComputePipelineState(function: lib.makeFunction(name: "gridCS")!)
+    }
+
+    func texture(_ w: Int, _ h: Int, _ f: MTLPixelFormat = .rgba16Float, mips: Bool = false, usage: MTLTextureUsage = [.shaderRead, .renderTarget], storage: MTLStorageMode = .private) -> MTLTexture? {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: max(1, w), height: max(1, h), mipmapped: mips)
+        d.usage = usage; d.storageMode = storage
+        return device.makeTexture(descriptor: d)
+    }
+
+    func r8(_ px: [UInt8], _ w: Int, _ h: Int) -> MTLTexture? {
+        guard let t = texture(w, h, .r8Unorm, usage: .shaderRead, storage: .shared) else { return nil }
+        t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: px, bytesPerRow: w); return t
+    }
+
+    func pass(_ cb: MTLCommandBuffer, _ p: MTLRenderPipelineState, to t: MTLTexture, clear: MTLClearColor? = nil, _ body: (MTLRenderCommandEncoder) -> Void) {
+        let d = MTLRenderPassDescriptor(); d.colorAttachments[0].texture = t
+        d.colorAttachments[0].loadAction = clear == nil ? .dontCare : .clear; d.colorAttachments[0].storeAction = .store
+        if let clear { d.colorAttachments[0].clearColor = clear }
+        guard let e = cb.makeRenderCommandEncoder(descriptor: d) else { return }
+        e.setRenderPipelineState(p); body(e); e.endEncoding()
+    }
+}
+
+struct ColorU {
+    var zx: Float = 0, zy: Float = 0, a: Float = 1, b: Float = 0, c: Float = 0, d: Float = 1, tx: Float = 0, ty: Float = 0
+    var amt: Float = 0, smooth: Float = 0, bright: Float = 0, rosy: Float = 0, even: Float = 0, ex: Float = 0, con: Float = 0, hi: Float = 0
+    var sh: Float = 0, wh: Float = 0, bk: Float = 0, warm: Float = 0, tint: Float = 0, sat: Float = 0, dh: Float = 0, nr: Float = 0
+    var grain: Float = 0, gz: Float = 0, vig: Float = 0, hal: Float = 0, leak: Float = 0, depth: Float = 0, pop: Float = 0, shp: Float = 0
+    var skp: Float = 0, ana: Float = 0, deepUnused: Float = 0, fr: Float = 0, fe: Float = 0, pr: Float = 0, fd: Float = 0, bm: Float = 0
+    var rr: Float = 0, rcx: Float = 0, rcy: Float = 0, rex: Float = 0, rwm: Float = 0, rsat: Float = 0, rinv: Float = 0, headroom: Float = 1
+    var hasMask: Float = 0, hasFace: Float = 0, flash: Float = 0, leakN: Float = 0, hasDust: Float = 0, hasProt: Float = 0, seed: Float = 0, outScale: Float = 1
+    var lk0 = SIMD8<Float>(), lk1 = SIMD8<Float>(), lk2 = SIMD8<Float>()
+}
+
+struct LayU { var cx, cy, cw, ch, px, py, pw, ph, pr, pg, pb, alpha, hasTop, hasPhoto, vw, vh: Float }
+
+/// Tính một ảnh theo bộ thông số. Mỗi Renderer giữ bộ nhớ đệm riêng; dùng trên một luồng.
+final class Renderer {
+    let gpu = GPU.shared
+    private struct Base { var geo: Geometry, src: ObjectIdentifier, tex, grid, tight, wide: MTLTexture }
+    private var bases: [Base] = []
+    private var lut: MTLTexture?, lutKey: Params.LutKey?
+    private var face: MTLTexture?, faceKey: [[Float]]?, faceSrc: ObjectIdentifier?
+    private var prot: (geo: Geometry, src: ObjectIdentifier, map: Protect)?
+    private var dust: (key: String, tex: MTLTexture)?
+    private var top: (key: String, tex: MTLTexture?)?
+    private lazy var white: MTLTexture = gpu.r8([255], 1, 1)!
+    /// Màu số ngày in, đo lại sau mỗi lần dựng để luôn đọc được trên nền ảnh.
+    var dateInk: DateInk?
+    var plainFX = false                      // ảnh thu nhỏ: bỏ hạt và bụi
+
+    private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, keep: Int) -> Base? {
+        let id = ObjectIdentifier(s)
+        if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g }) { let b = bases.remove(at: i); bases.append(b); return b }
+        var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
+        func geom(_ t: MTLTexture) { gpu.pass(cb, gpu.geo, to: t) { e in
+            e.setFragmentBytes(&u, length: 24, index: 0); e.setFragmentTexture(s.texture, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) } }
+        // dùng lại bộ đệm cùng cỡ khi kéo nghiêng ảnh, khỏi xin bộ nhớ mới mỗi khung hình
+        var old: Base?
+        if bases.count >= keep { old = bases.removeFirst() }
+        func same(_ t: MTLTexture?, _ w: Int, _ h: Int) -> MTLTexture? { if let t, t.width == w, t.height == h { return t }; return nil }
+        let tw = max(1, Int((Double(g.width) / Double(g.height) * 64).rounded()))
+        let k = min(1, 512 / Double(max(g.width, g.height))), hw = max(1, Int(Double(g.width) * k)), hh = max(1, Int(Double(g.height) * k))
+        let identity = g.m == .identity && g.width == s.texture.width && g.height == s.texture.height
+        guard let tex = identity ? s.texture : (old?.tex === s.texture ? nil : same(old?.tex, g.width, g.height)) ?? gpu.texture(g.width, g.height),
+              let thumb = gpu.texture(tw, 64),
+              let grid = same(old?.grid, tw, 576) ?? gpu.texture(tw, 576, .r16Float, usage: [.shaderRead, .shaderWrite]),
+              let small = gpu.texture(hw, hh), let br = gpu.texture(hw, hh), let tmp = gpu.texture(hw, hh),
+              let tight = same(old?.tight, hw, hh) ?? gpu.texture(hw, hh), let wide = same(old?.wide, hw, hh) ?? gpu.texture(hw, hh) else { return nil }
+        if !identity { geom(tex) }
+        geom(thumb); geom(small)
+        if let e = cb.makeComputeCommandEncoder() {
+            e.setComputePipelineState(gpu.grid); e.setTexture(thumb, index: 0); e.setTexture(grid, index: 1)
+            var q: [Float] = [Float(min(g.width, g.height)), Float(g.height)]; e.setBytes(&q, length: 8, index: 0)
+            let w = gpu.grid.threadExecutionWidth
+            e.dispatchThreadgroups(MTLSize(width: (tw + w - 1) / w, height: (576 + 7) / 8, depth: 1), threadsPerThreadgroup: MTLSize(width: w, height: 8, depth: 1))
+            e.endEncoding()
+        }
+        gpu.pass(cb, gpu.bright, to: br) { e in e.setFragmentTexture(small, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) }
+        let mn = Float(min(hw, hh))
+        func blur(_ from: MTLTexture, _ to: MTLTexture, _ sigma: Float) {
+            for (a, b, x, y) in [(from, tmp, Float(1), Float(0)), (tmp, to, 0, 1)] {
+                var v: [Float] = [x, y, max(0.6, sigma), 0]
+                gpu.pass(cb, gpu.blur, to: b) { e in e.setFragmentBytes(&v, length: 16, index: 0); e.setFragmentTexture(a, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) }
+            }
+        }
+        blur(br, tight, mn * 0.011); blur(br, wide, mn * 0.042)
+        let b = Base(geo: g, src: id, tex: tex, grid: grid, tight: tight, wide: wide)
+        bases.append(b); return b
+    }
+
+    func reset() { bases = []; prot = nil; dust = nil; top = nil; face = nil; faceKey = nil }
+
+    private func lutTexture(_ p: Params) -> MTLTexture? {
+        let k = p.lutKey
+        if k == lutKey, let lut { return lut }
+        let d = MTLTextureDescriptor(), N = Grade.N
+        d.textureType = .type3D; d.pixelFormat = .rgba16Float; d.width = N; d.height = N; d.depth = N; d.usage = .shaderRead; d.storageMode = .shared
+        guard let t = gpu.device.makeTexture(descriptor: d) else { return nil }
+        let data = Grade.table(p)
+        data.withUnsafeBytes { t.replace(region: MTLRegionMake3D(0, 0, 0, N, N, N), mipmapLevel: 0, slice: 0, withBytes: $0.baseAddress!, bytesPerRow: N * 8, bytesPerImage: N * N * 8) }
+        lut = t; lutKey = k; return t
+    }
+
+    static func rng(_ k: Int) -> () -> Double {
+        var z = Double(UInt32(truncatingIfNeeded: k &* 2654435761)).truncatingRemainder(dividingBy: 2147483647); if z == 0 { z = 1 }
+        return { z = (z * 16807).truncatingRemainder(dividingBy: 2147483647); return z / 2147483647 }
+    }
+
+    /// Dựng phần màu và hiệu ứng thân máy vào layer. Trả về false nếu thiếu bộ nhớ.
+    @discardableResult
+    func encode(_ cb: MTLCommandBuffer, _ s: Source, _ p: Params, maxSide: CGFloat, into old: Layer?, keepBases: Int = 2, shared: Bool = false, topMax: CGFloat = 4096) -> Layer? {
+        let g = Geometry(p, source: s.size, maxSide: maxSide), id = ObjectIdentifier(s)
+        guard let b = base(cb, s, g, keep: keepBases), let lut = lutTexture(p) else { return nil }
+        let photo: MTLTexture
+        if let t = old?.photo, t.width == g.width, t.height == g.height { photo = t } else {
+            guard let t = gpu.texture(g.width, g.height, storage: .shared) else { return nil }; photo = t
+        }
+        let f = Catalog.look(p.look), sc = s.scene, W = Double(g.width), H = Double(g.height), m = min(W, H)
+        var u = ColorU()
+        u.zx = Float(W); u.zy = Float(H)
+        u.a = Float(g.m.a); u.b = Float(g.m.b); u.c = Float(g.m.c); u.d = Float(g.m.d); u.tx = Float(g.m.tx); u.ty = Float(g.m.ty)
+        u.amt = f.id == "goc" ? 0 : p.amt; u.smooth = p.smooth; u.bright = p.bright; u.rosy = p.rosy; u.even = p.even
+        u.ex = p.exp; u.con = p.con; u.hi = p.hi; u.sh = p.sh; u.wh = p.wh; u.bk = p.bk; u.warm = p.warm; u.tint = p.tint; u.sat = p.sat; u.dh = p.dh; u.nr = p.nr
+        u.grain = plainFX ? 0 : p.grain * (1 + 0.6 * max(0, p.push)) * (1 - 0.35 * max(0, -p.push)); u.gz = p.gz
+        u.vig = p.vig; u.hal = p.hal; u.leak = p.leak; u.depth = p.depth; u.pop = sc.hasPerson ? p.pop : 0; u.shp = p.shp
+        u.skp = f.skp; u.ana = p.ana; u.fr = p.fringe; u.fe = p.fe; u.pr = p.pr; u.fd = p.fd; u.bm = p.bm
+        if p.rex != 0 || p.rwm != 0 || p.rsat != 0 { u.rr = p.rr == 0 ? 0.45 : p.rr }
+        u.rcx = p.rx; u.rcy = p.ry; u.rex = p.rex; u.rwm = p.rwm; u.rsat = p.rsat; u.rinv = p.rinv ? 1 : 0
+        u.headroom = s.headroom; u.flash = p.flash; u.outScale = 0.6
+        u.hasMask = sc.hasPerson && s.maskTexture != nil ? 1 : 0
+        if !p.fcg.isEmpty {
+            if faceKey != p.fcg || faceSrc != id { face = Overlay.faceMap(p.fcg, source: s.size, gpu: gpu); faceKey = p.fcg; faceSrc = id }
+            u.hasFace = face == nil ? 0 : 1
+        }
+        // chỗ có người: bớt vệt sáng và bụi trên mặt
+        var pm: Protect?
+        if sc.hasPerson && (p.lks > 0 || p.dust > 0) && !plainFX {
+            if let q = prot, q.geo == g, q.src == id { pm = q.map } else if let q = Protect.make(sc, g, gpu) { prot = (g, id, q); pm = q }
+            u.hasProt = pm == nil ? 0 : 1
+        }
+        if p.lks > 0 {
+            let r = Renderer.rng(p.lk * 31 + 7), n = 1 + Int(r() * 2.4), bw = f.bw != 0
+            u.leakN = Float(n)
+            for i in 0..<n {
+                let side = Int(r() * 4), t = r()
+                let cx = side == 0 ? -m * 0.05 : side == 1 ? W + m * 0.05 : t * W, cy = side == 2 ? -m * 0.05 : side == 3 ? H + m * 0.05 : t * H
+                let R0 = 0.5 + r() * 0.6
+                let col: [Double] = bw ? [232, 230, 226] : [[255, 120, 40], [255, 70, 30], [255, 170, 70], [255, 95, 45]][Int(r() * 4)]
+                let a = Double(p.lks) * (0.75 + r() * 0.25)
+                let v = SIMD8<Float>(Float(cx / W), Float(cy / H), Float(R0), Float(a), Float(col[0] / 255), Float(col[1] / 255), Float(col[2] / 255), 0)
+                if i == 0 { u.lk0 = v } else if i == 1 { u.lk1 = v } else { u.lk2 = v }
+            }
+        }
+        if p.dust > 0 && !plainFX {
+            let k = min(1, topMax / CGFloat(max(g.width, g.height))), key = "\(p.dust)|\(p.lk)|\(g.width)x\(g.height)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)"
+            if dust?.key != key { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, $0) } }
+            u.hasDust = dust == nil ? 0 : 1
+        }
+        gpu.pass(cb, gpu.color, to: photo) { e in
+            e.setFragmentBytes(&u, length: MemoryLayout<ColorU>.stride, index: 0)
+            let T: [MTLTexture] = [b.tex, lut, b.grid, b.tight, b.wide, s.maskTexture ?? white, u.hasFace > 0 ? face! : white, u.hasDust > 0 ? dust!.tex : white, pm?.texture ?? white]
+            for (i, t) in T.enumerated() { e.setFragmentTexture(t, index: i) }
+            e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
+        // khung và chữ
+        let out = old ?? Layer(photo: photo); out.photo = photo
+        let (canvas, rect, paper) = Overlay.frame(p, W, H)
+        out.canvas = canvas; out.rect = rect; out.paper = paper
+        let tk = Overlay.topKey(p, canvas, s, dateInk)
+        if top?.key != tk { top = (tk, Overlay.top(p, canvas: canvas, rect: rect, source: s, ink: dateInk, maxSide: topMax, gpu: gpu)) }
+        out.top = plainFX ? nil : top?.tex
+        return out
+    }
+
+    /// Vẽ một layer vào khung chữ nhật `at` (pixel) của đích.
+    func draw(_ e: MTLRenderCommandEncoder, _ l: Layer, at r: CGRect, alpha: Float = 1) {
+        var u = LayU(cx: Float(r.minX), cy: Float(r.minY), cw: Float(r.width), ch: Float(r.height),
+                     px: Float(l.rect.minX / l.canvas.width), py: Float(l.rect.minY / l.canvas.height), pw: Float(l.rect.width / l.canvas.width), ph: Float(l.rect.height / l.canvas.height),
+                     pr: l.paper.x, pg: l.paper.y, pb: l.paper.z, alpha: alpha, hasTop: l.top == nil ? 0 : 1, hasPhoto: 1, vw: 0, vh: 0)
+        e.setFragmentBytes(&u, length: MemoryLayout<LayU>.stride, index: 0)
+        e.setFragmentTexture(l.photo, index: 0); e.setFragmentTexture(l.top ?? white, index: 1)
+        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
+
+    /// Dựng ảnh hoàn chỉnh (cả khung, chữ) ra một texture đọc được. Chạy đồng bộ, dùng khi lưu và khi đo.
+    func still(_ s: Source, _ p: Params, maxSide: CGFloat, flat: Bool = false) -> MTLTexture? {
+        for step in 0..<2 {
+            guard let cb = gpu.queue.makeCommandBuffer(), let l = encode(cb, s, p, maxSide: maxSide, into: nil, keepBases: 1) else { return nil }
+            // số ngày cần biết nền phía sau: dựng ảnh, đo, rồi in
+            if p.date && !flat && step == 0 {
+                cb.commit(); cb.waitUntilCompleted(); dateInk = DateInk.measure(l, p, s)
+                guard let c2 = gpu.queue.makeCommandBuffer() else { return nil }
+                let tk = Overlay.topKey(p, l.canvas, s, dateInk)
+                top = (tk, Overlay.top(p, canvas: l.canvas, rect: l.rect, source: s, ink: dateInk, maxSide: 4096, gpu: gpu)); l.top = top?.tex
+                return finish(c2, l)
+            }
+            if flat { cb.commit(); cb.waitUntilCompleted(); return l.photo }
+            return finish(cb, l)
+        }
+        return nil
+    }
+    private func finish(_ cb: MTLCommandBuffer, _ l: Layer) -> MTLTexture? {
+        if l.top == nil && l.rect.size == l.canvas { cb.commit(); cb.waitUntilCompleted(); return l.photo }
+        let w = Int(l.canvas.width), h = Int(l.canvas.height)
+        guard let t = gpu.texture(w, h, storage: .shared) else { return nil }
+        gpu.pass(cb, gpu.layer16, to: t, clear: MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)) { draw($0, l, at: CGRect(x: 0, y: 0, width: w, height: h)) }
+        cb.commit(); cb.waitUntilCompleted(); return t
+    }
+}
+
+extension MTLTexture {
+    /// Đọc vùng ảnh 16 bit về CPU, giá trị 0...1.
+    func floats(_ x: Int = 0, _ y: Int = 0, _ w: Int? = nil, _ h: Int? = nil) -> (px: [Float16], w: Int, h: Int) {
+        let w = min(w ?? width, width - x), h = min(h ?? height, height - y)
+        var a = [Float16](repeating: 0, count: max(0, w * h * 4))
+        if w > 0 && h > 0 { a.withUnsafeMutableBytes { getBytes($0.baseAddress!, bytesPerRow: w * 8, from: MTLRegionMake2D(x, y, w, h), mipmapLevel: 0) } }
+        return (a, w, h)
+    }
+}

@@ -1,0 +1,156 @@
+import PhotosUI
+import SwiftUI
+
+struct EditorView: View {
+    @Environment(Editor.self) private var m
+    @State private var library = false, files = false, share = false
+    @AppStorage("coach") private var coached = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Stage().overlay { StageOverlay() }.overlay(alignment: .bottom) { if m.isSample && m.busy == nil && m.hud == nil { cta } }
+                .overlay { if !coached && m.hasPhoto && !m.isSample && m.busy == nil { Coach { withAnimation(.easeOut(duration: 0.25)) { coached = true } } } }
+                .padding(.horizontal, 6)
+            Dock().frame(height: 236)
+        }
+        .background(Theme.bg.ignoresSafeArea()).foregroundStyle(Theme.ink).tint(Theme.sun)
+        .sheet(isPresented: $library) { LibraryPicker { url in library = false; if let url { m.open(url) } else { m.flash("Không lấy được ảnh từ thư viện.") } } cancel: { library = false }.ignoresSafeArea() }
+        .fileImporter(isPresented: $files, allowedContentTypes: [.image, .rawImage]) { r in
+            guard case .success(let u) = r else { return }
+            let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
+            if let k = try? Editor.keep(u) { m.open(k) } else { m.flash("Không đọc được file này.") }
+        }
+        .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
+        .onAppear { m.start(); #if DEBUG
+            Demo.run(m)
+            #endif
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Menu {
+                Button { library = true } label: { Label("Thư viện Ảnh", systemImage: "photo.on.rectangle") }
+                Button { files = true } label: { Label("Tệp, ảnh RAW", systemImage: "folder") }
+            } label: { Image(systemName: "photo.badge.plus").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) } primaryAction: { library = true }
+                .accessibilityLabel("Mở ảnh")
+            Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward").font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 44) }.disabled(!m.canUndo).opacity(m.canUndo ? 1 : 0.3).accessibilityLabel("Hoàn tác")
+            Spacer(minLength: 0)
+            if m.isRaw { Text("RAW").font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 5).stroke(Theme.sun, lineWidth: 1) }.foregroundStyle(Theme.sun) }
+            if m.saved != nil { Button { share = true } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 44) }.accessibilityLabel("Chia sẻ ảnh vừa lưu") }
+            Menu {
+                Picker("Định dạng", selection: Bindable(m).format) { ForEach(Photo.Format.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            } label: { Text("Lưu").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 20).frame(height: 40).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) } primaryAction: { m.save() }
+                .disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Giữ để chọn HEIC hoặc JPEG")
+        }.padding(.horizontal, 14).padding(.vertical, 4)
+    }
+    private var cta: some View {
+        Button { library = true } label: { Text("Chọn ảnh của bạn").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 22).frame(height: 46).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) }.padding(.bottom, 14)
+    }
+}
+
+/// Chữ nổi trên ảnh: giá trị đang kéo, bảng chọn công cụ, vòng điểm sáng, lưới cắt.
+struct StageOverlay: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        ZStack {
+            if m.tab == .spot && m.hasPhoto { SpotRing(rev: m.spotRev + m.rev) }
+            if m.tab == .crop && m.hasPhoto { CropGrid().stroke(.white.opacity(0.38), lineWidth: 0.6).frame(width: m.photoRect.width, height: m.photoRect.height).position(x: m.photoRect.midX, y: m.photoRect.midY) }
+            if let i = m.menu {
+                VStack(spacing: 0) {
+                    ForEach(Array(m.tools.enumerated()), id: \.element.id) { n, t in
+                        HStack { Text(t.name); Spacer(); Text(Editor.text(m.p[keyPath: t.key], t.lo)).monospacedDigit().opacity(0.8) }
+                            .font(.system(size: 15, weight: n == i ? .semibold : .regular)).foregroundStyle(n == i ? Theme.bg : Theme.ink).padding(.horizontal, 14).frame(height: 32)
+                            .background(n == i ? Theme.sun : .clear, in: RoundedRectangle(cornerRadius: 9))
+                    }
+                }.padding(6).frame(width: 226).background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 15))
+            }
+            VStack {
+                if let h = m.hud ?? (m.comparing && m.busy == nil ? "Ảnh gốc" : nil) { Pill(h, big: m.hud != nil) }
+                Spacer()
+                if let b = m.busy { HStack(spacing: 9) { ProgressView().tint(Theme.ink); Text(b) }.font(.system(size: 14, weight: .medium)).padding(.horizontal, 16).frame(height: 40).background(.black.opacity(0.66), in: Capsule()) }
+                else if let t = m.toast { Pill(t) }
+            }.padding(.vertical, 12)
+        }.allowsHitTesting(false).animation(.easeOut(duration: 0.15), value: m.toast)
+    }
+    private struct Pill: View {
+        let t: String, big: Bool; init(_ t: String, big: Bool = false) { self.t = t; self.big = big }
+        var body: some View { Text(t).font(.system(size: big ? 17 : 14, weight: .semibold)).monospacedDigit().multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 9).background(.black.opacity(0.62), in: Capsule()) }
+    }
+}
+
+struct SpotRing: View {
+    @Environment(Editor.self) private var m
+    let rev: Int
+    var body: some View {
+        let r = m.photoRect, p = m.p, on = p.rex != 0 || p.rwm != 0 || p.rsat != 0
+        if on && r.width > 1 {
+            let d = CGFloat(p.rr == 0 ? 0.45 : p.rr) * min(r.width, r.height) * 2
+            ZStack { Circle().stroke(.white.opacity(0.75), style: StrokeStyle(lineWidth: 1.2, dash: [6, 5])).frame(width: d, height: d); Circle().fill(Theme.sun).frame(width: 13, height: 13).overlay { Circle().stroke(.white, lineWidth: 2) } }
+                .position(x: r.minX + CGFloat(p.rx) * r.width, y: r.minY + CGFloat(p.ry) * r.height)
+        }
+    }
+}
+
+struct CropGrid: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path(r)
+        for i in 1...2 { let t = CGFloat(i) / 3; p.move(to: CGPoint(x: r.width * t, y: 0)); p.addLine(to: CGPoint(x: r.width * t, y: r.height)); p.move(to: CGPoint(x: 0, y: r.height * t)); p.addLine(to: CGPoint(x: r.width, y: r.height * t)) }
+        return p
+    }
+}
+
+/// Hướng dẫn thao tác, hiện một lần sau ảnh đầu tiên.
+struct Coach: View {
+    let done: () -> Void
+    private let rows = [("hand.draw", "Vuốt ngang để đổi máy ảnh"), ("arrow.up.and.down", "Kéo lên xuống để film đậm, nhạt"), ("hand.tap", "Giữ tay để xem ảnh gốc"), ("arrow.up.left.and.arrow.down.right", "Chụm hai ngón để phóng to"), ("arrow.uturn.backward", "Chạm hai ngón để hoàn tác")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            ForEach(rows, id: \.1) { r in HStack(spacing: 13) { Image(systemName: r.0).font(.system(size: 18, weight: .medium)).frame(width: 28).foregroundStyle(Theme.sun); Text(r.1).font(.system(size: 15.5, weight: .medium)) } }
+            Button(action: done) { Text("Bắt đầu").font(.system(size: 16, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 44).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) }.padding(.top, 5)
+        }.padding(20).frame(width: 306).background(Theme.bg.opacity(0.94), in: RoundedRectangle(cornerRadius: 22))
+    }
+}
+
+struct LibraryPicker: UIViewControllerRepresentable {
+    let pick: (URL?) -> Void, cancel: () -> Void
+    func makeCoordinator() -> C { C(self) }
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var c = PHPickerConfiguration(); c.filter = .images; c.selectionLimit = 1; c.preferredAssetRepresentationMode = .current     // giữ đúng file gốc, kể cả RAW
+        let v = PHPickerViewController(configuration: c); v.delegate = context.coordinator; return v
+    }
+    func updateUIViewController(_ v: PHPickerViewController, context: Context) {}
+    final class C: NSObject, PHPickerViewControllerDelegate {
+        let o: LibraryPicker; init(_ o: LibraryPicker) { self.o = o }
+        func picker(_ picker: PHPickerViewController, didFinishPicking r: [PHPickerResult]) {
+            guard let p = r.first?.itemProvider else { o.cancel(); return }
+            let t = p.registeredTypeIdentifiers.compactMap { UTType($0) }, type = t.first { $0.conforms(to: .rawImage) } ?? t.first { $0.conforms(to: .image) } ?? .image, done = o.pick
+            p.loadFileRepresentation(forTypeIdentifier: type.identifier) { u, _ in let k = u.flatMap { try? Editor.keep($0) }; DispatchQueue.main.async { done(k) } }
+        }
+    }
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
+    func updateUIViewController(_ v: UIActivityViewController, context: Context) {}
+}
+
+#if DEBUG
+/// Cho máy giả lập: NF_TAB, NF_CAM, NF_PHOTO đặt sẵn màn hình cần chụp.
+@MainActor enum Demo {
+    static func run(_ m: Editor) {
+        let e = ProcessInfo.processInfo.environment
+        if let f = e["NF_PHOTO"] { m.open(URL(fileURLWithPath: f)) }
+        if let t = e["NF_TAB"], let i = Int(t), Tab.allCases.indices.contains(i) { m.tab = Tab.allCases[i] }
+        Task {
+            try? await Task.sleep(for: .seconds(9))
+            if let c = e["NF_CAM"] { m.choose(c) }
+            if m.tab == .spot { m.edit { $0.rex = 0.5; $0.rx = 0.4; $0.ry = 0.4; $0.rr = 0.5 } }
+            if e["NF_MENU"] != nil { m.menu = 3 }
+            if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
+        }
+    }
+}
+#endif

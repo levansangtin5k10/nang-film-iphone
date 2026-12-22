@@ -1,0 +1,132 @@
+import Foundation
+import simd
+
+/// Bảng màu 3D: film, chất âm bản, từng màu, đường cong, tông màu. Chép công thức từ grade() của bản web.
+enum Grade {
+    static let N = 33
+    private static let HU: [Float] = [0, 30, 60, 120, 170, 215, 250, 310]
+    @inline(__always) static func cl(_ x: Float) -> Float { min(1, max(0, x)) }
+    @inline(__always) static func lum(_ c: SIMD3<Float>) -> Float { 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z }
+
+    struct Hue { var hs, hk, hl: [Float] }
+
+    static func mixHue(_ c: SIMD3<Float>, _ f: Hue) -> SIMD3<Float> {
+        if f.hk.isEmpty { return c }
+        let r = c.x, g = c.y, b = c.z, top = max(r, g, b), ch = top - min(r, g, b)
+        if ch < 1e-4 { return c }
+        var h = 60 * (top == r ? (g - b) / ch : top == g ? (b - r) / ch + 2 : (r - g) / ch + 4)
+        if h < 0 { h += 360 }
+        var i = 7; while i > 0 && HU[i] > h { i -= 1 }
+        let n = (i + 1) % 8, t = (h - HU[i]) / ((n != 0 ? HU[n] : 360) - HU[i])
+        func at(_ a: [Float]) -> Float { a[i] + (a[n] - a[i]) * t }
+        var y = lum(c)
+        let w = at(f.hs) * .pi / 180, k = at(f.hk), cb = (b - y) / 1.8556 * k, cr = (r - y) / 1.5748 * k
+        let dr = 1.5748 * (cb * sin(w) + cr * cos(w)), db = 1.8556 * (cb * cos(w) - cr * sin(w)), dg = -(0.2126 * dr + 0.0722 * db) / 0.7152
+        y = cl(y * (1 + at(f.hl) * ch))
+        var q: Float = 1
+        let dd = SIMD3(dr, dg, db)
+        for j in 0..<3 { let d = dd[j]
+            if y + d > 1 { q = min(q, (1 - y) / d) }
+            if y + d < 0 { q = min(q, -y / d) }
+        }
+        return SIMD3(y + dr * q, y + dg * q, y + db * q)
+    }
+
+    static func curve(_ x: Float, _ c: [Float]) -> Float {
+        let i = min(3, Int(x * 4)), t = x * 4 - Float(i)
+        func sl(_ n: Int) -> Float {
+            if n == 0 { return c[1] - c[0] }; if n == 4 { return c[4] - c[3] }
+            let a = c[n] - c[n - 1], b = c[n + 1] - c[n]; return a * b <= 0 ? 0 : 2 * a * b / (a + b)
+        }
+        let u = t * t, v = u * t
+        return c[i] * (2 * v - 3 * u + 1) + sl(i) * (v - 2 * u + t) + c[i + 1] * (3 * u - 2 * v) + sl(i + 1) * (v - u)
+    }
+
+    static func js(_ c: SIMD3<Float>, _ f: Look, _ hue: Hue) -> SIMD3<Float> {
+        if f.id == "goc" { return c }
+        var q: SIMD3<Float>
+        if f.bw != 0 { q = SIMD3(repeating: 0.35 * c.x + 0.5 * c.y + 0.15 * c.z) } else {
+            let v = lum(c), s = f.s * (1 - f.m * min(1, 3 * max(0, c.y - max(c.x, c.z))))
+            q = mixHue(SIMD3(repeating: v) + (c - v) * s, hue)
+        }
+        var o = SIMD3<Float>()
+        for i in 0..<3 {
+            var x = cl(q[i]); x = f.cv.isEmpty ? x + (x * x * (3 - 2 * x) - x) * f.c : curve(x, f.cv)
+            o[i] = f.l[i] + pow(cl(x), 1 / f.y[i]) * (f.g[i] - f.l[i])
+        }
+        let v = cl(lum(o))
+        for i in 0..<3 { o[i] += f.a[i] * (1 - v) * (1 - v) + f.h[i] * v * v }
+        return o
+    }
+
+    /// Âm bản rồi in ra giấy: chân và vai film, ba lớp màu tương phản lệch nhau.
+    static func negf(_ c: SIMD3<Float>, _ a: Float, _ pp: Float) -> SIMD3<Float> {
+        var lin = SIMD3<Float>()
+        for i in 0..<3 { lin[i] = pow(max(1e-4, cl(c[i])), 2.2) }
+        let y = max(1e-4, lum(lin)), ly = log2(y / 0.18) * (1 + 0.2 * pp), G: SIMD3<Float> = [0.66, 0.635, 0.585] * (1 + 0.12 * pp)
+        var o = SIMD3<Float>()
+        for i in 0..<3 {
+            let x = ly + (log2(lin[i] / 0.18) * (1 + 0.2 * pp) - ly) * (1.16 + 0.1 * pp)
+            o[i] = 0.028 + 0.945 / (1 + Foundation.exp(-x * G[i] * 1.1))
+        }
+        let oy = lum(o), ch = o.max() - o.min()
+        if ch > 0.42 { let k = (0.42 + 0.3 * (1 - Foundation.exp(-(ch - 0.42) / 0.3))) / ch; o = SIMD3(repeating: oy) + (o - oy) * k }
+        return c + (o - c) * a
+    }
+
+    static func skin(_ c: SIMD3<Float>) -> Float {
+        let y = 0.299 * c.x + 0.587 * c.y + 0.114 * c.z, a = ((c.x - y) * 0.713 - 0.1) / 0.1, b = ((c.z - y) * 0.564 + 0.08) / 0.1
+        return cl(1.8 - a * a - b * b) * cl((y - 0.12) / 0.15)
+    }
+
+    static func make(_ p: Params) -> (SIMD3<Float>) -> SIMD3<Float> {
+        let f = Catalog.look(p.look), fh = Hue(hs: f.hs, hk: f.hk, hl: f.hl)
+        let U = Hue(hs: p.qs.map { $0 * 32 }, hk: p.qk.map { 1 + $0 }, hl: p.ql.map { $0 * 0.7 })
+        let hsl = (p.qs + p.qk + p.ql).contains { $0 != 0 }
+        func isId(_ c: [Float]) -> Bool { zip(c, Params.Curves.id).allSatisfy { abs($0 - $1) < 0.004 } }
+        let cm = !isId(p.cvs.m), cc = [p.cvs.r, p.cvs.g, p.cvs.b], ccOn = cc.map { !isId($0) }
+        func tintOf(_ h: Float) -> SIMD3<Float> {
+            var c = SIMD3<Float>()
+            for (i, n) in [Float(0), 8, 4].enumerated() { let k = fmod(n + h * 12, 12); c[i] = 0.5 - 0.5 * max(-1, min(k - 3, 9 - k, 1)) }
+            return c - lum(c)
+        }
+        let S = tintOf(p.sc), H = tintOf(p.hc), bt = f.bt.map { SIMD3($0[0], $0[1], $0[2]) } ?? .zero
+        return { c in
+            var o: SIMD3<Float>
+            if f.id == "goc" { o = c } else if f.bw != 0 {
+                let y = lum(c), l = js(c, f, fh), a = max(p.amt, 0.5); o = SIMD3(repeating: y) + (l - y) * a
+            } else { let l = js(c, f, fh); o = c + (l - c) * (p.amt * (1 - 0.3 * skin(c))) }
+            if p.neg != 0 && f.bw == 0 { o = negf(o, p.neg * (1 - 0.5 * skin(c)), p.push) }
+            if p.deep != 0 { o *= 1 - p.deep * 0.42 * pow(max(0, o.max() - o.min()), 1.4) }
+            if hsl { o = mixHue(simd_clamp(o, .zero, .one), U) }
+            if cm { for i in 0..<3 { o[i] = curve(min(0.9999, cl(o[i])), p.cvs.m) } }
+            for i in 0..<3 where ccOn[i] { o[i] = curve(min(0.9999, cl(o[i])), cc[i]) }
+            if p.sa != 0 || p.ha2 != 0 {
+                let y = cl(lum(o)), a = p.sa * 0.34 * (1 - y) * (1 - y) * min(1, y * 6 + 0.25), b = p.ha2 * 0.34 * y * y * min(1, (1 - y) * 6 + 0.25)
+                o += S * a + H * b
+            }
+            if f.bn != 0 || f.bt != nil {
+                let y = cl(lum(o)), w0 = 1 - cl(y / 0.32), w = w0 * w0, m = 1 - w * f.bn
+                o = SIMD3(repeating: y) + (o - y) * m + bt * w
+            }
+            return o
+        }
+    }
+
+    /// RGBA16Float, đỏ chạy nhanh nhất. Chia đều cho các nhân CPU, khoảng 1 đến 3 ms trên iPhone.
+    static func table(_ p: Params) -> [Float16] {
+        let G = make(p), N = N
+        var out = [Float16](repeating: 1, count: N * N * N * 4)
+        out.withUnsafeMutableBufferPointer { buf in
+            let b0 = UnsafeSendable(buf.baseAddress!)
+            DispatchQueue.concurrentPerform(iterations: N) { b in
+                for g in 0..<N { for r in 0..<N {
+                    let o = simd_clamp(G(SIMD3(Float(r), Float(g), Float(b)) / 32), .zero, .one), j = ((b * N + g) * N + r) * 4
+                    b0.p[j] = Float16(o.x); b0.p[j + 1] = Float16(o.y); b0.p[j + 2] = Float16(o.z)
+                } }
+            }
+        }
+        return out
+    }
+    struct UnsafeSendable: @unchecked Sendable { let p: UnsafeMutablePointer<Float16>; init(_ p: UnsafeMutablePointer<Float16>) { self.p = p } }
+}

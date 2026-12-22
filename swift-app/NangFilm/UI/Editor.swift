@@ -1,0 +1,225 @@
+import Observation
+import Photos
+import SwiftUI
+
+struct Tool: Identifiable, Equatable {
+    let id, name, icon: String
+    let key: WritableKeyPath<Params, Float>
+    var lo: Float = 0
+    static func == (a: Tool, b: Tool) -> Bool { a.id == b.id }
+}
+
+enum Tab: String, CaseIterable, Identifiable {
+    case cam = "Máy ảnh", film = "Film", light = "Ánh sáng", skin = "Da", color = "Màu", fx = "Hiệu ứng", spot = "Điểm sáng", crop = "Cắt", frame = "Khung"
+    var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .cam: "camera"; case .film: "film"; case .light: "sun.max"; case .skin: "face.smiling"; case .color: "paintpalette"
+        case .fx: "sparkles"; case .spot: "smallcircle.filled.circle"; case .crop: "crop.rotate"; case .frame: "square.on.square.dashed"
+        }
+    }
+    var tools: [Tool] {
+        switch self {
+        case .cam: [Tool(id: "amt", name: "Độ đậm film", icon: "circle.lefthalf.filled", key: \.amt), Tool(id: "lks", name: "Vệt sáng", icon: "sun.haze", key: \.lks), Tool(id: "dust", name: "Bụi, xước", icon: "aqi.medium", key: \.dust),
+                    Tool(id: "flash", name: "Đèn flash", icon: "bolt", key: \.flash), Tool(id: "fe", name: "Mắt cá", icon: "circle.circle", key: \.fe), Tool(id: "pr", name: "Lăng kính", icon: "triangle", key: \.pr)]
+        case .film: [Tool(id: "amt", name: "Độ đậm film", icon: "circle.lefthalf.filled", key: \.amt), Tool(id: "neg", name: "Chất âm bản", icon: "film.stack", key: \.neg), Tool(id: "ana", name: "Chất máy cơ", icon: "camera.aperture", key: \.ana),
+                     Tool(id: "grain", name: "Hạt film", icon: "circle.dotted", key: \.grain), Tool(id: "hal", name: "Quầng sáng đỏ", icon: "light.max", key: \.hal)]
+        case .light: [Tool(id: "exp", name: "Phơi sáng", icon: "plusminus.circle", key: \.exp, lo: -1), Tool(id: "con", name: "Tương phản", icon: "circle.righthalf.filled", key: \.con, lo: -1), Tool(id: "hi", name: "Vùng sáng", icon: "sun.max", key: \.hi, lo: -1),
+                      Tool(id: "sh", name: "Vùng tối", icon: "moon", key: \.sh, lo: -1), Tool(id: "warm", name: "Ấm lạnh", icon: "thermometer.medium", key: \.warm, lo: -1), Tool(id: "tint", name: "Sắc hồng", icon: "drop", key: \.tint, lo: -1),
+                      Tool(id: "sat", name: "Độ đậm màu", icon: "paintpalette", key: \.sat, lo: -1), Tool(id: "wh", name: "Điểm trắng", icon: "circle", key: \.wh, lo: -1), Tool(id: "bk", name: "Điểm đen", icon: "circle.fill", key: \.bk, lo: -1),
+                      Tool(id: "pop", name: "Nổi chủ thể", icon: "person.and.background.dotted", key: \.pop), Tool(id: "dh", name: "Khử mờ", icon: "cloud.fog", key: \.dh, lo: -1), Tool(id: "nr", name: "Giảm nhiễu", icon: "wand.and.rays", key: \.nr)]
+        case .skin: [Tool(id: "smooth", name: "Mịn da", icon: "face.smiling", key: \.smooth), Tool(id: "bright", name: "Sáng da", icon: "sun.min", key: \.bright), Tool(id: "rosy", name: "Hồng hào", icon: "heart", key: \.rosy), Tool(id: "even", name: "Đều màu da", icon: "circle.grid.cross", key: \.even)]
+        case .fx: [Tool(id: "shp", name: "Độ nét", icon: "triangle.lefthalf.filled", key: \.shp), Tool(id: "depth", name: "Chiều sâu", icon: "square.3.layers.3d", key: \.depth), Tool(id: "grain", name: "Hạt film", icon: "circle.dotted", key: \.grain),
+                   Tool(id: "gz", name: "Cỡ hạt", icon: "circle.hexagongrid", key: \.gz), Tool(id: "hal", name: "Quầng sáng đỏ", icon: "light.max", key: \.hal), Tool(id: "bm", name: "Tỏa sáng", icon: "sparkles", key: \.bm),
+                   Tool(id: "vig", name: "Tối góc", icon: "circle.dashed", key: \.vig), Tool(id: "fd", name: "Phai màu", icon: "drop.halffull", key: \.fd), Tool(id: "deep", name: "Màu sâu", icon: "drop.fill", key: \.deep),
+                   Tool(id: "push", name: "Đẩy, kéo film", icon: "arrow.up.arrow.down", key: \.push, lo: -1), Tool(id: "leak", name: "Lọt sáng", icon: "sun.horizon", key: \.leak)]
+        case .spot: [Tool(id: "rex", name: "Sáng", icon: "sun.max", key: \.rex, lo: -1), Tool(id: "rwm", name: "Ấm lạnh", icon: "thermometer.medium", key: \.rwm, lo: -1), Tool(id: "rsat", name: "Đậm màu", icon: "paintpalette", key: \.rsat, lo: -1)]
+        case .crop: [Tool(id: "ang", name: "Chỉnh nghiêng", icon: "level", key: \.ang, lo: -1)]
+        case .color, .frame: []
+        }
+    }
+}
+
+/// Trạng thái của màn hình chỉnh ảnh. Thông số `p` không được SwiftUI theo dõi: kéo thanh trượt
+/// chỉ vẽ lại ảnh trên GPU, không dựng lại giao diện.
+@MainActor @Observable
+final class Editor {
+    @ObservationIgnored var p = Params()
+    @ObservationIgnored private var last = Params()
+    @ObservationIgnored private var past: [Params] = []
+    @ObservationIgnored weak var stage: StageView?
+    @ObservationIgnored private(set) var source: Source?
+    @ObservationIgnored private var loadID = 0
+
+    private(set) var cam = "nang", look = "amban"
+    private(set) var rev = 0                          // tăng khi một chỉnh sửa đã chốt
+    private(set) var canUndo = false
+    var tab: Tab = .cam { didSet { if tab != oldValue { stage?.tabChanged() } } }
+    var toolID: [Tab: String] = [:]
+    var hue = 0
+    private(set) var live: Float = 0                  // giá trị của thanh trượt đang mở
+    var hud: String?
+    var menu: Int?                                    // bảng chọn công cụ khi vuốt dọc trên ảnh
+    var busy: String?
+    var toast: String?
+    var comparing = false
+    var hasPhoto = false, isSample = false, isRaw = false, hasPerson = false
+    var suggested = ""
+    var thumbs: [String: UIImage] = [:]
+    var saved: URL?
+    var photoRect = CGRect.zero                       // chỗ của ảnh trên màn hình, đơn vị point
+    var format = Photo.Format(rawValue: UserDefaults.standard.string(forKey: "format") ?? "") ?? .heic { didSet { UserDefaults.standard.set(format.rawValue, forKey: "format") } }
+
+    // MARK: công cụ đang chọn
+
+    var tools: [Tool] {
+        if tab == .color {
+            let i = hue; return [Tool(id: "qk", name: "Độ đậm", icon: "drop", key: \.qk[i], lo: -1), Tool(id: "qs", name: "Ngả màu", icon: "arrow.left.and.right", key: \.qs[i], lo: -1), Tool(id: "ql", name: "Sáng tối", icon: "sun.max", key: \.ql[i], lo: -1)]
+        }
+        return tab.tools
+    }
+    var tool: Tool? { let t = tools; return t.first { $0.id == toolID[tab] } ?? t.first }
+    var toolIndex: Int { tools.firstIndex { $0.id == tool?.id } ?? 0 }
+    func pick(_ t: Tool) { toolID[tab] = t.id; syncLive() }
+    func syncLive() { if let t = tool { let v = p[keyPath: t.key]; if v != live { live = v } } }
+
+    func drag(_ v0: Float) {
+        guard let t = tool else { return }
+        var v = min(1, max(t.lo, v0)); if t.lo < 0 && abs(v) < 0.02 { v = 0 }
+        let old = p[keyPath: t.key]; if v == old { return }
+        if (v == 0 && old != 0) || (v == 1 && old < 1) || (v == t.lo && old > t.lo) { Haptic.tick() }
+        p[keyPath: t.key] = v; live = v; stage?.changed()
+    }
+    func resetTool() {
+        guard let t = tool else { return }
+        var d = Params(); if let c = Catalog.cam(p.cam), c.s.look == p.look { d.use(camera: c) } else { d.use(look: Catalog.look(p.look)) }
+        p[keyPath: t.key] = tab == .light ? 0 : d[keyPath: t.key]; Haptic.tap(); commit()
+    }
+    static func text(_ v: Float, _ lo: Float) -> String { let r = Int((v * 100).rounded()); return lo < 0 && r > 0 ? "+\(r)" : "\(r)" }
+
+    // MARK: chốt và hoàn tác
+
+    func commit(fade: Bool = false) {
+        if p != last { past.append(last); if past.count > 60 { past.removeFirst() }; last = p; persist() }
+        publish(); if fade { stage?.crossfade() }; stage?.changed(final: true)
+    }
+    private func publish() {
+        if cam != p.cam { cam = p.cam }; if look != p.look { look = p.look }
+        if canUndo == past.isEmpty { canUndo.toggle() }; rev += 1; syncLive()
+    }
+    func undo() {
+        guard let q = past.popLast() else { return }
+        p = q; last = q; Haptic.tap(); persist(); publish(); stage?.crossfade(); stage?.changed(final: true); flash("Đã hoàn tác")
+    }
+    private(set) var spotRev = 0
+    func spotMoved() { spotRev += 1 }
+    func edit(fade: Bool = true, _ f: (inout Params) -> Void) { f(&p); commit(fade: fade) }
+
+    // MARK: máy ảnh và film
+
+    var strip: [String] { tab == .film ? Catalog.looks.map(\.id) : Catalog.cams.map(\.id) }
+    var stripIndex: Int { strip.firstIndex(of: tab == .film ? look : cam) ?? 0 }
+    func name(_ id: String) -> String { tab == .film ? Catalog.look(id).n : Catalog.cam(id)?.n ?? "" }
+    func params(for id: String, reroll: Bool = false) -> Params {
+        var q = p
+        if tab == .film { q.use(look: Catalog.look(id)) } else if let c = Catalog.cam(id) { q.use(camera: c, reroll: reroll) }
+        return q
+    }
+    func choose(_ id: String) { let same = id == cam && tab == .cam; p = params(for: id, reroll: same); Haptic.tap(); commit(fade: true) }
+
+    // MARK: mở ảnh
+
+    func open(_ url: URL, sample: Bool = false, restore: Params? = nil) {
+        loadID += 1; let id = loadID
+        busy = Photo.isRaw(url) ? "Đang rửa file RAW…" : "Đang mở ảnh…"; saved = nil
+        Task {
+            do {
+                let s = try await Task.detached(priority: .userInitiated) { try Photo.open(url) }.value
+                guard id == loadID else { return }
+                source = s; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : nil
+                var q = restore ?? Params()
+                if restore == nil { q.use(camera: Catalog.cam(p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1 }
+                stage?.load(s)
+                let base = q
+                let r = await Task.detached(priority: .userInitiated) { () -> Params in
+                    Photo.analyse(s); var q = base
+                    if restore == nil { Auto.light(&q, s.scene); Auto.faces(&q, s, Renderer()) }
+                    return q
+                }.value
+                guard id == loadID else { return }
+                p = r; last = r; past = []; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); busy = nil
+                publish(); stage?.ready(); persist(); makeThumbs(s, r, id)
+            } catch {
+                if id == loadID { busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
+            }
+        }
+    }
+
+    func auto() {
+        guard let s = source else { return }; var q = p; busy = "Đang cân sáng và màu…"
+        Task {
+            q = await Task.detached { var r = q; Auto.light(&r, s.scene); Auto.faces(&r, s, Renderer()); return r }.value
+            busy = nil; let c = p; p = q; p.turn = c.turn; p.flip = c.flip; Haptic.done(); commit(fade: true)
+        }
+    }
+
+    private func makeThumbs(_ s: Source, _ base: Params, _ id: Int) {
+        thumbs = [:]
+        Task.detached(priority: .utility) {
+            let r = Renderer(); r.plainFX = true; var batch: [String: UIImage] = [:]
+            let jobs: [(String, Params)] = Catalog.cams.map { c in var q = base; q.use(camera: c); return ("c" + c.id, q) } + Catalog.looks.map { l in var q = base; q.use(look: l); return ("l" + l.id, q) }
+            for (i, j) in jobs.enumerated() {
+                var q = j.1; q.ratio = 1; q.turn = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0
+                autoreleasepool { if let t = r.still(s, q, maxSide: 180, flat: true), let g = Photo.cgImage(t) { batch[j.0] = UIImage(cgImage: g) } }
+                if i % 5 == 4 || i == jobs.count - 1 { let b = batch; batch = [:]; await MainActor.run { if id == self.loadID { self.thumbs.merge(b) { $1 } } } }
+            }
+        }
+    }
+
+    // MARK: nhớ bài đang làm
+
+    private static let folder: URL = { let u = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("dang-lam", isDirectory: true); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
+    /// Chép file gốc vào kho riêng của app để lưu đủ độ phân giải về sau.
+    nonisolated static func keep(_ url: URL) throws -> URL {
+        let fm = FileManager.default, ext = url.pathExtension.isEmpty ? "jpg" : url.pathExtension.lowercased(), out = folder.appendingPathComponent("anh-\(Int(Date().timeIntervalSince1970 * 1000)).\(ext)")
+        try fm.copyItem(at: url, to: out)
+        for f in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.hasPrefix("anh-") && f.lastPathComponent != out.lastPathComponent { try? fm.removeItem(at: f) }
+        return out
+    }
+    private struct Session: Codable { var file: String, p: Params }
+    private func persist() {
+        guard !isSample, let u = source?.url, u.path.hasPrefix(Self.folder.path) else { return }
+        let d = Session(file: u.lastPathComponent, p: p), out = Self.folder.appendingPathComponent("bai.json")
+        Task.detached(priority: .utility) { try? JSONEncoder().encode(d).write(to: out, options: .atomic) }
+    }
+    func start() {
+        if hasPhoto || busy != nil { return }
+        if let d = try? Data(contentsOf: Self.folder.appendingPathComponent("bai.json")), let s = try? JSONDecoder().decode(Session.self, from: d) {
+            let u = Self.folder.appendingPathComponent(s.file); if FileManager.default.fileExists(atPath: u.path) { open(u, restore: s.p); return }
+        }
+        if let u = Bundle.main.url(forResource: "mau", withExtension: "jpg") { open(u, sample: true) }
+    }
+
+    // MARK: lưu
+
+    func save() {
+        guard let s = source, busy == nil else { return }
+        busy = "Đang tráng ảnh…"; let q = p, f = format
+        Task {
+            do {
+                let r = try await Task.detached(priority: .userInitiated) { try Photo.export(s, q, f) }.value
+                saved = r.url
+                let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+                guard ok == .authorized || ok == .limited else { busy = nil; flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
+                try await PHPhotoLibrary.shared().performChanges { PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: r.url, options: nil) }
+                busy = nil; Haptic.done(); flash("Đã lưu vào Ảnh, \(r.w) × \(r.h)")
+            } catch { busy = nil; flash((error as? PhotoError)?.errorDescription ?? PhotoError.save.errorDescription!) }
+        }
+    }
+
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+    func flash(_ t: String) {
+        toast = t; toastTask?.cancel()
+        toastTask = Task { try? await Task.sleep(for: .seconds(2.6)); if !Task.isCancelled { toast = nil } }
+    }
+}
