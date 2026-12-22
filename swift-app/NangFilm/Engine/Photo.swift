@@ -43,7 +43,11 @@ enum Photo {
         return (i, false)
     }
 
-    static func texture(_ i0: CIImage, maxSide: CGFloat?, mips: Bool, raw: Bool) throws -> MTLTexture {
+    /// Ảnh lớn đôi khi làm GPU nghẽn nhất thời: thử lại một lần trước khi báo lỗi.
+    static func texture(_ i: CIImage, maxSide: CGFloat?, mips: Bool, raw: Bool) throws -> MTLTexture {
+        do { return try upload(i, maxSide: maxSide, mips: mips, raw: raw) } catch PhotoError.memory { ci.clearCaches(); return try upload(i, maxSide: maxSide, mips: mips, raw: raw) }
+    }
+    private static func upload(_ i0: CIImage, maxSide: CGFloat?, mips: Bool, raw: Bool) throws -> MTLTexture {
         let gpu = GPU.shared
         var i = i0.transformed(by: CGAffineTransform(translationX: -i0.extent.minX, y: -i0.extent.minY))
         if let m = maxSide, max(i.extent.width, i.extent.height) > m + 1 {
