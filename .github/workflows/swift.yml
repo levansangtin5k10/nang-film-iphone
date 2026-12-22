@@ -57,3 +57,12 @@ jobs:
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh ipa /tmp/ipa/NangFilm-Swift.ipa
+      - name: Dựng ảnh thử trên máy Intel (nếu máy có GPU)
+        continue-on-error: true
+        run: |
+          swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -20 || true
+          python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json; mkdir -p /tmp/ra; python3 Tools/viec.py /tmp/anh /tmp/ra > /tmp/viec.json
+          /tmp/render NangFilm /tmp/viec.json 2>&1 | tee /tmp/ra/log.txt
+      - name: Gửi ảnh thử
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash Tools/gui.sh intel /tmp/ra
