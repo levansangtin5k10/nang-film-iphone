@@ -60,16 +60,25 @@ final class Subject: @unchecked Sendable {
             top[i] = max(r, v, b); lum[i] = r * 0.3 + v * 0.59 + b * 0.11
             let k = Subject.ramp(0.62, 0.95, top[i]); R[i] = r * k; G[i] = v * k; B[i] = b * k
         }
-        let wide = max(4, long / 45), lumA = Near.box(lum, w, h, wide), dot = max(4, long / 60)
-        // xóa hết đốm sáng nhỏ: phần còn lại là mảng sáng lớn như trời, tường, nền cát, không tính là đèn
-        let topA = Near.extreme(Near.extreme(top, w, h, dot, big: false), w, h, dot, big: true)
+        let lumA = Near.box(lum, w, h, max(4, long / 45)), soft = Near.box(top, w, h, 1), rim = long / 34 + 1
+        // đèn thật thì sáng hơn hầu hết các điểm quanh nó; mép áo hay nền cát chỉ sáng hơn một phía
+        let rings: [[Int]] = [62, 34].map { (d: Int) -> [Int] in
+            let r = Float(long) / Float(d)
+            return (0..<12).map { (a: Int) -> Int in let t = Float(a) * Float.pi / 6; return Int((r * sin(t)).rounded()) * w + Int((r * cos(t)).rounded()) }
+        }
+        func pop(_ i: Int) -> Float {
+            var best: Float = 0
+            for o in rings { let v = o.map { soft[i + $0] }.sorted(); best = max(best, Subject.ramp(0.1, 0.34, soft[i] - v[9])) }
+            return best
+        }
         // màu lấy theo quầng quanh đèn, vì lõi đèn thường cháy trắng
         let K = Near.box(top.map { Subject.ramp(0.62, 0.95, $0) }, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
         var pick: [(i: Int, p: Float)] = []
-        for i in 0..<n where top[i] > 0.66 {
-            let bright = Subject.ramp(0.62, 0.95, top[i]), dark = 1 - Subject.ramp(0.45, 0.85, lumA[i]), pop = Subject.ramp(0.06, 0.3, top[i] - topA[i]), p = bright * dark * pop
-            if p > 0.08 { pick.append((i, p)) }
-        }
+        if w > rim * 3 && h > rim * 3 { for y in rim..<(h - rim) { for x in rim..<(w - rim) {
+            let i = y * w + x, bright = Subject.ramp(0.66, 0.95, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
+            if bright * dark < 0.08 { continue }
+            let p = bright * dark * pop(i); if p > 0.08 { pick.append((i, p)) }
+        } } }
         pick.sort { $0.p > $1.p }
         // mỗi vùng nhỏ chỉ giữ một đèn sáng nhất
         let gap = max(5, long / 60); var used = [Bool](repeating: false, count: n)
