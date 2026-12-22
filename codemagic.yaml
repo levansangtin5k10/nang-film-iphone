@@ -47,6 +47,28 @@ workflows:
     artifacts:
       - build/ipa/NangFilm.ipa
 
+  ios-swift:
+    name: iPhone bản Swift (cài riêng, chưa ký)
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build app Swift (không ký)
+        script: |
+          set -o pipefail
+          cd swift-app
+          xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath ../build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 200
+      - name: Đóng gói .ipa
+        script: |
+          mkdir -p build/ipa/Payload
+          cp -R build/dd/Build/Products/Release-iphoneos/NangFilm.app build/ipa/Payload/
+          (cd build/ipa && zip -qry NangFilm-Swift.ipa Payload)
+    artifacts:
+      - build/ipa/NangFilm-Swift.ipa
+
   ios-release:
     name: iOS lên App Store (cần Apple Developer trả phí)
     max_build_duration: 60

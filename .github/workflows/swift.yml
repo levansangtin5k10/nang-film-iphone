@@ -7,6 +7,7 @@ on:
 concurrency: { group: swift, cancel-in-progress: true }
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
+permissions: { contents: write }
 jobs:
   mau:
     name: So màu
@@ -22,9 +23,10 @@ jobs:
         run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
       - name: Dựng ảnh
         run: mkdir -p /tmp/ra && python3 Tools/viec.py /tmp/anh /tmp/ra > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json | tee /tmp/ra/log.txt
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: mau, path: /tmp/ra, retention-days: 1, if-no-files-found: ignore }
+      - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash Tools/gui.sh mau /tmp/ra
   ipa:
     name: Đóng gói
     runs-on: macos-15
@@ -36,8 +38,10 @@ jobs:
           set -o pipefail
           xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > /tmp/ios.log 2>&1 || { grep -E 'error:|error ' /tmp/ios.log | sort -u | head -60; tail -5 /tmp/ios.log; exit 1; }
           mkdir -p /tmp/ipa/Payload && cp -R /tmp/dd/Build/Products/Release-iphoneos/NangFilm.app /tmp/ipa/Payload/ && cd /tmp/ipa && zip -qry NangFilm-Swift.ipa Payload && ls -lh *.ipa
-      - uses: actions/upload-artifact@v4
-        with: { name: ipa, path: /tmp/ipa/NangFilm-Swift.ipa, retention-days: 7 }
+      - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash Tools/gui.sh ipa /tmp/ipa/NangFilm-Swift.ipa
   man:
     name: iPhone giả lập
     runs-on: macos-15
@@ -53,6 +57,7 @@ jobs:
           shot 0cam A=1; shot 1film SIMCTL_CHILD_NF_TAB=1; shot 2sang SIMCTL_CHILD_NF_TAB=2 SIMCTL_CHILD_NF_MENU=1; shot 4mau SIMCTL_CHILD_NF_TAB=4; shot 6diem SIMCTL_CHILD_NF_TAB=6; shot 7cat SIMCTL_CHILD_NF_TAB=7; shot 8khung SIMCTL_CHILD_NF_TAB=8 SIMCTL_CHILD_NF_CAM=ky SIMCTL_CHILD_NF_SAVE=1
           cat /tmp/man/*.log | grep -v '^$' | tail -30; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | head
           cp ~/Library/Logs/DiagnosticReports/NangFilm* /tmp/man/ 2>/dev/null || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: man-hinh, path: /tmp/man, retention-days: 1, if-no-files-found: ignore }
+      - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash Tools/gui.sh man /tmp/man

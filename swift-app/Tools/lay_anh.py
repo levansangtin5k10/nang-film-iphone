@@ -13,12 +13,15 @@ info = []
 for ten, q in cfg.get('tim', {}).items():
     try:
         d = json.loads(get('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode({
-            'action': 'query', 'format': 'json', 'generator': 'search', 'gsrnamespace': 6, 'gsrlimit': 4, 'gsrsearch': q + ' filetype:bitmap',
+            'action': 'query', 'format': 'json', 'generator': 'search', 'gsrnamespace': 6, 'gsrlimit': 20, 'gsrsearch': q + ' filetype:bitmap',
+            
             'prop': 'imageinfo', 'iiprop': 'url|size|mime|extmetadata', 'iiurlwidth': 2400})))
         n = 0
+        if 'query' not in d: print('trong', ten, str(d)[:200])
         for p in sorted(d.get('query', {}).get('pages', {}).values(), key=lambda p: p['index']):
             i = p['imageinfo'][0]
-            if i['mime'] != 'image/jpeg' or n >= 2: continue
+            lic = i['extmetadata'].get('LicenseShortName', {}).get('value', '')
+            if i['mime'] != 'image/jpeg' or n >= 2 or i['width'] < 1800 or not lic.startswith(('CC0', 'Public', 'CC BY')): continue
             f = f'{ten}{n}.jpg'; open(f'{out}/{f}', 'wb').write(get(i.get('thumburl') or i['url'])); n += 1
             info.append([f, p['title'], i['extmetadata'].get('LicenseShortName', {}).get('value'), i['url']])
     except Exception as e:
@@ -30,8 +33,15 @@ if cfg.get('raw'):
     try:
         d = json.loads(get('https://raw.pixls.us/json/getrepository.php?set=all'))
         R = d.get('data', d)
-        print('raw', len(R), str(R[0])[:700])
-        open(f'{out}/raw.txt', 'w').write('\n'.join(str(r)[:500] for r in R if 'pple' in str(r) or 'ixel' in str(r)))
+        import re
+        k = 0; seen = set()
+        for r in R:
+            if r[0] not in ('Apple', 'Google', 'SONY', 'Sony') or 'zero/1.0' not in r[5] or r[1] in seen or k >= cfg['raw']: continue
+            if r[0].upper() == 'SONY' and 'ILCE-7' not in r[1]: continue
+            u = re.search(r"href='([^']+)'", r[7]).group(1).replace(' ', '%20'); seen.add(r[1])
+            try: b = get(u)
+            except Exception as e: print('LOI', u, e); continue
+            f = f"raw{k}.{u.rsplit('.', 1)[-1].lower()}"; open(f'{out}/{f}', 'wb').write(b); info.append([f, r[0], r[1], r[2], 'CC0', u]); k += 1
     except Exception as e: print('LOI raw', e)
 for i in info: print(*i, sep=' | ')
 json.dump(info, open(f'{out}/nguon.json', 'w'), ensure_ascii=False)
