@@ -39,6 +39,12 @@ enum Matting {
             }
             attach(&x, open, w, h)
             fit(x, I, cells, w, r, area, &out)
+            // đốm lẻ nằm ngoài mặt nạ, quanh nó hầu như toàn phông: bỏ
+            let around = Near.box(x, w, h, max(2, Int(3 * k)))
+            for i in 0..<n where open[i] && outside[i] > 0 {
+                let t = max(0, min(1, (around[i] - 0.1) / 0.25)), q = t * t * (3 - 2 * t); x[i] *= q
+                for c in 0..<4 { out.coef[i * 4 + c] *= Float16(q) }
+            }
         }
         for i in 0..<n where out.coef[i * 4 + 3] == 0 && !open[i] && out.coef[i * 4] == 0 { out.coef[i * 4 + 3] = Float16(x[i]) }
         for i in 0..<n { out.alpha[i] = UInt8(max(0, min(1, x[i])) * 255) }
