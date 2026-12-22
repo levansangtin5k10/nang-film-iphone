@@ -156,7 +156,11 @@ final class Subject: @unchecked Sendable {
     /// Ảnh không kèm độ sâu thì đo bằng mô hình.
     private func guess(_ cg: CGImage) {
         guard let g = Photo.pixels(source, maxSide: 768) else { return }
-        let gray = (0..<g.w * g.h).map { (Float(g.px[$0 * 4]) * 0.3 + Float(g.px[$0 * 4 + 1]) * 0.59 + Float(g.px[$0 * 4 + 2]) * 0.11) / 255 }
+        var gray = [Float](repeating: 0, count: g.w * g.h)
+        for i in 0..<gray.count {
+            let r = Float(g.px[i * 4]), v = Float(g.px[i * 4 + 1]), b = Float(g.px[i * 4 + 2])
+            gray[i] = (r * 0.3 + v * 0.59 + b * 0.11) / 255
+        }
         guard let d = Near.read(cg, gray, g.w, g.h) else { return }
         depthPx = d; dw = g.w; dh = g.h; depth = GPU.shared.r8(d.map { UInt8($0 * 255) }, dw, dh)
     }

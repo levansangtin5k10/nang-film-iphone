@@ -47,9 +47,10 @@ struct Lens: Identifiable {
     /// Ảnh của một ngọn đèn là hình các điểm này lật ngược lại, nên đảo dấu từ đầu.
     func samples() -> [SIMD4<Float>] {
         let n = shape == .disc ? 110 : 200
-        return (0..<n).map { i in
+        return (0..<n).map { (i: Int) -> SIMD4<Float> in
             let f = Float(i) + 0.5, t = (f * 2.39996).truncatingRemainder(dividingBy: 2 * .pi), r = sqrt(f / Float(n)), e = edge(t), p = point(t) * r
-            return SIMD4(-p.x, -p.y, e * e * (1 + rim * max(0, min(1, (r - 0.72) / 0.2))), 0)
+            let ring: Float = max(0, min(1, (r - 0.72) / 0.2)), k: Float = e * e * (1 + rim * ring)
+            return SIMD4<Float>(-p.x, -p.y, k, 0)
         }
     }
 }

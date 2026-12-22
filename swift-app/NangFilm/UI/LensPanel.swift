@@ -44,9 +44,9 @@ struct LensCell: View {
                         let o = CGPoint(x: mid.x + l.x * glass, y: mid.y + l.y * glass); var p = Path(), pts = lens.outline
                         if lens.eye > 0.9 {      // ống xoáy: đốm dẹt, xoay quanh tâm
                             let a = atan2(l.y, l.x), ca = cos(a), sa = sin(a)
-                            pts = pts.map { let u = ($0.x * ca + $0.y * sa) * 0.5, v = -$0.x * sa + $0.y * ca; return CGPoint(x: u * ca - v * sa, y: u * sa + v * ca) }
+                            pts = pts.map { (q: CGPoint) -> CGPoint in let u: CGFloat = (q.x * ca + q.y * sa) * 0.5, v: CGFloat = q.y * ca - q.x * sa; return CGPoint(x: u * ca - v * sa, y: u * sa + v * ca) }
                         }
-                        p.addLines(pts.map { CGPoint(x: o.x + $0.x * l.r * glass, y: o.y + $0.y * l.r * glass) }); p.closeSubpath()
+                        let k0 = l.r * glass; p.addLines(pts.map { CGPoint(x: o.x + $0.x * k0, y: o.y + $0.y * k0) }); p.closeSubpath()
                         let k = Color(hue: l.hue, saturation: 0.62, brightness: 1)
                         g.fill(p, with: .color(k.opacity(lens.rim > 1 ? 0.35 : 0.72))); if lens.rim > 0 { g.stroke(p, with: .color(k.opacity(0.9)), lineWidth: lens.rim > 1 ? 1.6 : 0.8) }
                     }
@@ -74,11 +74,11 @@ struct Dial: View {
             VStack(spacing: 2) {
                 Text(text).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.sun)
                 Canvas { c, s in
-                    let mid = s.width / 2, at = CGFloat(v) * CGFloat(count)
+                    let mid: CGFloat = s.width / 2, at: CGFloat = CGFloat(v) * CGFloat(count)
                     for i in 0...count {
-                        let x = mid + (CGFloat(i) - at) * step; if x < 0 || x > s.width { continue }
-                        let big = i % 5 == 0, h: CGFloat = big ? 17 : 11, fade = 1 - pow(abs(x - mid) / mid, 2)
-                        c.fill(Path(roundedRect: CGRect(x: x - 0.75, y: (s.height - h) / 2, width: 1.5, height: h), cornerRadius: 0.75), with: .color(Theme.ink.opacity((big ? 0.75 : 0.38) * fade)))
+                        let x: CGFloat = mid + (CGFloat(i) - at) * step; if x < 0 || x > s.width { continue }
+                        let big = i % 5 == 0, h: CGFloat = big ? 17 : 11, off: CGFloat = (x - mid) / mid, fade: CGFloat = 1 - off * off, ink: CGFloat = (big ? 0.75 : 0.38) * fade
+                        c.fill(Path(roundedRect: CGRect(x: x - 0.75, y: (s.height - h) / 2, width: 1.5, height: h), cornerRadius: 0.75), with: .color(Theme.ink.opacity(ink)))
                     }
                     c.fill(Path(roundedRect: CGRect(x: mid - 1.25, y: (s.height - 27) / 2, width: 2.5, height: 27), cornerRadius: 1.25), with: .color(Theme.sun))
                 }.frame(height: 28)
