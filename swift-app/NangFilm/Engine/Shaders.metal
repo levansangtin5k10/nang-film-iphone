@@ -99,7 +99,9 @@ static float vn(float2 q) {
     float2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
     return mix(mix(rnd(i), rnd(i + float2(1., 0.)), f.x), mix(rnd(i + float2(0., 1.)), rnd(i + float2(1., 1.)), f.x), f.y);
 }
-static float hat(float2 q) { return (vn(q * .95) + vn(q * .52 + 31.) * .8) / 1.8 - .5; }
+// mỗi cỡ hạt xoay một góc khác nhau, nếu không ảnh phóng 100% sẽ lộ vân ô vuông như vải
+static float2 xoay(float2 q, float a) { float c = cos(a), s = sin(a); return float2(q.x * c - q.y * s, q.x * s + q.y * c); }
+static float hat(float2 q) { return (vn(xoay(q, .46) * .95) + vn(xoay(q, 1.07) * .52 + 31.) * .8) / 1.8 - .5; }
 static float3 film(texture3d<float> lut, float3 q) {
     return lut.sample(lin, (clamp(q, 0., 1.) * 32. + .5) / 33.).rgb;
 }
@@ -292,10 +294,10 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float gs = mn / 850. * (.6 + u.gz * 1.6); float2 P = p * z / gs; v = clamp(dot(q, L), 0., 1.);
         float ga = u.grain > .001 ? u.grain + u.ana * .22 : 0.;
         if (ga > 0.) {
-            float sw = 1. - smoothstep(.15, .7, v), f1 = vn(P * 1.9 + 13.) - .5, f3 = vn(P * .47 + 57.) - .5;
-            float big = smoothstep(1300., 2600., mn), f0 = (vn(P * 4.3 + 71.) - .5) * .55 + (vn(P * 8.1 + 19.) - .5) * .4;
+            float sw = 1. - smoothstep(.15, .7, v), f1 = vn(xoay(P, .79) * 1.9 + 13.) - .5, f3 = vn(xoay(P, .27) * .47 + 57.) - .5;
+            float big = smoothstep(1300., 2600., mn), f0 = (vn(xoay(P, .61) * 4.3 + 71.) - .5) * .55 + (vn(xoay(P, 1.22) * 8.1 + 19.) - .5) * .4;
             float gq = (f1 * .5 + hat(P) * .75 + f3 * .42 * sw + f0 * big) * .95;
-            float3 c3 = float3(vn(P * 1.1 + 101.), vn(P * 1.25 + 203.), vn(P * .9 + 307.)) - .5; c3 -= dot(c3, float3(.3333));
+            float3 c3 = float3(vn(xoay(P, .35) * 1.1 + 101.), vn(xoay(P, .92) * 1.25 + 203.), vn(xoay(P, 1.31) * .9 + 307.)) - .5; c3 -= dot(c3, float3(.3333));
             float3 no = float3(gq) + c3 * (u.skp < 0. ? 0. : .42) * (1. - v * .6);
             q += no * ga * .42 * (.1 + 2.6 * v * (1. - v)) * pow(max(mn / 800., 1.), .15) * (1. - .3 * k);
         }
