@@ -34,15 +34,14 @@ final class Tay: XCTestCase {
             for i in 0..<16 where !b.exists { let d: CGFloat = i < 8 ? -190 : 190; row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0))) }
         }
         if !b.exists { note("LOI: không thấy nút \(label)"); return }
-        if !b.isHittable {
-            // nút nằm ngoài màn hình: vuốt dải chứa nó
-            let row = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: b.frame.midY))
-            for _ in 0..<8 where !b.isHittable {
-                let d: CGFloat = b.frame.midX > app.frame.midX ? -170 : 170
-                row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0)))
-            }
+        // nút nằm ngoài màn hình: vuốt dải chứa nó
+        func seen() -> Bool { let r = b.frame; return r.width > 1 && r.midX > 24 && r.midX < app.frame.width - 24 }
+        let row = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: b.frame.height > 1 ? b.frame.midY : app.frame.height * 0.76))
+        for _ in 0..<10 where !seen() {
+            let d: CGFloat = b.frame.midX > app.frame.midX ? -170 : 170
+            row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0)))
         }
-        if b.isHittable { b.tap() } else { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        if seen() { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { note("LOI: không vuốt tới được nút \(label)") }
     }
     private func start(_ photo: String?) {
         app.terminate(); app.launchEnvironment = photo.map { ["NF_PHOTO": $0] } ?? [:]

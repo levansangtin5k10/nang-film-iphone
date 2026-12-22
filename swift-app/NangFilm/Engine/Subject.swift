@@ -220,7 +220,7 @@ final class Subject: @unchecked Sendable {
         // không tách được người nhưng thấy mặt: lấy nét vào mặt lớn nhất
         if let f = face, f.height > 0.06 {
             for y in stride(from: 0.3, to: 0.7, by: 0.05) { for x in stride(from: 0.3, to: 0.7, by: 0.05) { v.append(depth(at: CGPoint(x: f.minX + f.width * x, y: f.minY + f.height * y))) } }
-            v.sort(); return v[v.count / 2]
+            v.sort(); return min(1, v[v.count / 2] + 0.03)      // nhích về phía trước để vai và tay cũng nét
         }
         for y in stride(from: 0.38, to: 0.68, by: 0.01) { for x in stride(from: 0.36, to: 0.64, by: 0.01) { v.append(depth(at: CGPoint(x: x, y: y))) } }
         v.sort(); return v[v.count * 3 / 4]
