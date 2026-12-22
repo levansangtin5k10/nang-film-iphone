@@ -26,7 +26,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     // phóng ảnh
     private var zoom: CGFloat = 1, pan = CGPoint.zero, zoomTo: (CGFloat, CGPoint)?
     // lật màu
-    private struct Flip { var id: String, dir: CGFloat, x: CGFloat = 0, target: CGFloat?, commit = false }
+    private struct Flip { var id: String, dir: CGFloat, x: CGFloat = 0, target: CGFloat? = nil, commit = false }
     private var flip: Flip?
     private enum Mode { case none, flip, amount, value, menu, pan, spot, crop }
     private var mode = Mode.none, v0: Float = 0, i0 = 0, start = Params(), panStart = CGPoint.zero

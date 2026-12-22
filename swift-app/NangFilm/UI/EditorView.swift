@@ -3,7 +3,9 @@ import SwiftUI
 
 struct EditorView: View {
     @Environment(Editor.self) private var m
-    @State private var library = false, files = false, share = false
+    @State private var library = false
+    @State private var files = false
+    @State private var share = false
     @AppStorage("coach") private var coached = false
 
     var body: some View {

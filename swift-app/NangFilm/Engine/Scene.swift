@@ -16,7 +16,8 @@ struct Scene {
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
         if mask.isEmpty || x < 0 || y < 0 || x > 1 || y > 1 { return 0 }
         let X = min(254.999, max(0, Float(x) * 256 - 0.5)), Y = min(254.999, max(0, Float(y) * 256 - 0.5)), u = Int(X), v = Int(Y), a = X - Float(u), b = Y - Float(v), j = v * 256 + u
-        return (mask[j] * (1 - a) + mask[j + 1] * a) * (1 - b) + (mask[j + 256] * (1 - a) + mask[j + 257] * a) * b
+        let t: Float = mask[j] * (1 - a) + mask[j + 1] * a, d: Float = mask[j + 256] * (1 - a) + mask[j + 257] * a
+        return t * (1 - b) + d * b
     }
 
     static func pixels(_ img: CGImage, _ w: Int, _ h: Int) -> [UInt8] {
@@ -73,10 +74,12 @@ final class Protect {
         let k = 160 / Double(max(g.width, g.height)), w = max(2, Int(Double(g.width) * k)), h = max(2, Int(Double(g.height) * k)), n = w * h
         var P = [Float](repeating: 0, count: n), S = P
         for y in 0..<h { for x in 0..<w {
-            let q = g.toSource((CGFloat(x) + 0.5) / CGFloat(w), (CGFloat(y) + 0.5) / CGFloat(h)); P[y * w + x] = min(1, s.maskAt(q.x, q.y) * 1.6)
+            let ux: CGFloat = (CGFloat(x) + 0.5) / CGFloat(w), uy: CGFloat = (CGFloat(y) + 0.5) / CGFloat(h), q = g.toSource(ux, uy); P[y * w + x] = min(1, s.maskAt(q.x, q.y) * 1.6)
             for f in s.faces {
-                let rx = f.box.width / 2 * 1.35, ry = f.box.height / 2 * 1.5, dx = (q.x - f.box.midX) / rx, dy = (q.y - f.box.midY - ry * 0.05) / ry, r = Float(sqrt(dx * dx + dy * dy))
-                S[y * w + x] = max(S[y * w + x], r < 0.7 ? 1 : max(0, (1 - r) / 0.3))
+                let rx: CGFloat = f.box.width * 0.675, ry: CGFloat = f.box.height * 0.75
+                let dx: CGFloat = (q.x - f.box.midX) / rx, dy: CGFloat = (q.y - f.box.midY - ry * 0.05) / ry
+                let r = Float((dx * dx + dy * dy).squareRoot()), a: Float = r < 0.7 ? 1 : max(0, (1 - r) / 0.3), i = y * w + x
+                S[i] = max(S[i], a)
             }
         } }
         func box(_ A: [Float], _ r: Int) -> [Float] {
@@ -92,7 +95,7 @@ final class Protect {
         var a = [UInt8](repeating: 0, count: n); o.d = [Float](repeating: 0, count: n)
         for i in 0..<n {
             o.d[i] = max(P[i], Pb[i], fc ? Sb[i] : 0)
-            let v = 1 - (1 - 0.52 * min(1, Pb[i] * 1.3)) * (1 - 0.96 * min(1, max(S[i], Sb[i]) * 1.25)); a[i] = UInt8(max(0, min(1, v)) * 255)
+            let v1: Float = 1 - 0.52 * min(1, Pb[i] * 1.3), v2: Float = 1 - 0.96 * min(1, max(S[i], Sb[i]) * 1.25), v: Float = 1 - v1 * v2; a[i] = UInt8(max(0, min(1, v)) * 255)
         }
         o.texture = gpu.r8(a, w, h); return o
     }
