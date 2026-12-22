@@ -1,0 +1,17 @@
+name: Swift app
+on:
+  push:
+    branches: [swift-native]
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          ls -d /Applications/Xcode*; xcodebuild -version; xcrun simctl list devices available | grep -i iphone | head -30; xcodebuild -showsdks
+          cat > /tmp/a.swift <<'S'
+          import Metal
+          print(MTLCreateSystemDefaultDevice()?.name ?? "no metal")
+          S
+          swiftc /tmp/a.swift -o /tmp/a && /tmp/a
