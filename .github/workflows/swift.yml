@@ -49,7 +49,7 @@ jobs:
       - name: Đóng gói .ipa chưa ký
         if: always()
         run: |
-          set -o pipefail
+          set -o pipefail; xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
           xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > /tmp/ios.log 2>&1 || { grep -E 'error:|error ' /tmp/ios.log | sort -u | head -60; tail -5 /tmp/ios.log; exit 1; }
           mkdir -p /tmp/ipa/Payload && cp -R /tmp/dd/Build/Products/Release-iphoneos/NangFilm.app /tmp/ipa/Payload/ && cd /tmp/ipa && zip -qry NangFilm-Swift.ipa Payload && ls -lh *.ipa
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
