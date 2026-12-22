@@ -38,7 +38,7 @@ for j in list {
             var d = try JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]; for (k, v) in j["p"] as? [String: Any] ?? [:] where d[k] != nil { d[k] = v }
             p = try JSONDecoder().decode(Params.self, from: JSONSerialization.data(withJSONObject: d))
             if p.focus != nil { let t = sw.measure { _ = s.focusSubject().matte(p.bs) }, q = s.focusSubject(); print("  chủ thể", q.auto, "độ gần", q.depth != nil, "chân", q.matte([])?.foot ?? -1, t) }
-            if let u = j["matte"] as? String, let m = s.focusSubject().matte([]), let g = Photo.cgImage(m.texture, maxSide: 1200), let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: u) as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
+            if let u = j["matte"] as? String, let m = s.focusSubject().matte([]), let g = Photo.cgImage(m.alpha, maxSide: 1200), let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: u) as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
             let r = Renderer(), side = j["side"] as? Double ?? 1200, out = URL(fileURLWithPath: j["out"] as! String)
             var t: MTLTexture!; let t3 = sw.measure { t = r.still(s, p, maxSide: side) }
             if j["export"] as? Bool == true { let e = try Photo.export(s, p, .heic); print("export", e.w, e.h, (try? Data(contentsOf: e.url).count) ?? 0) }

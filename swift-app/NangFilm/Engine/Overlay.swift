@@ -130,12 +130,13 @@ enum Overlay {
     }
 
     static func topKey(_ p: Params, _ canvas: CGSize, _ s: Source, _ ink: DateInk?) -> String {
-        "\(p.date)|\(p.ds)|\(p.frame)|\(p.cap)|\(canvas)|\(p.frame == 3 ? p.look + "\(p.lk)" : "")|\(p.date ? s.date.timeIntervalSince1970 : 0)|\(p.date ? ink?.key ?? "-" : "")"
+        "\(p.date)|\(p.ds)|\(p.frame)|\(p.cap)|\(canvas)|\(p.frame == 3 ? p.look + "\(p.lk)" : "")|\(p.date ? dateText(stamp(p, s)) : "")|\(p.date ? ink?.key ?? "-" : "")"
     }
 
     static func mono(_ s: CGFloat, bold: Bool = false) -> CTFont { PFont.monospacedSystemFont(ofSize: s, weight: bold ? .bold : .semibold) as CTFont }
     static func sans(_ s: CGFloat) -> CTFont { PFont.systemFont(ofSize: s, weight: .medium) as CTFont }
 
+    static func stamp(_ p: Params, _ s: Source) -> Date { p.day == 0 ? Date() : p.day < 0 ? s.date : Date(timeIntervalSince1970: p.day) }
     static func dateText(_ d: Date) -> String {
         let c = Calendar.current.dateComponents([.day, .month, .year], from: d)
         return String(format: "%02d  %02d  '%02d", c.day ?? 1, c.month ?? 1, (c.year ?? 2000) % 100)
@@ -159,7 +160,7 @@ enum Overlay {
         let b = bar(p, W, H)
         if b > 0 { c.setFillColor(rgb(13, 11, 10)); c.fill(CGRect(x: 0, y: 0, width: W, height: b)); c.fill(CGRect(x: 0, y: H - b, width: W, height: b)) }
         if p.date {
-            let t = dateText(source.date), q = dateBox(p, W, H, source.date), I = ink ?? DateInk.plain(p.ds), x = rect.minX + q.x, y = rect.minY + q.y, f = mono(q.s)
+            let day = stamp(p, source), t = dateText(day), q = dateBox(p, W, H, day), I = ink ?? DateInk.plain(p.ds), x = rect.minX + q.x, y = rect.minY + q.y, f = mono(q.s)
             if I.shade > 0 {
                 let N = 8, cols = (0...N).map { i -> CGColor in let t = Double(i) / Double(N); return rgb(18, 8, 2, I.shade * pow(1 - t, 1.6) * (1 + t * 0.6)) }
                 if let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: cols as CFArray, locations: (0...N).map { CGFloat($0) / CGFloat(N) }) {
@@ -211,7 +212,7 @@ struct DateInk: Equatable {
         return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
     }
     static func measure(_ l: Layer, _ p: Params, _ s: Source) -> DateInk? {
-        let W = Double(l.photo.width), H = Double(l.photo.height), q = Overlay.dateBox(p, W, H, s.date)
+        let W = Double(l.photo.width), H = Double(l.photo.height), q = Overlay.dateBox(p, W, H, Overlay.stamp(p, s))
         let x = max(0, Int(q.x - q.w - q.s * 0.35)), y = max(0, Int(q.y - q.s * 1.1)); guard x < l.photo.width, y < l.photo.height else { return nil }
         let r = l.photo.floats(x, y, max(1, Int(q.w + q.s * 0.7)), max(1, Int(q.s * 1.5))); if r.px.isEmpty { return nil }
         var A: [Double] = []; let st = max(1, r.px.count / 4 / 2000) * 4

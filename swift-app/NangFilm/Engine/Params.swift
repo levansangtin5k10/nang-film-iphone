@@ -17,6 +17,7 @@ struct Params: Codable, Equatable {
     // thân máy
     var dust: Float = 0.2, fringe: Float = 0, flash: Float = 0, lks: Float = 0.25, lk = 1, fe: Float = 0, pr: Float = 0
     var date = true, ds = 0, frame = 0, cap = ""
+    var day: Double = 0          // ngày in lên ảnh: 0 = hôm nay, -1 = ngày chụp, còn lại = ngày tự chọn (giây từ 1970)
     // vùng sáng đặt bằng tay
     var rx: Float = 0.5, ry: Float = 0.45, rr: Float = 0, rex: Float = 0, rwm: Float = 0, rsat: Float = 0, rinv = false
     // xóa phông: độ mờ, đốm sáng, vật được chọn, điểm nét theo ảnh gốc (-1 = theo chủ thể)

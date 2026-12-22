@@ -273,12 +273,19 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     }
     @objc private func onTwoTap() { if model.busy == nil { model.undo() } }
     @objc private func onTap(_ g: UITapGestureRecognizer) {
+        if model.hasPhoto, model.busy == nil, model.tab != .spot, model.tab != .crop, onDate(g.location(in: self)) { model.dating = true; Haptic.tap(); return }
         if model.tab == .blur, model.hasPhoto, model.busy == nil, let s = source {
             let q = g.location(in: self), r = model.photoRect; if !r.contains(q) { return }
             let u = Geometry(model.p, source: s.size, maxSide: 1000).toSource((q.x - r.minX) / r.width, (q.y - r.minY) / r.height)
             model.focus(at: CGPoint(x: min(1, max(0, u.x)), y: min(1, max(0, u.y)))); return
         }
         if model.hasPhoto, model.busy == nil, model.tab == .spot { place(g.location(in: self)); model.commit() }
+    }
+    /// Ngón tay có chạm đúng dòng ngày in trên ảnh không.
+    private func onDate(_ q: CGPoint) -> Bool {
+        guard model.p.date, let s = source else { return false }
+        let r = model.photoRect, b = Overlay.dateBox(model.p, r.width, r.height, Overlay.stamp(model.p, s))
+        return CGRect(x: r.minX + b.x - b.w, y: r.minY + b.y - b.s, width: b.w, height: b.s).insetBy(dx: -12, dy: -14).contains(q)
     }
     @objc private func onHold(_ g: UILongPressGestureRecognizer) {
         guard model.hasPhoto, model.busy == nil else { return }

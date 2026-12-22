@@ -73,6 +73,11 @@ final class GPU: @unchecked Sendable {
         t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: px, bytesPerRow: w); return t
     }
 
+    func rgba16(_ px: [Float16], _ w: Int, _ h: Int) -> MTLTexture? {
+        guard let t = texture(w, h, usage: .shaderRead, storage: .shared) else { return nil }
+        t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: px, bytesPerRow: w * 8); return t
+    }
+
     func pass(_ cb: MTLCommandBuffer, _ p: MTLRenderPipelineState, to t: MTLTexture, clear: MTLClearColor? = nil, _ body: (MTLRenderCommandEncoder) -> Void) {
         let d = MTLRenderPassDescriptor(); d.colorAttachments[0].texture = t
         d.colorAttachments[0].loadAction = clear == nil ? .dontCare : .clear; d.colorAttachments[0].storeAction = .store

@@ -108,6 +108,16 @@ enum Photo {
         return ci.createCGImage(i, from: i.extent.integral, format: .RGBA8, colorSpace: p3)
     }
 
+    /// Điểm ảnh RGBA8, hàng trên cùng trước, cùng mã màu với ảnh trên GPU.
+    static func pixels(_ t: MTLTexture, maxSide m: CGFloat) -> (px: [UInt8], w: Int, h: Int)? {
+        guard let i = ciImage(t) else { return nil }
+        let k = min(1, m / max(i.extent.width, i.extent.height)), w = max(1, Int((i.extent.width * k).rounded())), h = max(1, Int((i.extent.height * k).rounded()))
+        let j = i.clampedToExtent().transformed(by: CGAffineTransform(scaleX: CGFloat(w) / i.extent.width, y: CGFloat(h) / i.extent.height))
+        var a = [UInt8](repeating: 0, count: w * h * 4)
+        a.withUnsafeMutableBytes { ci.render(j, toBitmap: $0.baseAddress!, rowBytes: w * 4, bounds: CGRect(x: 0, y: 0, width: w, height: h), format: .RGBA8, colorSpace: p3) }
+        return (a, w, h)
+    }
+
     enum Format: String, CaseIterable { case heic = "HEIC 10 bit", jpeg = "JPEG" }
 
     /// Dựng ảnh đủ độ phân giải rồi ghi ra file.

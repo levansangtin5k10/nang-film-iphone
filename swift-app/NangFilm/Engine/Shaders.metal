@@ -353,7 +353,7 @@ struct FocusU {
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
-/// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, đã bám lại theo mép tóc
+/// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, tính từ màu theo hệ số của Matting
 fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
                       texture2d<float> matte [[texture(1)]], texture2d<float> depth [[texture(2)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv, s = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty); float mn = min(z.x, z.y), m = 0., k;
@@ -365,12 +365,7 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
         else if (u.foot < 1.5) k = clamp(abs(s.y - u.foot) / (s.y > u.foot ? .3 : .42), .1, 1.);
         else k = 1.;
         if (u.hasMatte > .5) {
-            float3 o = t.sample(lin, p).rgb; float a = 0., w = 0., all = 0.;
-            for (int i = 0; i < 20; i++) {
-                float f = float(i); float2 e = p + gold(f, .4) * sqrt(f / 20.) * mn * .005 / z; float3 c = t.sample(lin, e).rgb - o;
-                float g = exp(-dot(c, c) * 90.), v = matte.sample(lin, aff(e, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; a += v * g; w += g; all += v / 20.;
-            }
-            m = smoothstep(.1, .94, a / w) * smoothstep(.03, .2, all);     // vệt tối của phông nằm ngoài viền không được bám theo tóc
+            float4 q = matte.sample(lin, s); m = smoothstep(.05, .95, dot(q.rgb, saturate(t.sample(lin, p).rgb)) + q.a);
         }
     }
     return float4(k, m, 0., 1.);

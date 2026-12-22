@@ -8,7 +8,8 @@ import Vision
 /// Chỉ tính khi người dùng mở mục Xóa phông lần đầu, chạy ngay trên máy.
 final class Subject: @unchecked Sendable {
     struct Matte {
-        var texture: MTLTexture
+        var texture: MTLTexture  // hệ số tính độ phủ theo màu, xem Matting
+        var alpha: MTLTexture    // độ phủ, chỉ để xem thử
         var foot: Float          // chỗ chủ thể chạm đất (0..1 từ trên xuống), 2 = bị mép ảnh cắt ngang
         var depth: Float         // độ gần của chủ thể, 0..1
     }
@@ -23,13 +24,13 @@ final class Subject: @unchecked Sendable {
     private var handler: VNImageRequestHandler?, found: VNInstanceMaskObservation?, folk: VNInstanceMaskObservation?
     private var whole: [Int: [Int]] = [:]     // vật -> những người mà nó chỉ mới tách được một phần
     private static let human = 100            // số từ 100 trở lên là người trong "folk"
-    private var person: MTLTexture?, personFoot: Float = 2
+    private var person: [Float]?, guide: (px: [UInt8], w: Int, h: Int)?
     private var mattes: [[Int]: Matte] = [:]
     private let lock = NSLock()
     var hasSubject: Bool { !auto.isEmpty || person != nil }
 
     init(_ s: Source) {
-        readDepth(s)
+        readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side)
         if let cg = Photo.cgImage(s.texture, maxSide: 2048) {
             let h = VNImageRequestHandler(cgImage: cg, options: [:]), q = VNGenerateForegroundInstanceMaskRequest()
             let pq = VNGeneratePersonInstanceMaskRequest(), aq = VNRecognizeAnimalsRequest()
@@ -42,9 +43,7 @@ final class Subject: @unchecked Sendable {
                 auto = choose(o, s.scene, (aq.results ?? []).map { let b = $0.boundingBox; return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height) })
             }
         }
-        if auto.isEmpty && s.scene.hasPerson, let t = s.maskTexture {
-            person = t; personFoot = Subject.foot(256, 256) { s.scene.mask[$0] }
-        }
+        if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
     }
 
     private static func labels(_ o: VNInstanceMaskObservation) -> Labels {
@@ -108,25 +107,29 @@ final class Subject: @unchecked Sendable {
         if let m = mattes[ids] { return m }
         var m: Matte?
         if let hd = handler, !ids.isEmpty {
-            var a: [UInt8] = [], w = 0, h = 0
+            var a: [Float] = [], w = 0, h = 0
             func add(_ o: VNInstanceMaskObservation?, _ n: IndexSet, _ lo: Float, _ hi: Float) {
                 guard let o, !n.isEmpty, let pb = try? o.generateScaledMaskForImage(forInstances: n, from: hd) else { return }
                 CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
                 let ww = CVPixelBufferGetWidth(pb), hh = CVPixelBufferGetHeight(pb), rb = CVPixelBufferGetBytesPerRow(pb) / 4
-                if a.isEmpty { w = ww; h = hh; a = [UInt8](repeating: 0, count: w * h) } else if ww != w || hh != h { return }
+                if a.isEmpty { w = ww; h = hh; a = [Float](repeating: 0, count: w * h) } else if ww != w || hh != h { return }
                 let d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: Float32.self)
-                a.withUnsafeMutableBufferPointer { q in for y in 0..<h { for x in 0..<w { q[y * w + x] = max(q[y * w + x], UInt8(max(0, min(1, (d[y * rb + x] - lo) / (hi - lo))) * 255)) } } }
+                a.withUnsafeMutableBufferPointer { q in for y in 0..<h { for x in 0..<w { q[y * w + x] = max(q[y * w + x], max(0, min(1, (d[y * rb + x] - lo) / (hi - lo)))) } } }
             }
             let t = ids.filter { $0 < Subject.human }
             add(found, IndexSet(t), 0, 1)
             add(folk, IndexSet(ids.filter { $0 > Subject.human }.map { $0 - Subject.human } + t.flatMap { whole[$0] ?? [] }), 0.3, 0.9)     // mặt nạ người có quầng mờ quanh viền, cắt bỏ
-            if !a.isEmpty, let tx = GPU.shared.r8(a, w, h) {
-                let f = Subject.foot(w, h) { Float(a[$0]) / 255 }
-                m = Matte(texture: tx, foot: f, depth: mean(ids))
-            }
-        } else if let t = person { m = Matte(texture: t, foot: personFoot, depth: 1) }
+            if !a.isEmpty { m = cut(a, w, h, mean(ids)) }
+        } else if let p = person { m = cut(p, 256, 256, 1) }
         if let m { mattes[ids] = m }
         return m
+    }
+
+    private func cut(_ a: [Float], _ w: Int, _ h: Int, _ depth: Float) -> Matte? {
+        guard let g = guide else { return nil }
+        let r = Matting.refine(g.px, Matting.resize(a, w, h, g.w, g.h), g.w, g.h)
+        guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
+        return Matte(texture: t, alpha: v, foot: Subject.foot(w, h) { a[$0] }, depth: depth)
     }
 
     private func mean(_ ids: [Int]) -> Float {

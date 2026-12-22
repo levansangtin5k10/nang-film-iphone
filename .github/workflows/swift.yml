@@ -35,7 +35,7 @@ jobs:
           D=$(xcrun simctl list devices available | grep 'iPhone 17 Pro (' | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null
           xcrun simctl install $D /tmp/ds/Build/Products/Debug-iphonesimulator/NangFilm.app; mkdir -p /tmp/man
           shot() { n=$1; shift; xcrun simctl terminate $D com.nangfilm.swift 2>/dev/null || true; env "$@" xcrun simctl launch --console-pty $D com.nangfilm.swift > /tmp/man/$n.log 2>&1 & sleep 16; xcrun simctl io $D screenshot /tmp/man/$n.png; }
-          shot 0cam A=1; shot 1film SIMCTL_CHILD_NF_TAB=1; shot 2sang SIMCTL_CHILD_NF_TAB=2 SIMCTL_CHILD_NF_MENU=1; shot 4phong SIMCTL_CHILD_NF_TAB=4; shot 5mau SIMCTL_CHILD_NF_TAB=5; shot 7diem SIMCTL_CHILD_NF_TAB=7; shot 7cat SIMCTL_CHILD_NF_TAB=8; shot 8khung SIMCTL_CHILD_NF_TAB=9 SIMCTL_CHILD_NF_CAM=ky SIMCTL_CHILD_NF_SAVE=1; shot 9chup SIMCTL_CHILD_NF_SHOOT=1
+          shot 0cam A=1; shot 1film SIMCTL_CHILD_NF_TAB=1; shot 2sang SIMCTL_CHILD_NF_TAB=2 SIMCTL_CHILD_NF_MENU=1; shot 4phong SIMCTL_CHILD_NF_TAB=4; shot 5mau SIMCTL_CHILD_NF_TAB=5; shot 7diem SIMCTL_CHILD_NF_TAB=7; shot 7cat SIMCTL_CHILD_NF_TAB=8; shot 8khung SIMCTL_CHILD_NF_TAB=9 SIMCTL_CHILD_NF_CAM=ky SIMCTL_CHILD_NF_SAVE=1; shot 8ngay SIMCTL_CHILD_NF_TAB=9 SIMCTL_CHILD_NF_DAY=1; shot 9chup SIMCTL_CHILD_NF_SHOOT=1
           cat /tmp/man/*.log | grep -v '^$' | tail -30; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | head
           cp ~/Library/Logs/DiagnosticReports/NangFilm* /tmp/man/ 2>/dev/null || true
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)

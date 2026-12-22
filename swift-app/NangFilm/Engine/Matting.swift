@@ -1,0 +1,141 @@
+import Foundation
+import simd
+
+/// Tách viền chủ thể: từ mặt nạ thô, tính lại từng điểm ở dải viền xem thuộc áo, tóc hay phông.
+///
+/// Trong mỗi ô 5×5, độ phủ được coi là hàm bậc nhất của màu (closed-form matting, Levin 2008), nên đường cắt
+/// tự chạy về đúng mép vật dù mặt nạ lệch vài điểm. Chỉ giải ở dải viền, mỗi ảnh tính một lần.
+enum Matting {
+    static let side: CGFloat = 1200
+    struct Result { var coef: [Float16]; var alpha: [UInt8] }     // độ phủ = coef.rgb · màu + coef.a
+
+    /// `px`: ảnh RGBA8, `mask`: mặt nạ thô 0...1 cùng cỡ.
+    static func refine(_ px: [UInt8], _ mask: [Float], _ w: Int, _ h: Int) -> Result {
+        let n = w * h, r = 2, area: Float = 25, k = Float(max(w, h)) / Float(side)
+        // chắc chắn là chủ thể, chắc chắn là phông, còn lại là dải viền phải giải
+        let inside = distance(w, h) { mask[$0] <= 0.6 }, outside = distance(w, h) { mask[$0] > 0.3 }
+        let rin = max(3, 8 * k), rout = max(2, 4 * k)
+        var x = mask, open = [Bool](repeating: false, count: n), box = (x0: w, y0: h, x1: -1, y1: -1)
+        for i in 0..<n {
+            if inside[i] > rin { x[i] = 1 } else if outside[i] > rout { x[i] = 0 } else {
+                open[i] = true; let u = i % w, v = i / w
+                box = (min(box.x0, u), min(box.y0, v), max(box.x1, u), max(box.y1, v))
+            }
+        }
+        var out = Result(coef: [Float16](repeating: 0, count: n * 4), alpha: [UInt8](repeating: 0, count: n))
+        if box.x1 >= 0 && w > 8 && h > 8 {
+            var I = [SIMD3<Float>](repeating: .zero, count: n)
+            for i in 0..<n { I[i] = SIMD3(Float(px[i * 4]), Float(px[i * 4 + 1]), Float(px[i * 4 + 2])) / 255 }
+            // các ô có chạm dải viền
+            var near = [Bool](repeating: false, count: n)
+            for v in box.y0...box.y1 { for u in box.x0...box.x1 where open[v * w + u] {
+                for b in max(r, v - r)...min(h - 1 - r, max(r, v + r)) { for a in max(r, u - r)...min(w - 1 - r, max(r, u + r)) { near[b * w + a] = true } }
+            } }
+            let cells = near.indices.filter { near[$0] }
+            solve(&x, I, open, cells, w, r, area)
+            fit(x, I, cells, w, r, area, &out)
+        }
+        for i in 0..<n where out.coef[i * 4 + 3] == 0 && !open[i] && out.coef[i * 4] == 0 { out.coef[i * 4 + 3] = Float16(x[i]) }
+        for i in 0..<n { out.alpha[i] = UInt8(max(0, min(1, x[i])) * 255) }
+        return out
+    }
+
+    private struct Cell { var m: SIMD3<Float>, V: simd_float3x3 }
+    private static func cells(_ I: UnsafeBufferPointer<SIMD3<Float>>, _ at: [Int], _ w: Int, _ r: Int, _ area: Float, _ eps: Float) -> [Cell] {
+        at.map { c in
+            var m = SIMD3<Float>.zero
+            for b in -r...r { let q = c + b * w; for a in -r...r { m += I[q + a] } }
+            m /= area
+            var X = SIMD3<Float>(repeating: 0), Y = X, Z = X
+            for b in -r...r { let q = c + b * w; for a in -r...r { let d = I[q + a] - m; X += d * d.x; Y += d * d.y; Z += d * d.z } }
+            X /= area; Y /= area; Z /= area; X.x += eps; Y.y += eps; Z.z += eps
+            return Cell(m: m, V: simd_float3x3(X, Y, Z).inverse)
+        }
+    }
+
+    /// Giải bằng gradient liên hợp, chỉ trên các điểm của dải viền.
+    private static func solve(_ x: inout [Float], _ I: [SIMD3<Float>], _ open: [Bool], _ at: [Int], _ w: Int, _ r: Int, _ area: Float) {
+        let n = x.count, pull: Float = 3e-4, prior = x, U = open.indices.filter { open[$0] }
+        var y = [Float](repeating: 0, count: n), R = y, D = y
+        I.withUnsafeBufferPointer { I in
+            let C = cells(I, at, w, r, area, 1e-5)
+            func apply(_ s: [Float]) {     // y = L·s
+                s.withUnsafeBufferPointer { s in y.withUnsafeMutableBufferPointer { y in
+                    y.update(repeating: 0)
+                    for (i, c) in at.enumerated() {
+                        let k = C[i]; var t: Float = 0, v = SIMD3<Float>.zero
+                        for b in -r...r { let q = c + b * w; for a in -r...r { let p = s[q + a]; t += p; v += I[q + a] * p } }
+                        t /= area; let g = k.V * (v / area - k.m * t), e = t - dot(g, k.m)
+                        for b in -r...r { let q = c + b * w; for a in -r...r { y[q + a] += (s[q + a] - dot(g, I[q + a]) - e) / area } }
+                    }
+                } }
+            }
+            apply(x)
+            var rr: Float = 0
+            for i in U { R[i] = pull * (prior[i] - x[i]) - y[i]; D[i] = R[i]; rr += R[i] * R[i] }
+            let first = rr
+            for _ in 0..<(at.count > 500_000 ? 20 : 45) where rr > first * 1e-5 && rr > 0 {
+                apply(D)
+                var dq: Float = 0; for i in U { dq += D[i] * (y[i] + pull * D[i]) }
+                if dq <= 0 { break }
+                let al = rr / dq; var s: Float = 0
+                for i in U { x[i] += al * D[i]; R[i] -= al * (y[i] + pull * D[i]); s += R[i] * R[i] }
+                let be = s / rr; for i in U { D[i] = R[i] + be * D[i] }
+                rr = s
+            }
+            for i in U { x[i] = max(0, min(1, x[i])) }
+        }
+    }
+
+    /// Đổi kết quả thành hệ số theo màu, để ảnh đủ độ phân giải vẫn có mép nét từng sợi.
+    private static func fit(_ x: [Float], _ I: [SIMD3<Float>], _ at: [Int], _ w: Int, _ r: Int, _ area: Float, _ out: inout Result) {
+        var sum = [SIMD4<Float>](repeating: .zero, count: x.count), hit = [Float](repeating: 0, count: x.count)
+        I.withUnsafeBufferPointer { I in
+            let C = cells(I, at, w, r, area, 1e-4)
+            for (i, c) in at.enumerated() {
+                let k = C[i]; var t: Float = 0, v = SIMD3<Float>.zero
+                for b in -r...r { let q = c + b * w; for a in -r...r { let p = x[q + a]; t += p; v += I[q + a] * p } }
+                t /= area; let g = k.V * (v / area - k.m * t), s = SIMD4(g, t - dot(g, k.m))
+                for b in -r...r { let q = c + b * w; for a in -r...r { sum[q + a] += s; hit[q + a] += 1 } }
+            }
+        }
+        for i in x.indices where hit[i] > 0 {
+            var s = sum[i]; s.w += (area - min(area, hit[i])) * x[i]; s /= max(area, hit[i])
+            for j in 0..<4 { out.coef[i * 4 + j] = Float16(s[j]) }
+        }
+    }
+
+    /// Khoảng cách gần đúng tới điểm gần nhất thỏa điều kiện.
+    private static func distance(_ w: Int, _ h: Int, _ hit: (Int) -> Bool) -> [Float] {
+        var d = [Float](repeating: 1e6, count: w * h); let s: Float = 1.4142
+        for i in 0..<w * h where hit(i) { d[i] = 0 }
+        for y in 0..<h { for x in 0..<w {
+            let i = y * w + x; var v = d[i]
+            if x > 0 { v = min(v, d[i - 1] + 1) }
+            if y > 0 { v = min(v, d[i - w] + 1); if x > 0 { v = min(v, d[i - w - 1] + s) }; if x < w - 1 { v = min(v, d[i - w + 1] + s) } }
+            d[i] = v
+        } }
+        for y in stride(from: h - 1, through: 0, by: -1) { for x in stride(from: w - 1, through: 0, by: -1) {
+            let i = y * w + x; var v = d[i]
+            if x < w - 1 { v = min(v, d[i + 1] + 1) }
+            if y < h - 1 { v = min(v, d[i + w] + 1); if x > 0 { v = min(v, d[i + w - 1] + s) }; if x < w - 1 { v = min(v, d[i + w + 1] + s) } }
+            d[i] = v
+        } }
+        return d
+    }
+
+    /// Đổi cỡ mặt nạ về cỡ ảnh dẫn, có làm mượt khi thu nhỏ.
+    static func resize(_ a: [Float], _ w: Int, _ h: Int, _ W: Int, _ H: Int) -> [Float] {
+        if w == W && h == H { return a }
+        var o = [Float](repeating: 0, count: W * H); let kx = Float(w) / Float(W), ky = Float(h) / Float(H)
+        func at(_ x: Float, _ y: Float) -> Float {
+            let u = max(0, min(Float(w - 1), x)), v = max(0, min(Float(h - 1), y)), i = Int(u), j = Int(v), p = min(w - 1, i + 1), q = min(h - 1, j + 1), f = u - Float(i), g = v - Float(j)
+            return (a[j * w + i] * (1 - f) + a[j * w + p] * f) * (1 - g) + (a[q * w + i] * (1 - f) + a[q * w + p] * f) * g
+        }
+        for y in 0..<H { for x in 0..<W {
+            let u = (Float(x) + 0.5) * kx - 0.5, v = (Float(y) + 0.5) * ky - 0.5
+            o[y * W + x] = (at(u - kx / 4, v - ky / 4) + at(u + kx / 4, v - ky / 4) + at(u - kx / 4, v + ky / 4) + at(u + kx / 4, v + ky / 4)) / 4
+        } }
+        return o
+    }
+}

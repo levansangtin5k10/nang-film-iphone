@@ -26,6 +26,7 @@ struct EditorView: View {
         }
         .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam in shoot = false; if let url { m.open(url, camera: cam) } } }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
+        .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onAppear {
             m.start()
             #if DEBUG
@@ -86,6 +87,25 @@ struct StageOverlay: View {
     private struct Pill: View {
         let t: String, big: Bool; init(_ t: String, big: Bool = false) { self.t = t; self.big = big }
         var body: some View { Text(t).font(.system(size: big ? 17 : 14, weight: .semibold)).monospacedDigit().multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 9).background(.black.opacity(0.62), in: Capsule()) }
+    }
+}
+
+/// Đổi ngày in trên ảnh. Ảnh phía sau cập nhật ngay khi chọn.
+struct DaySheet: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        let p = m.now
+        VStack(spacing: 14) {
+            HStack(spacing: 8) {
+                Button { m.edit(fade: false) { $0.day = 0 } } label: { Chip(t: "Hôm nay", on: p.day == 0) }
+                Button { m.edit(fade: false) { $0.day = -1 } } label: { Chip(t: "Ngày chụp", on: p.day < 0) }
+                Spacer()
+                Button { m.dating = false } label: { Text("Xong").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.sun).frame(height: 40) }
+            }.buttonStyle(.plain)
+            DatePicker("Ngày in trên ảnh", selection: Binding(get: { m.source.map { Overlay.stamp(p, $0) } ?? Date() }, set: { d in m.edit(fade: false) { $0.day = max(1, d.timeIntervalSince1970) } }), displayedComponents: .date)
+                .datePickerStyle(.graphical).labelsHidden().environment(\.locale, Locale(identifier: "vi"))
+            Spacer(minLength: 0)
+        }.padding(.horizontal, 18).padding(.top, 22).foregroundStyle(Theme.ink).tint(Theme.sun).presentationBackground(Theme.bg).preferredColorScheme(.dark)
     }
 }
 
@@ -173,6 +193,7 @@ struct ShareSheet: UIViewControllerRepresentable {
             if let c = e["NF_CAM"] { m.choose(c) }
             if m.tab == .spot { m.edit { $0.rex = 0.5; $0.rx = 0.4; $0.ry = 0.4; $0.rr = 0.5 } }
             if m.tab == .blur { m.focus(at: CGPoint(x: 0.5, y: 0.4)); try? await Task.sleep(for: .seconds(3)) }
+            if e["NF_DAY"] != nil { m.edit { $0.day = 946_684_800 }; m.dating = true }
             if e["NF_MENU"] != nil { m.menu = 3 }
             if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
         }

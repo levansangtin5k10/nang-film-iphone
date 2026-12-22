@@ -65,6 +65,7 @@ final class Editor {
     var busy: String?
     var toast: String?
     var comparing = false
+    var dating = false                                // bảng đổi ngày in trên ảnh
     var hasPhoto = false
     var isSample = false
     var isRaw = false

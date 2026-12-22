@@ -208,6 +208,7 @@ struct FramePanel: View {
             }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
                 Button { m.edit(fade: false) { $0.date.toggle() } } label: { Chip(t: "In ngày", on: m.now.date, icon: "calendar") }
+                if m.now.date { Button { m.dating = true } label: { Chip(t: "Đổi ngày", on: m.now.day != 0) } }
                 if m.now.date { ForEach(0..<3, id: \.self) { i in Button { m.edit(fade: false) { $0.ds = i } } label: { Chip(t: ["Cam", "Đỏ", "Trắng"][i], on: m.now.ds == i) } } }
             }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
             if m.now.frame == 2 {
