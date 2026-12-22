@@ -8,10 +8,10 @@ defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
 permissions: { contents: write }
 jobs:
-  mau:
-    name: So màu
+  tat_ca:      # gộp một việc: máy Mac của GitHub hay hết chỗ, xin một máy dễ hơn xin ba
+    name: Swift
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: Biên dịch lõi ảnh
@@ -26,13 +26,8 @@ jobs:
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh mau /tmp/ra
-  ipa:
-    name: Đóng gói
-    runs-on: macos-15
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
       - name: Đóng gói .ipa chưa ký
+        if: always()
         run: |
           set -o pipefail
           xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > /tmp/ios.log 2>&1 || { grep -E 'error:|error ' /tmp/ios.log | sort -u | head -60; tail -5 /tmp/ios.log; exit 1; }
@@ -41,13 +36,8 @@ jobs:
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh ipa /tmp/ipa/NangFilm-Swift.ipa
-  man:
-    name: iPhone giả lập
-    runs-on: macos-15
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
       - name: Chạy trên iPhone giả lập
+        if: always()
         run: |
           xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1 || { grep error: /tmp/sim.log | sort -u | head; exit 1; }
           D=$(xcrun simctl list devices available | grep 'iPhone 17 Pro (' | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null
