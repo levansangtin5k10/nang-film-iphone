@@ -4,7 +4,7 @@ import XCTest
 /// Mỗi bước chụp một màn hình vào thư mục NF_OUT.
 final class Tay: XCTestCase {
     private var app: XCUIApplication!
-    private var out = "/tmp/tay", name = "", step = 0
+    private var out = "/tmp/tay", bai = "", step = 0
 
     override func setUp() {
         continueAfterFailure = true
@@ -14,10 +14,10 @@ final class Tay: XCTestCase {
 
     private func shot(_ t: String) {
         step += 1
-        let u = URL(fileURLWithPath: "\(out)/\(name)_\(step)\(t).png")
+        let u = URL(fileURLWithPath: "\(out)/\(bai)_\(step)\(t).png")
         do { try XCUIScreen.main.screenshot().pngRepresentation.write(to: u) } catch { print("TAY LOI ghi", error) }
     }
-    private func note(_ s: String) { print("TAY", name, s) }
+    private func note(_ s: String) { print("TAY", bai, s) }
 
     /// App rảnh khi nút Lưu bấm được.
     private func idle(_ seconds: Double = 60) {
@@ -54,7 +54,7 @@ final class Tay: XCTestCase {
     }
 
     private func run(_ n: String, photo: String?, auto: Int, look: String?, lens: String, open: CGFloat, focus: CGVector?) {
-        name = n; step = 0; start(photo); shot("mo")
+        bai = n; step = 0; start(photo); shot("mo")
         for _ in 0..<auto { press("Tự động"); usleep(400_000); idle() }
         shot("tudong")
         if let look { press("Film"); usleep(700_000); press(look); sleep(1); shot("film") }
@@ -71,7 +71,7 @@ final class Tay: XCTestCase {
 
     /// Mở ảnh qua đúng bảng chọn ảnh của iPhone.
     func test1ThuVien() {
-        name = "0thuvien"; step = 0; start(nil); shot("anhmau")
+        bai = "0thuvien"; step = 0; start(nil); shot("anhmau")
         press("Mở ảnh"); sleep(5); shot("bangchon")
         let img = app.scrollViews.images.firstMatch.exists ? app.scrollViews.images.firstMatch : app.images.matching(NSPredicate(format: "label CONTAINS 'hoto' OR label CONTAINS 'nh,'")).firstMatch
         if img.waitForExistence(timeout: 10) { img.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3); idle() } else { note("LOI: không thấy ảnh trong bảng chọn") }
