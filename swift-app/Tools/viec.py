@@ -11,6 +11,11 @@ for f in sorted(os.listdir(a)):
     J.append({'in': p, 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'p': goc})
     for c in ('nang', 'dem' if n.startswith(('dem', 'neon')) else 'hn88', 'ky'):
         J.append({'in': p, 'out': f'{o}/{n}_{c}.png', 'cam': c, 'auto': True, 'p': {'dust': 0.1}})
+for f in sorted(os.listdir(a)):
+    # nút Tự động: ba kiểu
+    n, e = os.path.splitext(f)
+    if e.lower() in ('.jpg', '.dng', '.nef', '.cr2', '.arw'):
+        for i in range(3): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_td{i}.png', 'scene': True, 'beauty': i, 'side': 800, 'p': {'date': i == 0}})
 for n, c, k in (('raw0', 'nang', [.3, .15]), ('raw3', 'he98', [.4, .6]), ('neon1', 'dem', [.55, .4]), ('selfie1', 'nang', [.35, .1]), ('chandung0', 'nang', [.35, .2])):
     # xem ở mức 100%: độ nét và hạt film của ảnh lưu đủ độ phân giải
     for f in os.listdir(a):

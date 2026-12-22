@@ -179,7 +179,7 @@ final class Editor {
                 let s = try await Task.detached(priority: .userInitiated) { try Photo.open(url) }.value
                 guard id == loadID else { return }
                 if !sample { Self.clean(keeping: url) }
-                source = s; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : nil
+                source = s; beautyTurn = -1; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : nil
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1 }
                 stage?.load(s)
@@ -203,6 +203,18 @@ final class Editor {
         Task {
             q = await Task.detached { var r = q; Auto.light(&r, s.scene); Auto.faces(&r, s, Renderer()); return r }.value
             busy = nil; let c = p; p = q; p.turn = c.turn; p.flip = c.flip; Haptic.done(); commit(fade: true)
+        }
+    }
+
+    private(set) var beautyTurn = -1                  // lần bấm "Tự động" thứ mấy trên ảnh này
+    /// Một chạm chỉnh cả ảnh cho đẹp. Bấm tiếp để xem kiểu khác cũng hợp với ảnh.
+    func beautify() {
+        guard let s = source, busy == nil else { return }
+        beautyTurn += 1; let n = beautyTurn, old = p; busy = "Đang chỉnh cho đẹp…"; Haptic.tap()
+        Task {
+            let q = await Task.detached(priority: .userInitiated) { var r = old; Auto.beauty(&r, s, Renderer(), turn: n); return r }.value
+            busy = nil; guard s === source else { return }
+            p = q; Haptic.done(); commit(fade: true); flash("Màu \(Catalog.look(q.look).n). Chạm lần nữa để thử kiểu khác.")
         }
     }
 

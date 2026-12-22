@@ -137,6 +137,28 @@ enum Overlay {
     static func sans(_ s: CGFloat) -> CTFont { PFont.systemFont(ofSize: s, weight: .medium) as CTFont }
 
     static func stamp(_ p: Params, _ s: Source) -> Date { p.day == 0 ? Date() : p.day < 0 ? s.date : Date(timeIntervalSince1970: p.day) }
+    /// Số bảy đoạn hơi nghiêng như đèn in ngày của máy film. Gốc toạ độ ở chân chữ bên trái, y hướng xuống.
+    static func led(_ t: String, _ s: Double) -> (path: CGPath, w: Double) {
+        let P = CGMutablePath(), W = s * 0.46, H = s * 0.84, k = s * 0.105, g = s * 0.022, lean = 0.12; var x = s * 0.02
+        let on: [Character: String] = ["0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"]
+        func bar(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double) {     // một đoạn, hai đầu vát nhọn
+            let h = k / 2, V = x0 == x1, a = V ? [(x0, y0 + g), (x0 + h, y0 + g + h), (x0 + h, y1 - g - h), (x0, y1 - g), (x0 - h, y1 - g - h), (x0 - h, y0 + g + h)] : [(x0 + g, y0), (x0 + g + h, y0 - h), (x1 - g - h, y0 - h), (x1 - g, y0), (x1 - g - h, y0 + h), (x0 + g + h, y0 + h)]
+            P.addLines(between: a.map { CGPoint(x: x + $0.0 - $0.1 * lean, y: $0.1) }); P.closeSubpath()
+        }
+        for c in t {
+            if c == " " { x += s * 0.2; continue }
+            if c == "'" { bar(k / 2, -H, k / 2, -H * 0.66); x += s * 0.2; continue }
+            let l = k / 2, r = W - k / 2, top = -H + k / 2, mid = -H / 2, bot = -k / 2
+            for e in on[c] ?? "" {
+                switch e {
+                case "a": bar(l, top, r, top); case "b": bar(r, top, r, mid); case "c": bar(r, mid, r, bot); case "d": bar(l, bot, r, bot)
+                case "e": bar(l, mid, l, bot); case "f": bar(l, top, l, mid); default: bar(l, mid, r, mid)
+                }
+            }
+            x += W + s * 0.15
+        }
+        return (P, x - s * 0.15 + H * lean)
+    }
     static func dateText(_ d: Date) -> String {
         let c = Calendar.current.dateComponents([.day, .month, .year], from: d)
         return String(format: "%02d  %02d  '%02d", c.day ?? 1, c.month ?? 1, (c.year ?? 2000) % 100)
@@ -144,7 +166,7 @@ enum Overlay {
 
     /// Ô chữ ngày trên ảnh, đơn vị pixel của phần ảnh.
     static func dateBox(_ p: Params, _ W: Double, _ H: Double, _ d: Date) -> (x: Double, y: Double, s: Double, w: Double) {
-        let s = min(W, H) * 0.04, w = Double(Bitmap.width(dateText(d), mono(s)))
+        let s = min(W, H) * 0.04, w = led(dateText(d), s).w
         return (W - s * 1.2, H - bar(p, W, H) - s * 1.2, s, w)
     }
     static func bar(_ p: Params, _ W: Double, _ H: Double) -> Double {
@@ -160,7 +182,7 @@ enum Overlay {
         let b = bar(p, W, H)
         if b > 0 { c.setFillColor(rgb(13, 11, 10)); c.fill(CGRect(x: 0, y: 0, width: W, height: b)); c.fill(CGRect(x: 0, y: H - b, width: W, height: b)) }
         if p.date {
-            let day = stamp(p, source), t = dateText(day), q = dateBox(p, W, H, day), I = ink ?? DateInk.plain(p.ds), x = rect.minX + q.x, y = rect.minY + q.y, f = mono(q.s)
+            let day = stamp(p, source), t = dateText(day), q = dateBox(p, W, H, day), I = ink ?? DateInk.plain(p.ds), x = rect.minX + q.x, y = rect.minY + q.y
             if I.shade > 0 {
                 let N = 8, cols = (0...N).map { i -> CGColor in let t = Double(i) / Double(N); return rgb(18, 8, 2, I.shade * pow(1 - t, 1.6) * (1 + t * 0.6)) }
                 if let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: cols as CFArray, locations: (0...N).map { CGFloat($0) / CGFloat(N) }) {
@@ -169,7 +191,7 @@ enum Overlay {
                 }
             }
             let col = rgb(I.color[0], I.color[1], I.color[2]), glow = rgb(I.glow[0], I.glow[1], I.glow[2])
-            for blur in [I.blur, 0.08] { c.saveGState(); c.setShadow(offset: .zero, blur: q.s * blur * k, color: glow); bm.text(t, font: f, color: col, x: x, y: y, align: 1); c.restoreGState() }
+            for blur in [I.blur, 0.08] { c.saveGState(); c.setShadow(offset: .zero, blur: q.s * blur * k, color: glow); c.setFillColor(col); c.translateBy(x: x - q.w, y: y); c.addPath(led(t, q.s).path); c.fillPath(); c.restoreGState() }
         }
         if p.frame == 2 && !p.cap.isEmpty {
             var s = m * 0.075; let w = Double(Bitmap.width(p.cap, sans(s))); if w > canvas.width * 0.88 { s *= canvas.width * 0.88 / w }

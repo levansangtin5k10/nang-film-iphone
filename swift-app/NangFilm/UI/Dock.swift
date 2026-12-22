@@ -89,7 +89,7 @@ struct ToolChips: View {
         ScrollViewReader { sv in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 7) {
-                    if m.tab == .light { Button { m.auto() } label: { Chip(t: "Tự động", on: false, icon: "wand.and.stars") }.buttonStyle(.plain) }
+                    if m.tab == .light { Button { m.auto() } label: { Chip(t: "Cân sáng", on: false, icon: "wand.and.stars") }.buttonStyle(.plain) }
                     ForEach(m.tools.filter { $0.id != "pop" || m.hasPerson }) { t in
                         Button { m.pick(t); Haptic.tick() } label: { Chip(t: t.name, on: t == cur, dot: abs(m.now[keyPath: t.key]) > 0.005) }.buttonStyle(.plain).id(t.id)
                     }

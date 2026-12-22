@@ -37,7 +37,7 @@ struct EditorView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Menu {
                 Button { library = true } label: { Label("Thư viện Ảnh", systemImage: "photo.on.rectangle") }
                 Button { files = true } label: { Label("Tệp, ảnh RAW", systemImage: "folder") }
@@ -46,11 +46,13 @@ struct EditorView: View {
             Button { shoot = true } label: { Image(systemName: "camera.fill").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) }.accessibilityLabel("Chụp ảnh")
             Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward").font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 44) }.disabled(!m.canUndo).opacity(m.canUndo ? 1 : 0.3).accessibilityLabel("Hoàn tác")
             Spacer(minLength: 0)
-            if m.isRaw { Text("RAW").font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 5).stroke(Theme.sun, lineWidth: 1) }.foregroundStyle(Theme.sun) }
+            if m.isRaw && m.saved == nil { Text("RAW").font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 5).stroke(Theme.sun, lineWidth: 1) }.foregroundStyle(Theme.sun) }
             if m.saved != nil { Button { share = true } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 44) }.accessibilityLabel("Chia sẻ ảnh vừa lưu") }
+            Button { m.beautify() } label: { HStack(spacing: 5) { Image(systemName: "wand.and.stars"); Text("Tự động").lineLimit(1).minimumScaleFactor(0.8) }.font(.system(size: 14.5, weight: .semibold)).padding(.horizontal, 12).frame(height: 40).foregroundStyle(Theme.sun).overlay { Capsule().stroke(Theme.sun, lineWidth: 1.3) }.contentShape(Capsule()) }
+                .buttonStyle(.plain).disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Chỉnh cả ảnh cho đẹp bằng một chạm")
             Menu {
                 Picker("Định dạng", selection: Bindable(m).format) { ForEach(Photo.Format.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-            } label: { Text("Lưu").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 20).frame(height: 40).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) } primaryAction: { m.save() }
+            } label: { Text("Lưu").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 17).frame(height: 40).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) } primaryAction: { m.save() }
                 .disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Giữ để chọn HEIC hoặc JPEG")
         }.padding(.horizontal, 14).padding(.vertical, 4)
     }
@@ -193,6 +195,7 @@ struct ShareSheet: UIViewControllerRepresentable {
             if let c = e["NF_CAM"] { m.choose(c) }
             if m.tab == .spot { m.edit { $0.rex = 0.5; $0.rx = 0.4; $0.ry = 0.4; $0.rr = 0.5 } }
             if m.tab == .blur { m.focus(at: CGPoint(x: 0.5, y: 0.4)); try? await Task.sleep(for: .seconds(3)) }
+            if e["NF_BEAUTY"] != nil { m.beautify() }
             if e["NF_DAY"] != nil { m.edit { $0.day = 946_684_800 }; m.dating = true }
             if e["NF_MENU"] != nil { m.menu = 3 }
             if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
