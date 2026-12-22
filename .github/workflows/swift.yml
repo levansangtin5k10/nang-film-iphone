@@ -21,6 +21,8 @@ jobs:
         run: |
           swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
           test -x /tmp/render
+      - uses: actions/cache@v4
+        with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-${{ matrix.may }}', restore-keys: anh- }
       - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
         run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
       - name: Dựng ảnh

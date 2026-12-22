@@ -78,9 +78,9 @@ final class GPU: @unchecked Sendable {
         t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: px, bytesPerRow: w * 8); return t
     }
 
-    func pass(_ cb: MTLCommandBuffer, _ p: MTLRenderPipelineState, to t: MTLTexture, clear: MTLClearColor? = nil, _ body: (MTLRenderCommandEncoder) -> Void) {
+    func pass(_ cb: MTLCommandBuffer, _ p: MTLRenderPipelineState, to t: MTLTexture, clear: MTLClearColor? = nil, keep: Bool = false, _ body: (MTLRenderCommandEncoder) -> Void) {
         let d = MTLRenderPassDescriptor(); d.colorAttachments[0].texture = t
-        d.colorAttachments[0].loadAction = clear == nil ? .dontCare : .clear; d.colorAttachments[0].storeAction = .store
+        d.colorAttachments[0].loadAction = keep ? .load : clear == nil ? .dontCare : .clear; d.colorAttachments[0].storeAction = .store
         if let clear { d.colorAttachments[0].clearColor = clear }
         guard let e = cb.makeRenderCommandEncoder(descriptor: d) else { return }
         e.setRenderPipelineState(p); body(e); e.endEncoding()
@@ -103,7 +103,7 @@ struct LayU { var cx, cy, cw, ch, px, py, pw, ph, pr, pg, pb, alpha, hasTop, has
 /// Tính một ảnh theo bộ thông số. Mỗi Renderer giữ bộ nhớ đệm riêng; dùng trên một luồng.
 final class Renderer {
     let gpu = GPU.shared
-    private struct Base { var geo: Geometry, src: UUID, focus: Params.Focus?, raw, tex, grid, tight, wide: MTLTexture }
+    private struct Base { var geo: Geometry, src: UUID, focus: Params.Focus?, raw, tex, grid, tight, wide: MTLTexture, lent = false }     // lent: đang dùng chung với Renderer khác, không được ghi đè
     private var bases: [Base] = []
     private var lut: MTLTexture?, lutKey: Params.LutKey?
     private var face: MTLTexture?, faceKey: [[Float]]?, faceSrc: UUID?
@@ -115,6 +115,22 @@ final class Renderer {
     var dateInk: DateInk?
     var plainFX = false                      // ảnh thu nhỏ: bỏ hạt và bụi
 
+    /// Mượn ảnh nền đã tính của Renderer kia, để lật sang màu mới không phải dựng lại từ đầu.
+    func borrow(_ o: Renderer) {
+        for i in o.bases.indices where !bases.contains(where: { $0.src == o.bases[i].src && $0.geo == o.bases[i].geo && $0.focus == o.bases[i].focus }) {
+            o.bases[i].lent = true; bases.append(o.bases[i])
+        }
+        if bases.count > 4 { bases.removeFirst(bases.count - 4) }
+        if face == nil { face = o.face; faceKey = o.faceKey; faceSrc = o.faceSrc }
+        if prot == nil { prot = o.prot }
+    }
+    /// Ảnh tạm chỉ dùng trong lúc dựng nền, giữ lại để khỏi xin bộ nhớ mới mỗi khung hình.
+    private var scratch: [String: MTLTexture] = [:]
+    private func temp(_ name: String, _ w: Int, _ h: Int) -> MTLTexture? {
+        if let t = scratch[name], t.width == w, t.height == h { return t }
+        let t = gpu.texture(w, h); scratch[name] = t; return t
+    }
+
     private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ fo: Params.Focus?, keep: Int) -> Base? {
         let id = s.id
         if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus == fo }) { let b = bases.remove(at: i); bases.append(b); return b }
@@ -124,14 +140,15 @@ final class Renderer {
         // dùng lại bộ đệm cùng cỡ khi kéo nghiêng ảnh, khỏi xin bộ nhớ mới mỗi khung hình
         var old: Base?
         if fo != nil, let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus != nil }) { old = bases.remove(at: i) } else if bases.count >= keep { old = bases.removeFirst() }
+        if old?.lent == true { old = nil }
         func same(_ t: MTLTexture?, _ w: Int, _ h: Int) -> MTLTexture? { if let t, t.width == w, t.height == h { return t }; return nil }
         let tw = max(1, Int((Double(g.width) / Double(g.height) * 64).rounded()))
         let k = min(1, 512 / Double(max(g.width, g.height))), hw = max(1, Int(Double(g.width) * k)), hh = max(1, Int(Double(g.height) * k))
         let identity = g.m == .identity && g.width == s.texture.width && g.height == s.texture.height
         guard let raw = identity ? s.texture : (old?.raw === s.texture ? nil : same(old?.raw, g.width, g.height)) ?? gpu.texture(g.width, g.height),
-              let thumb = gpu.texture(tw, 64),
+              let thumb = temp("thumb", tw, 64),
               let grid = same(old?.grid, tw, 576) ?? gpu.texture(tw, 576, .r16Float, usage: [.shaderRead, .shaderWrite]),
-              let small = gpu.texture(hw, hh), let br = gpu.texture(hw, hh), let tmp = gpu.texture(hw, hh),
+              let small = temp("small", hw, hh), let br = temp("br", hw, hh), let tmp = temp("tmp", hw, hh),
               let tight = same(old?.tight, hw, hh) ?? gpu.texture(hw, hh), let wide = same(old?.wide, hw, hh) ?? gpu.texture(hw, hh) else { return nil }
         if !identity { geom(raw) }
         geom(thumb)
@@ -196,7 +213,7 @@ final class Renderer {
         return out
     }
 
-    func reset() { work = nil; bases = []; prot = nil; dust = nil; top = nil; face = nil; faceKey = nil }
+    func reset() { scratch = [:]; work = nil; bases = []; prot = nil; dust = nil; top = nil; face = nil; faceKey = nil }
 
     private func lutTexture(_ p: Params) -> MTLTexture? {
         let k = p.lutKey
@@ -216,7 +233,7 @@ final class Renderer {
 
     /// Dựng phần màu và hiệu ứng thân máy vào layer. Trả về false nếu thiếu bộ nhớ.
     @discardableResult
-    func encode(_ cb: MTLCommandBuffer, _ s: Source, _ p: Params, maxSide: CGFloat, into old: Layer?, keepBases: Int = 2, shared: Bool = false, topMax: CGFloat = 4096) -> Layer? {
+    func encode(_ cb: MTLCommandBuffer, _ s: Source, _ p: Params, maxSide: CGFloat, into old: Layer?, keepBases: Int = 2, shared: Bool = false, topMax: CGFloat = 4096, bands: Int = 1) -> Layer? {
         let g = Geometry(p, source: s.size, maxSide: maxSide), id = s.id
         guard let b = base(cb, s, g, p.focus, keep: keepBases), let lut = lutTexture(p) else { return nil }
         let photo: MTLTexture
@@ -264,12 +281,18 @@ final class Renderer {
             if dust?.key != key { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, $0) } }
             u.hasDust = dust == nil ? 0 : 1
         }
-        gpu.pass(cb, gpu.color, to: photo) { e in
+        func paint(_ cb: MTLCommandBuffer, _ i: Int) { gpu.pass(cb, gpu.color, to: photo, keep: i > 0) { e in
+            if bands > 1 { let y = g.height * i / bands; e.setScissorRect(MTLScissorRect(x: 0, y: y, width: g.width, height: g.height * (i + 1) / bands - y)) }
             e.setFragmentBytes(&u, length: MemoryLayout<ColorU>.stride, index: 0)
             let T: [MTLTexture] = [b.tex, lut, b.grid, b.tight, b.wide, s.maskTexture ?? white, u.hasFace > 0 ? face! : white, u.hasDust > 0 ? dust!.tex : white, pm?.texture ?? white]
             for (i, t) in T.enumerated() { e.setFragmentTexture(t, index: i) }
             e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        }
+        } }
+        if bands > 1 {
+            // ảnh rất lớn: chia dải, mỗi dải một lượt gửi, để GPU của điện thoại không bị ngắt giữa chừng
+            cb.commit()
+            for i in 0..<bands { guard let c = gpu.queue.makeCommandBuffer() else { return nil }; paint(c, i); c.commit(); c.waitUntilCompleted(); if c.error != nil { return nil } }
+        } else { paint(cb, 0) }
         // khung và chữ
         let out = old ?? Layer(photo: photo); out.photo = photo
         let (canvas, rect, paper) = Overlay.frame(p, W, H)
@@ -292,27 +315,27 @@ final class Renderer {
 
     /// Dựng ảnh hoàn chỉnh (cả khung, chữ) ra một texture đọc được. Chạy đồng bộ, dùng khi lưu và khi đo.
     func still(_ s: Source, _ p: Params, maxSide: CGFloat, flat: Bool = false) -> MTLTexture? {
-        for step in 0..<2 {
-            guard let cb = gpu.queue.makeCommandBuffer(), let l = encode(cb, s, p, maxSide: maxSide, into: nil, keepBases: 1) else { return nil }
-            // số ngày cần biết nền phía sau: dựng ảnh, đo, rồi in
-            if p.date && !flat && step == 0 {
-                cb.commit(); cb.waitUntilCompleted(); dateInk = DateInk.measure(l, p, s)
-                guard let c2 = gpu.queue.makeCommandBuffer() else { return nil }
-                let tk = Overlay.topKey(p, l.canvas, s, dateInk)
-                top = (tk, Overlay.top(p, canvas: l.canvas, rect: l.rect, source: s, ink: dateInk, maxSide: 4096, gpu: gpu)); l.top = top?.tex
-                return finish(c2, l)
-            }
-            if flat { cb.commit(); cb.waitUntilCompleted(); return l.photo }
-            return finish(cb, l)
+        let g = Geometry(p, source: s.size, maxSide: maxSide), bands = g.width * g.height > 9_000_000 ? (g.width * g.height + 3_999_999) / 4_000_000 : 1
+        guard var cb = gpu.queue.makeCommandBuffer(), let l = encode(cb, s, p, maxSide: maxSide, into: nil, keepBases: 1, bands: bands) else { return nil }
+        if bands > 1 { if cb.error != nil { return nil }; guard let c = gpu.queue.makeCommandBuffer() else { return nil }; cb = c }
+        // số ngày cần biết nền phía sau: dựng ảnh, đo, rồi in
+        if p.date && !flat {
+            cb.commit(); cb.waitUntilCompleted(); if cb.error != nil { return nil }
+            dateInk = DateInk.measure(l, p, s)
+            guard let c2 = gpu.queue.makeCommandBuffer() else { return nil }
+            let tk = Overlay.topKey(p, l.canvas, s, dateInk)
+            top = (tk, Overlay.top(p, canvas: l.canvas, rect: l.rect, source: s, ink: dateInk, maxSide: 4096, gpu: gpu)); l.top = top?.tex
+            return finish(c2, l)
         }
-        return nil
+        if flat { cb.commit(); cb.waitUntilCompleted(); return cb.error == nil ? l.photo : nil }
+        return finish(cb, l)
     }
     private func finish(_ cb: MTLCommandBuffer, _ l: Layer) -> MTLTexture? {
-        if l.top == nil && l.rect.size == l.canvas { cb.commit(); cb.waitUntilCompleted(); return l.photo }
+        if l.top == nil && l.rect.size == l.canvas { cb.commit(); cb.waitUntilCompleted(); return cb.error == nil ? l.photo : nil }
         let w = Int(l.canvas.width), h = Int(l.canvas.height)
         guard let t = gpu.texture(w, h, storage: .shared) else { return nil }
         gpu.pass(cb, gpu.layer16, to: t, clear: MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)) { draw($0, l, at: CGRect(x: 0, y: 0, width: w, height: h)) }
-        cb.commit(); cb.waitUntilCompleted(); return t
+        cb.commit(); cb.waitUntilCompleted(); return cb.error == nil ? t : nil
     }
 }
 

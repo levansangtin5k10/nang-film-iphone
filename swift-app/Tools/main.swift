@@ -42,7 +42,11 @@ for j in list {
             if let u = j["matte"] as? String, let m = s.focusSubject().matte([]), let g = Photo.cgImage(m.alpha, maxSide: 1200), let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: u) as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
             let r = Renderer(), side = j["side"] as? Double ?? 1200, out = URL(fileURLWithPath: j["out"] as! String)
             var t: MTLTexture!; let t3 = sw.measure { t = r.still(s, p, maxSide: side) }
-            if j["export"] as? Bool == true { let e = try Photo.export(s, p, .heic); print("export", e.w, e.h, (try? Data(contentsOf: e.url).count) ?? 0) }
+            if j["export"] as? Bool == true { let e = try Photo.export(s, p, .heic); print("export", e.w, e.h, (try? Data(contentsOf: e.url).count) ?? 0, sw.measure { _ = try? Photo.export(s, p, .heic) })
+                // xem lại chính file đã lưu, để chắc không có vệt nối giữa các dải
+                if let q = CGImageSourceCreateWithURL(e.url as CFURL, nil), let g = CGImageSourceCreateThumbnailAtIndex(q, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1800, kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary),
+                   let w = CGImageDestinationCreateWithURL(out.deletingPathExtension().appendingPathExtension("luu.png") as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
+            }
             var g = Photo.cgImage(t)!
             if let c = j["crop"] as? [Double] { g = g.cropping(to: CGRect(x: (c[0] * Double(g.width)).rounded(), y: (c[1] * Double(g.height)).rounded(), width: 900, height: 700)) ?? g }
             let w = CGImageDestinationCreateWithURL(out as CFURL, "public.png" as CFString, 1, nil)!

@@ -17,13 +17,17 @@ def get(u, lan=4):
     return b
 
 info = []
+cu = f'{out}/nguon.json'
+if os.path.exists(cu): info = json.load(open(cu))
+co = lambda f: os.path.exists(f'{out}/{f}')          # ảnh còn trong bộ nhớ đệm của lần trước thì dùng lại
 for ten, q in cfg.get('tim', {}).items():
+    if co(ten + '0.jpg') and co(ten + '1.jpg'): continue
     try:
         d = json.loads(get('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode({
             'action': 'query', 'format': 'json', 'generator': 'search', 'gsrnamespace': 6, 'gsrlimit': 20, 'gsrsearch': q + ' filetype:bitmap',
             
             'prop': 'imageinfo', 'iiprop': 'url|size|mime|extmetadata', 'iiurlwidth': 2400})))
-        n = 0
+        n = 0; time.sleep(2)
         if 'query' not in d: print('trong', ten, str(d)[:200])
         for p in sorted(d.get('query', {}).get('pages', {}).values(), key=lambda p: p['index']):
             i = p['imageinfo'][0]
@@ -34,9 +38,10 @@ for ten, q in cfg.get('tim', {}).items():
     except Exception as e:
         print('LOI', ten, e)
 for ten, u in cfg.get('link', {}).items():
+    if co(ten): continue
     try: open(f'{out}/{ten}', 'wb').write(get(u)); info.append([ten, u])
     except Exception as e: print('LOI', ten, e)
-if cfg.get('raw'):
+if cfg.get('raw') and sum(f.startswith('raw') for f in os.listdir(out)) < cfg['raw']:
     try:
         d = json.loads(get('https://raw.pixls.us/json/getrepository.php?set=all'))
         R = d.get('data', d)

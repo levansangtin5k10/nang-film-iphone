@@ -29,6 +29,10 @@ for f in sorted(os.listdir(a)):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6)})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo1.png', 'cam': 'nang', 'auto': True, 'p': {'dust': 0, 'bo': .6, 'date': False}, 'matte': f'{o}/{n}_matte.png'})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
+for f in sorted(os.listdir(a)):
+    # lưu đủ độ phân giải, có ngày và có xoay nghiêng
+    n, e = os.path.splitext(f)
+    if n in ('raw0', 'raw1', 'pho0'): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_xuat.png', 'scene': True, 'beauty': 0, 'export': True, 'p': {'ang': .1 if n == 'raw1' else 0}})
 mau = os.path.join(here, '../NangFilm/Resources/mau.jpg')
 for t in json.load(open(f'{here}/web.json')):
     J.append({'in': mau if t['img'] == 'mau' else f"{here}/{t['img']}", 'out': f"{o}/web_{t['id']}.png", 'p': t['p'], 'space': 'srgb', 'side': 600})

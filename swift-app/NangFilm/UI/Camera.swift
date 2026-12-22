@@ -6,7 +6,7 @@ import SwiftUI
 final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampleBufferDelegate, AVCapturePhotoCaptureDelegate {
     let session = AVCaptureSession()
     private let q = DispatchQueue(label: "nangfilm.camera"), photo = AVCapturePhotoOutput(), video = AVCaptureVideoDataOutput()
-    private var device: AVCaptureDevice?, cache: CVMetalTextureCache?, front = false, ready = false
+    private var sizes: [CMVideoDimensions] = [], device: AVCaptureDevice?, cache: CVMetalTextureCache?, front = false, ready = false
     private var done: ((URL?) -> Void)?
     var onFrame: ((Source, CVPixelBuffer) -> Void)?
 
@@ -33,7 +33,8 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
             video.setSampleBufferDelegate(self, queue: q); session.addOutput(video)
         }
         photo.maxPhotoQualityPrioritization = .quality
-        if let m = d.activeFormat.supportedMaxPhotoDimensions.max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) { photo.maxPhotoDimensions = m }
+        sizes = d.activeFormat.supportedMaxPhotoDimensions.sorted { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }
+        if let m = sizes.last { photo.maxPhotoDimensions = m }
         for o in [photo, video] as [AVCaptureOutput] { if let c = o.connection(with: .video) {
             if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
             if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = front }
@@ -63,6 +64,8 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
             self.done = f
             let s = self.photo.availablePhotoCodecTypes.contains(.hevc) ? AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc]) : AVCapturePhotoSettings()
             s.photoQualityPrioritization = .quality; s.maxPhotoDimensions = self.photo.maxPhotoDimensions
+            // 48MP chỉ là một khung đơn. Chỗ tối thì lấy cỡ nhỏ nhất, iPhone sẽ ghép nhiều khung nên sạch nhiễu hơn hẳn.
+            if let d = self.device, d.iso > max(d.activeFormat.minISO * 8, 320), let m = self.sizes.first { s.maxPhotoDimensions = m }
             if flash, self.photo.supportedFlashModes.contains(.on) { s.flashMode = .on }
             self.photo.capturePhoto(with: s, delegate: self)
         }

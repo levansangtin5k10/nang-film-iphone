@@ -22,14 +22,23 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private var plainKey: Params?
     private var dirty = false, wantFade = false, fadeStart: CFTimeInterval = 0
     private var active = false, awakeUntil: CFTimeInterval = 0
-    private var quality: CGFloat = 1
     private let gate = DispatchSemaphore(value: 2)
     // phóng ảnh
-    private var zoom: CGFloat = 1, pan = CGPoint.zero, zoomTo: (CGFloat, CGPoint)?
+    private var zoom: CGFloat = 1, pan = CGPoint.zero, zoomTo: Glide?
+    /// Lò xo tắt dần, tính theo thời gian thật nên chạy như nhau ở 60 và 120 hình một giây.
+    private struct Spring {
+        var v: CGFloat = 0
+        mutating func pull(_ x: CGFloat, to t: CGFloat, _ w: CGFloat, _ dt: CGFloat) -> CGFloat { let y = x - t, c = v + w * y, e = exp(-w * dt); v = (v - w * c * dt) * e; return t + (y + c * dt) * e }
+    }
+    private struct Glide { var zoom: CGFloat, pan: CGPoint, w: CGFloat = 17, z = Spring(), x = Spring(), y = Spring() }
+    private var last: CFTimeInterval = 0
+    private let levels: [CGFloat] = [1, 0.8, 0.62, 0.5]
+    private var level = 0, times: [Double] = []
     // lật màu
-    private struct Flip { var id: String, dir: CGFloat, x: CGFloat = 0, target: CGFloat? = nil, commit = false }
+    private struct Flip { var id: String, dir: CGFloat, x: CGFloat = 0, target: CGFloat? = nil, commit = false, s = Spring() }
     private var flip: Flip?
     private enum Mode { case none, flip, amount, value, menu, pan, spot, crop }
+    private var close = false
     private var mode = Mode.none, v0: Float = 0, i0 = 0, start = Params(), panStart = CGPoint.zero
     private var pinchZoom: CGFloat = 1, pinchPan = CGPoint.zero, pinchAt = CGPoint.zero
 
@@ -75,7 +84,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private func side(_ s: Source, _ p: Params) -> CGFloat {
         let g = Geometry(p, source: s.size, maxSide: 1000), c = Overlay.frame(p, Double(g.width), Double(g.height)).0
         let k = min(drawableSize.width / c.width, drawableSize.height / c.height), z: CGFloat = !active && zoom > 1.25 ? min(2.5, zoom) : 1
-        return min(3000, max(200, CGFloat(max(g.width, g.height)) * k * z * (active ? quality : 1)))
+        return min(3000, max(200, CGFloat(max(g.width, g.height)) * k * z * (active ? levels[level] : 1)))
     }
     private func fit(_ l: Layer) -> CGRect {
         let k = min(drawableSize.width / l.canvas.width, drawableSize.height / l.canvas.height) * zoom, w = l.canvas.width * k, h = l.canvas.height * k, s = contentScaleFactor
@@ -87,7 +96,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         guard let s = source, drawableSize.width > 10 else { isPaused = true; return }
         guard gate.wait(timeout: .now()) == .success else { return }
         guard let cb = GPU.shared.queue.makeCommandBuffer() else { gate.signal(); return }
-        step()
+        let dt = last == 0 || now - last > 0.1 ? 1 / 120 : now - last; last = now; step(CGFloat(dt))
         let measured = dirty, dragging = active
         if model.comparing {
             var q = Params(); let p = model.p; q.look = "goc"; q.amt = 0; q.neg = 0; q.ana = 0; q.shp = 0; q.depth = 0; q.grain = 0; q.vig = 0; q.hal = 0; q.dust = 0; q.lks = 0; q.date = false
@@ -96,7 +105,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         } else if dirty || current == nil {
             if wantFade, let c = current { previous = c; current = nil; fadeStart = now; wake(0.35) }
             wantFade = false
-            if let l = rA.encode(cb, s, model.p, maxSide: side(s, model.p), into: current) { current = l }
+            if let l = rA.encode(cb, s, model.p, maxSide: side(s, model.p), into: current, keepBases: 3) { current = l }
             dirty = false
         }
         guard let d = currentDrawable, let rp = currentRenderPassDescriptor, let e = cb.makeRenderCommandEncoder(descriptor: rp) else { cb.commit(); gate.signal(); return }
@@ -136,7 +145,14 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private func clearStrip(_ e: MTLRenderCommandEncoder) { rA.draw(e, blank, at: CGRect(x: -4, y: -4, width: drawableSize.width + 8, height: drawableSize.height + 8)) }
 
     private func done(_ ms: Double, _ dragging: Bool) {
-        if dragging { quality = ms > 11 ? max(0.5, quality - 0.08) : ms < 5 ? min(1, quality + 0.04) : quality }
+        // máy đuối thì hạ cỡ ảnh theo nấc trong lúc kéo, thả tay là về đủ nét. Mỗi nấc giữ sẵn ảnh nền nên không khựng.
+        if dragging {
+            times.append(ms); let budget = 1000 / Double(max(60, window?.screen.maximumFramesPerSecond ?? 60)) * 0.85
+            if times.count >= 6 {
+                let m = times.sorted()[times.count / 2]
+                if m > budget, level < levels.count - 1 { level += 1; times = [] } else if times.count >= 45 { if m < budget * 0.4, level > 0 { level -= 1 }; times = [] }
+            }
+        }
         // số ngày: đọc nền phía sau rồi chọn màu dễ nhìn
         if !active, model.p.date, let l = current, let s = source, !dirty {
             let ink = DateInk.measure(l, model.p, s); if ink?.key != rA.dateInk?.key { rA.dateInk = ink; rB.dateInk = ink; dirty = true; wake() }
@@ -148,17 +164,17 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     }
 
     /// Các chuyển động tự chạy: thả tay lật nốt màu, phóng ảnh.
-    private func step() {
+    private func step(_ dt: CGFloat) {
         if var f = flip, let t = f.target {
-            f.x += (t - f.x) * 0.24
+            f.x = f.s.pull(f.x, to: t, 19, dt)
             if abs(t - f.x) < 2 {
                 if f.commit, let n = coming { swap(&rA, &rB); current = n; previous = nil; coming = nil; flip = nil; let id = f.id; let q = model.params(for: id); model.p = q; model.commit(); active = false } else { cancelFlip() }
             } else { flip = f }
             wake(0.1)
         }
-        if let (z, q) = zoomTo {
-            zoom += (z - zoom) * 0.22; pan.x += (q.x - pan.x) * 0.22; pan.y += (q.y - pan.y) * 0.22
-            if abs(z - zoom) < 0.004 && abs(q.x - pan.x) < 0.5 && abs(q.y - pan.y) < 0.5 { zoom = z; pan = q; zoomTo = nil; dirty = true }
+        if var g = zoomTo {
+            zoom = g.z.pull(zoom, to: g.zoom, g.w, dt); pan.x = g.x.pull(pan.x, to: g.pan.x, g.w, dt); pan.y = g.y.pull(pan.y, to: g.pan.y, g.w, dt); zoomTo = g
+            if abs(g.zoom - zoom) < 0.003 && hypot(g.pan.x - pan.x, g.pan.y - pan.y) < 0.4 && hypot(g.x.v, g.y.v) < 12 { zoom = g.zoom; pan = g.pan; zoomTo = nil; if let s = source, let l = current, abs(side(s, model.p) - CGFloat(max(l.photo.width, l.photo.height))) > 2 { dirty = true } }
             wake(0.1)
         }
     }
@@ -177,8 +193,8 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         let d = g.translation(in: self), W = max(200, bounds.width)
         switch g.state {
         case .began:
-            let v = g.velocity(in: self), h = abs(v.x) > abs(v.y); start = model.p; panStart = pan
-            if model.tab == .spot { mode = .spot } else if model.tab == .crop { mode = .crop } else if zoom > 1.02 { mode = .pan }
+            let v = g.velocity(in: self), h = abs(v.x) > abs(v.y); close = (zoomTo?.zoom ?? zoom) > 1.02; if close { zoomTo = nil }; start = model.p; panStart = pan
+            if model.tab == .spot { mode = .spot } else if model.tab == .crop { mode = .crop } else if close { mode = .pan }
             else if model.tab == .cam || model.tab == .film { mode = h ? .flip : .amount; v0 = model.p.amt } else if model.tool != nil { mode = h ? .value : .menu; v0 = model.tool.map { model.p[keyPath: $0.key] } ?? 0; i0 = model.toolIndex } else { mode = .none }
             if flip?.target != nil { finishFlipNow() }
             g.setTranslation(.zero, in: self); if mode == .spot { place(g.location(in: self)) }
@@ -195,7 +211,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             let dir: CGFloat = d.x < 0 ? 1 : -1
             if flip == nil || flip!.dir != dir {
                 let L = model.strip, i = (model.stripIndex + Int(dir) + L.count) % L.count, id = L[i]; guard let s = source, let cb = GPU.shared.queue.makeCommandBuffer() else { return }
-                let q = model.params(for: id); rB.dateInk = nil; coming = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); cb.commit()
+                let q = model.params(for: id); rB.dateInk = nil; rB.borrow(rA); coming = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); cb.commit()
                 flip = Flip(id: id, dir: dir); model.hud = model.name(id); Haptic.tick()
             }
             flip?.x = abs(d.x) * contentScaleFactor * 1.15; wake()
@@ -206,7 +222,10 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             model.drag(v0 + Float(d.x / W) * (1 - t.lo) * 0.85); model.hud = "\(t.name)  \(Editor.text(model.p[keyPath: t.key], t.lo))"
         case .menu:
             let n = model.tools.count, i = min(n - 1, max(0, i0 + Int((d.y / 34).rounded()))); if model.menu != i { if model.menu != nil { Haptic.tick() }; model.menu = i }
-        case .pan: pan = bounded(CGPoint(x: panStart.x + d.x, y: panStart.y + d.y), zoom); wake()
+        case .pan:
+            // kéo quá mép thì nặng tay dần, thả ra bật lại
+            let q = CGPoint(x: panStart.x + d.x, y: panStart.y + d.y), b = bounded(q, zoom); func soft(_ a: CGFloat, _ m: CGFloat) -> CGFloat { let e = a - m; return m + (e < 0 ? -1 : 1) * (1 - 1 / (abs(e) * 0.55 / 260 + 1)) * 260 }
+            pan = CGPoint(x: soft(q.x, b.x), y: soft(q.y, b.y)); wake()
         case .spot: place(g.location(in: self))
         case .crop:
             guard let s = source else { return }; let r = model.photoRect, q = Geometry(start, source: s.size, maxSide: 1000)
@@ -221,16 +240,21 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         case .flip:
             if var f = flip {
                 let far = abs(d.x) > W * 0.3, fast = v.x * -f.dir > 350; f.commit = ok && (far || fast) && v.x * -f.dir > -200
-                f.target = f.commit ? drawableSize.width + 2 : 0; flip = f; if f.commit { Haptic.tap() }; wake(0.5)
+                f.target = f.commit ? drawableSize.width + 2 : 0; f.s.v = v.x * -f.dir * contentScaleFactor; flip = f; if f.commit { Haptic.tap() }; wake(0.5)
             }
         case .menu: if let i = model.menu, model.tools.indices.contains(i) { model.pick(model.tools[i]); Haptic.tap() }; model.menu = nil
         case .amount, .value, .spot, .crop: model.commit()
-        case .pan, .none: break
+        case .pan:
+            // thả tay ảnh còn trôi tiếp theo đà
+            var g = Glide(zoom: zoom, pan: bounded(CGPoint(x: pan.x + v.x * 0.2, y: pan.y + v.y * 0.2), zoom), w: 6); g.x.v = v.x; g.y.v = v.y
+            if hypot(bounded(pan, zoom).x - pan.x, bounded(pan, zoom).y - pan.y) > 0.5 { g.w = 14 }
+            zoomTo = g; wake(0.5)
+        case .none: break
         }
         mode = .none; active = false; clearHud()
     }
     /// Vuốt liên tiếp: chốt ngay lần lật trước để không phải chờ.
-    private func finishFlipNow() { if var f = flip, f.target != nil { f.x = f.target!; flip = f; step() } }
+    private func finishFlipNow() { if var f = flip, f.target != nil { f.x = f.target!; f.s.v = 0; flip = f; step(0) } }
     private func clearHud() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in if self?.mode == Mode.none { self?.model.hud = nil } } }
 
     private func place(_ q: CGPoint) {
@@ -253,7 +277,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         }
         if g.state == .ended || g.state == .cancelled {
             active = false
-            if model.tab == .spot || model.tab == .crop { model.commit(); clearHud() } else { let z = zoom < 1.05 ? 1 : min(6, zoom); zoomTo = (z, z == 1 ? .zero : bounded(pan, z)); wake() }
+            if model.tab == .spot || model.tab == .crop { model.commit(); clearHud() } else { let z = zoom < 1.05 ? 1 : min(6, zoom); zoomTo = Glide(zoom: z, pan: z == 1 ? .zero : bounded(pan, z)); wake() }
         }
     }
 
@@ -268,7 +292,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     @objc private func onDouble(_ g: UITapGestureRecognizer) {
         guard model.hasPhoto else { return }; Haptic.tap()
         if model.tab == .crop { model.edit { $0.cz = 1; $0.cx = 0; $0.cy = 0; $0.ang = 0 }; return }
-        if zoom > 1.02 { zoomTo = (1, .zero) } else { let q = g.location(in: self); zoomTo = (2.6, bounded(CGPoint(x: -(q.x - bounds.midX) * 1.6, y: -(q.y - bounds.midY) * 1.6), 2.6)) }
+        if zoom > 1.02 { zoomTo = Glide(zoom: 1, pan: .zero) } else { let q = g.location(in: self); zoomTo = Glide(zoom: 2.6, pan: bounded(CGPoint(x: -(q.x - bounds.midX) * 1.6, y: -(q.y - bounds.midY) * 1.6), 2.6)) }
         wake(0.6)
     }
     @objc private func onTwoTap() { if model.busy == nil { model.undo() } }

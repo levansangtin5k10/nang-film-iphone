@@ -22,8 +22,24 @@ static float2 aff(float2 p, float a, float b, float c, float d, float tx, float 
     return float2(a * p.x + c * p.y + tx, b * p.x + d * p.y + ty);
 }
 
+/// Nội suy Catmull-Rom: ảnh thu nhỏ, xoay hay phóng đều căng nét hơn nội suy thẳng.
+static float3 crisp(texture2d<float> t, float2 uv, float lod) {
+    uint n = uint(lod); float2 z = float2(t.get_width(n), t.get_height(n)), x = uv * z, c = floor(x - .5) + .5, f = x - c;
+    float2 w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f), w12 = w1 + w2;
+    float2 a = (c - 1.) / z, b = (c + w2 / w12) / z, d = (c + 2.) / z; constexpr sampler s(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::nearest);
+#define T(X, Y) t.sample(s, float2(X, Y), level(lod)).rgb
+    float3 o = T(b.x, b.y) * w12.x * w12.y + (T(a.x, b.y) * w0.x + T(d.x, b.y) * w3.x) * w12.y + (T(b.x, a.y) * w0.y + T(b.x, d.y) * w3.y) * w12.x
+             + (T(a.x, a.y) * w0.x + T(d.x, a.y) * w3.x) * w0.y + (T(a.x, d.y) * w0.x + T(d.x, d.y) * w3.x) * w3.y;
+#undef T
+    return max(o, 0.);
+}
+
 fragment float4 geoFS(VOut in [[stage_in]], constant GeoU &g [[buffer(0)]], texture2d<float> src [[texture(0)]]) {
-    return float4(src.sample(linMip, aff(in.uv, g.a, g.b, g.c, g.d, g.tx, g.ty)).rgb, 1.);
+    float2 p = aff(in.uv, g.a, g.b, g.c, g.d, g.tx, g.ty);
+    float l = max(0., src.calculate_unclamped_lod(linMip, p) - .25), top = float(src.get_num_mip_levels() - 1); l = min(l, top);
+    float n = floor(l), f = l - n; float3 o = crisp(src, p, n);
+    if (f > .01 && n < top) o = mix(o, crisp(src, p, n + 1.), f);
+    return float4(o, 1.);
 }
 
 // ---- Nền sáng cục bộ (lưới song phương), tính một lần cho mỗi khung ảnh ----
