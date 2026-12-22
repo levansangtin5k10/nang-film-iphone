@@ -51,7 +51,8 @@ final class Editor {
     @ObservationIgnored private(set) var source: Source?
     @ObservationIgnored private var loadID = 0
 
-    private(set) var cam = "nang", look = "amban"
+    private(set) var cam = "nang"
+    private(set) var look = "amban"
     private(set) var rev = 0                          // tăng khi một chỉnh sửa đã chốt
     private(set) var canUndo = false
     var tab: Tab = .cam { didSet { if tab != oldValue { stage?.tabChanged() } } }
@@ -63,7 +64,10 @@ final class Editor {
     var busy: String?
     var toast: String?
     var comparing = false
-    var hasPhoto = false, isSample = false, isRaw = false, hasPerson = false
+    var hasPhoto = false
+    var isSample = false
+    var isRaw = false
+    var hasPerson = false
     var suggested = ""
     var thumbs: [String: UIImage] = [:]
     var saved: URL?

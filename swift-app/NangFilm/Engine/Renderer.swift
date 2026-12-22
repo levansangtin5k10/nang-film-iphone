@@ -34,7 +34,8 @@ final class GPU: @unchecked Sendable {
     static let displayFormat: MTLPixelFormat = .bgr10a2Unorm
 
     init() {
-        device = MTLCreateSystemDefaultDevice()!
+        let device = MTLCreateSystemDefaultDevice()!
+        self.device = device
         queue = device.makeCommandQueue()!
         let lib = try! GPU.librarySource.map { try device.makeLibrary(source: $0, options: nil) } ?? device.makeDefaultLibrary()!
         let vs = lib.makeFunction(name: "fullVS")
