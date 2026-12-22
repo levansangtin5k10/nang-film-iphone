@@ -15,7 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Biên dịch lõi ảnh
-        run: swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/main.swift -o /tmp/render 2>&1 | grep -v warning: | head -80; test -x /tmp/render
+        run: |
+          swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
+          test -x /tmp/render
       - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
         run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
       - name: Dựng ảnh
@@ -23,8 +25,8 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: mau, path: /tmp/ra, retention-days: 1, if-no-files-found: ignore }
-  app:
-    name: App và màn hình
+  ipa:
+    name: Đóng gói
     runs-on: macos-15
     timeout-minutes: 40
     steps:
@@ -36,6 +38,12 @@ jobs:
           mkdir -p /tmp/ipa/Payload && cp -R /tmp/dd/Build/Products/Release-iphoneos/NangFilm.app /tmp/ipa/Payload/ && cd /tmp/ipa && zip -qry NangFilm-Swift.ipa Payload && ls -lh *.ipa
       - uses: actions/upload-artifact@v4
         with: { name: ipa, path: /tmp/ipa/NangFilm-Swift.ipa, retention-days: 7 }
+  man:
+    name: iPhone giả lập
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
       - name: Chạy trên iPhone giả lập
         run: |
           xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1 || { grep error: /tmp/sim.log | sort -u | head; exit 1; }
