@@ -244,6 +244,8 @@ enum Auto {
         let s = src.scene, m = mood(s), L = recipes(m), r = L[turn % L.count]
         light(&p, s); p.warm = p.aw
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
+        // chân trời hoàng hôn giữ màu cam, film không đẩy sang vàng chanh
+        if m == .golden { if p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 } } else if p.qs[1] == -0.1 && p.qs[2] == -0.3 { p.qs[1] = 0; p.qs[2] = 0 }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg
         // thân máy sạch: chỉ giữ quầng sáng và hạt mịn, bỏ bụi, viền màu, đèn chớp
         p.ana = 0.35; p.dust = 0.04; p.fringe = 0; p.flash = 0; p.fe = 0; p.pr = 0; p.fd = 0; p.push = 0; p.deep = 0; p.leak = 0; p.lks = 0

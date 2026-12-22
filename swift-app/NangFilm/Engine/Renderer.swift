@@ -104,7 +104,7 @@ struct LayU { var cx, cy, cw, ch, px, py, pw, ph, pr, pg, pb, alpha, hasTop, has
 /// Tính một ảnh theo bộ thông số. Mỗi Renderer giữ bộ nhớ đệm riêng; dùng trên một luồng.
 final class Renderer {
     let gpu = GPU.shared
-    private struct Base { var geo: Geometry, src: UUID, focus: Params.Focus?, raw, tex, grid, tight, wide: MTLTexture, lent = false }     // lent: đang dùng chung với Renderer khác, không được ghi đè
+    private struct Base { var geo: Geometry, src: UUID, focus: Params.Focus?, raw, tex, grid, tight, wide: MTLTexture, rough: Bool, lent = false }     // lent: đang dùng chung với Renderer khác, không được ghi đè
     private var bases: [Base] = []
     private var lut: MTLTexture?, lutKey: Params.LutKey?
     private var face: MTLTexture?, faceKey: [[Float]]?, faceSrc: UUID?
@@ -114,6 +114,8 @@ final class Renderer {
     private lazy var white: MTLTexture = gpu.r8([255], 1, 1)!
     /// Màu số ngày in, đo lại sau mỗi lần dựng để luôn đọc được trên nền ảnh.
     var dateInk: DateInk?
+    /// Đang kéo tay: phần phông mờ tính ở nửa cỡ cho kịp màn hình, buông tay thì dựng lại đủ nét.
+    var rough = false
     var plainFX = false                      // ảnh thu nhỏ: bỏ hạt và bụi
 
     /// Mượn ảnh nền đã tính của Renderer kia, để lật sang màu mới không phải dựng lại từ đầu.
@@ -134,7 +136,7 @@ final class Renderer {
 
     private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ fo: Params.Focus?, keep: Int) -> Base? {
         let id = s.id
-        if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus == fo }) { let b = bases.remove(at: i); bases.append(b); return b }
+        if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus == fo && (rough || !$0.rough) }) { let b = bases.remove(at: i); bases.append(b); return b }
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
         func geom(_ t: MTLTexture) { gpu.pass(cb, gpu.geo, to: t) { e in
             e.setFragmentBytes(&u, length: 24, index: 0); e.setFragmentTexture(s.texture, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) } }
@@ -151,7 +153,9 @@ final class Renderer {
               let grid = same(old?.grid, tw, 576) ?? gpu.texture(tw, 576, .r16Float, usage: [.shaderRead, .shaderWrite]),
               let small = temp("small", hw, hh), let br = temp("br", hw, hh), let tmp = temp("tmp", hw, hh),
               let tight = same(old?.tight, hw, hh) ?? gpu.texture(hw, hh), let wide = same(old?.wide, hw, hh) ?? gpu.texture(hw, hh) else { return nil }
-        if !identity { geom(raw) }
+        // kéo thước độ xóa: khung hình không đổi nên ảnh nền còn nguyên, khỏi dựng lại
+        let kept = old.map { $0.src == id && $0.geo == g && $0.raw === raw } ?? false
+        if !identity && !kept { geom(raw) }
         geom(thumb)
         var tex = raw
         if let fo {
@@ -178,19 +182,20 @@ final class Renderer {
             }
         }
         blur(br, tight, mn * 0.011); blur(br, wide, mn * 0.042)
-        let b = Base(geo: g, src: id, focus: fo, raw: raw, tex: tex, grid: grid, tight: tight, wide: wide)
+        let b = Base(geo: g, src: id, focus: fo, raw: raw, tex: tex, grid: grid, tight: tight, wide: wide, rough: rough && fo != nil)
         bases.append(b); return b
     }
 
-    private struct Defocus { let w, h: Int, coc, back, lens, fill: MTLTexture }
+    private struct Defocus { let w, h: Int, rough: Bool, coc, back, lens, fill: MTLTexture }
     private var work: Defocus?, spots: [SIMD4<Float>] = [], spotsOf = 0
     /// Làm mờ phông. Trả về ảnh cùng cỡ với `raw`.
     private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?) -> MTLTexture? {
         let sub = s.focusSubject(), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
         let k = min(1, 2400 / Double(max(g.width, g.height))), w = max(8, Int(Double(g.width) * k)), h = max(8, Int(Double(g.height) * k))
-        if work == nil || work!.w != w || work!.h != h {
-            guard let c = gpu.texture(w, h), let b = gpu.texture(w, h, mips: true), let l = gpu.texture(w, h), let q = gpu.texture(w, h) else { return nil }
-            work = Defocus(w: w, h: h, coc: c, back: b, lens: l, fill: q)
+        if work == nil || work!.w != w || work!.h != h || work!.rough != rough {
+            let n = rough ? 2 : 1
+            guard let c = gpu.texture(w, h), let b = gpu.texture(w, h, mips: true), let l = gpu.texture(w / n, h / n), let q = gpu.texture(w / n, h / n) else { return nil }
+            work = Defocus(w: w, h: h, rough: rough, coc: c, back: b, lens: l, fill: q)
         }
         guard let t = work, let out = spare ?? gpu.texture(g.width, g.height) else { return nil }
         // chưa thấy chủ thể thì lấy nét ở giữa ảnh

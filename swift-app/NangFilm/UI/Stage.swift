@@ -105,6 +105,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         } else if dirty || current == nil {
             if wantFade, let c = current { previous = c; current = nil; fadeStart = now; wake(0.35) }
             wantFade = false
+            rA.rough = active
             if let l = rA.encode(cb, s, model.p, maxSide: side(s, model.p), into: current, keepBases: 3) { current = l }
             dirty = false
         }
