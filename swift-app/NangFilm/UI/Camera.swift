@@ -110,7 +110,7 @@ final class Finder: MTKView, MTKViewDelegate {
             e.endEncoding()
         }
         cb.present(d); let g = gate, hold = Hold(b: b, s: s)
-        cb.addCompletedHandler { _ in withExtendedLifetime(hold) { g.signal() } }
+        cb.addCompletedHandler { _ in withExtendedLifetime(hold) {}; g.signal() }
         cb.commit()
     }
     private struct Hold: @unchecked Sendable { let b: CVPixelBuffer?, s: Source }
