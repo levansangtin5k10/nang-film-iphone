@@ -34,7 +34,7 @@ for i in range(1, 7):
     for n in ('danglong0', 'pho0', 'neon0', 'cho0'):
         if os.path.exists(f'{a}/{n}.jpg'): J.append({'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ong{i}.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.75, bl=i)})
 # mở khẩu hết cỡ, và lấy nét vào vật ở xa để vật gần mờ phía trước
-for n, p in (('pho0', dict(bo=1, bl=1)), ('dem0', dict(bo=.9, bl=1)), ('dem0', dict(bo=.8, bl=0)), ('danglong0', dict(bo=1, bl=0)), ('raw1', dict(bo=.8, bx=.5, by=.35)), ('raw4', dict(bo=.8)), ('chandung0', dict(bo=.8, bl=2)), ('hoa1', dict(bo=.8, bl=2, bx=.45, by=.45)), ('hoa0', dict(bo=.8, bl=1)), ('hoa1', dict(bo=.75, bl=0)), ('pho1', dict(bo=.8, bx=.5, by=.6)), ('caphe0', dict(bo=1))):
+for n, p in (('pho0', dict(bo=1, bl=1)), ('dem0', dict(bo=.9, bl=1)), ('dem0', dict(bo=.8, bl=0)), ('danglong0', dict(bo=1, bl=0)), ('raw1', dict(bo=.8, bx=.5, by=.35)), ('raw4', dict(bo=.8)), ('caphe1', dict(bo=.75, bl=3)), ('pho0', dict(bo=.8, bl=0, bx=.5, by=.6)), ('chandung0', dict(bo=.8, bl=2)), ('hoa1', dict(bo=.8, bl=2, bx=.45, by=.45)), ('hoa0', dict(bo=.8, bl=1)), ('hoa1', dict(bo=.75, bl=0)), ('pho1', dict(bo=.8, bx=.5, by=.6)), ('caphe0', dict(bo=1))):
     f = next((f'{a}/{n}{e}' for e in ('.jpg', '.dng', '.nef', '.cr2', '.arw') if os.path.exists(f'{a}/{n}{e}')), None)
     if f: J.append({'in': f, 'out': f"{o}/{n}_mok{p.get('bl', 9)}.png", 'look': 'goc', 'scene': True, 'p': dict(goc, **p), **({'matte': f'{o}/{n}_matte.png'} if n.startswith('hoa') else {})})
 for f in sorted(os.listdir(a)):
