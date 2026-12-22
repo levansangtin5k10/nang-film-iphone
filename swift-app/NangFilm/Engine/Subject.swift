@@ -75,9 +75,9 @@ final class Subject: @unchecked Sendable {
         let K = Near.box(top.map { Subject.ramp(0.62, 0.95, $0) }, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
         var pick: [(i: Int, p: Float)] = []
         if w > rim * 3 && h > rim * 3 { for y in rim..<(h - rim) { for x in rim..<(w - rim) {
-            let i = y * w + x, bright = Subject.ramp(0.66, 0.95, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
-            if bright * dark < 0.08 { continue }
-            let p = bright * dark * pop(i); if p > 0.08 { pick.append((i, p)) }
+            let i = y * w + x, bright = Subject.ramp(0.6, 0.95, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
+            if bright * dark < 0.05 { continue }
+            let p = bright * dark * pop(i); if p > 0.05 { pick.append((i, p)) }
         } } }
         pick.sort { $0.p > $1.p }
         // mỗi vùng nhỏ chỉ giữ một đèn sáng nhất
@@ -87,7 +87,7 @@ final class Subject: @unchecked Sendable {
             for v in max(0, y - gap)...min(h - 1, y + gap) { for u in max(0, x - gap)...min(w - 1, x + gap) where (u - x) * (u - x) + (v - y) * (v - y) <= gap * gap { used[v * w + u] = true } }
             let c = SIMD3<Float>(R[q.i] / k, G[q.i] / k, B[q.i] / k)
             bulbs.append(Bulb(x: (Float(x) + 0.5) / Float(w), y: (Float(y) + 0.5) / Float(h), color: SIMD3<Float>(powf(c.x, 3.2), powf(c.y, 3.2), powf(c.z, 3.2)), power: q.p))
-            if bulbs.count >= 260 { break }
+            if bulbs.count >= 400 { break }
         }
     }
     private static func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
@@ -207,6 +207,12 @@ final class Subject: @unchecked Sendable {
         }
         guard let d = Near.read(cg, gray, g.w, g.h) else { return }
         depthPx = d; dw = g.w; dh = g.h; depth = GPU.shared.r8(d.map { UInt8($0 * 255) }, dw, dh)
+    }
+    /// Vật gần nhất phía trước điểm nét mờ tới đâu (0...1), 0 là không có gì đứng trước.
+    func front(_ d0: Float) -> Float {
+        if depthPx.isEmpty { return 0 }
+        var v: [Float] = []; for i in stride(from: 0, to: depthPx.count, by: 37) { v.append(depthPx[i]) }
+        v.sort(); return max(0, min(1, (v[v.count * 995 / 1000] - d0 - 0.06) / 0.5))
     }
     /// Không rõ chủ thể: lấy nét vào vật gần ở giữa ảnh.
     var middle: Float {

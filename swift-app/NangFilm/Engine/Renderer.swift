@@ -33,7 +33,7 @@ final class Layer {
 final class GPU: @unchecked Sendable {
     static let shared = GPU()
     let device: MTLDevice, queue: MTLCommandQueue
-    let geo, bright, blur, color, layer8, layer16, coc, back, lens, fill, focus, bulb: MTLRenderPipelineState
+    let geo, bright, blur, color, layer8, layer16, coc, back, lens, fill, focus, bulb, frontSrc, front: MTLRenderPipelineState
     let grid: MTLComputePipelineState
     static var librarySource: String?      // công cụ thử trên máy Mac nạp thẳng mã shader
     static let displayFormat: MTLPixelFormat = .bgr10a2Unorm
@@ -59,7 +59,7 @@ final class GPU: @unchecked Sendable {
         geo = pipe("geoFS", .rgba16Float); bright = pipe("brightFS", .rgba16Float); blur = pipe("blurFS", .rgba16Float)
         color = pipe("colorFS", .rgba16Float)
         layer8 = pipe("layerFS", GPU.displayFormat, blend: true); layer16 = pipe("layerFS", .rgba16Float, blend: true)
-        coc = pipe("cocFS", .rgba16Float); back = pipe("backFS", .rgba16Float); lens = pipe("lensFS", .rgba16Float); fill = pipe("fillFS", .rgba16Float); focus = pipe("focusFS", .rgba16Float); bulb = pipe("bulbFS", .rgba16Float, add: "bulbVS")
+        coc = pipe("cocFS", .rgba16Float); back = pipe("backFS", .rgba16Float); lens = pipe("lensFS", .rgba16Float); fill = pipe("fillFS", .rgba16Float); focus = pipe("focusFS", .rgba16Float); bulb = pipe("bulbFS", .rgba16Float, add: "bulbVS"); frontSrc = pipe("frontSrcFS", .rgba16Float); front = pipe("frontFS", .rgba16Float)
         grid = try! device.makeComputePipelineState(function: lib.makeFunction(name: "gridCS")!)
     }
 
@@ -202,12 +202,13 @@ final class Renderer {
         let at = point ? g.fromSource(CGFloat(f.bx), CGFloat(f.by)) : CGPoint(x: 0.5, y: 0.5)
         let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? sub.middle
         let lens = Lens.at(f.bl); if spots.isEmpty || spotsOf != f.bl { spots = lens.samples(); spotsOf = f.bl }
+        let ahead = sub.front(d0)
         // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
         let zoom = Double(max(1, min(3, 1 / max(g.span.width, g.span.height))))
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
-        let R: Float = Float(Double(min(w, h)) * 0.05 * zoom) * powf(f.bo, 1.3) * lens.size, hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil ? 0 : 1, foot: Float = m?.foot ?? 2
+        let R: Float = Float(Double(min(w, h)) * 0.085 * zoom) * f.bo * f.bo * lens.size, hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil ? 0 : 1, foot: Float = m?.foot ?? 2
         u += [Float(w), Float(h), R, f.boh * lens.glow, hasM, hasD, d0, foot]
-        u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye]
+        u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, !sub.bulbs.isEmpty && f.boh > 0.01 ? 1 : 0]
         func go(_ p: MTLRenderPipelineState, _ to: MTLTexture, _ T: [MTLTexture]) {
             gpu.pass(cb, p, to: to) { e in
                 e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentBytes(spots, length: spots.count * 16, index: 1); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }
@@ -223,8 +224,8 @@ final class Renderer {
             let rim = lens.outline.map { SIMD2<Float>(Float($0.x), Float($0.y)) }
             var B: [SIMD4<Float>] = []
             for b in sub.bulbs {
-                let q = g.fromSource(CGFloat(b.x), CGFloat(b.y)), c = b.color * (b.power * 1.5 * f.boh * lens.bulb)
-                B.append(SIMD4<Float>(Float(q.x), Float(q.y), lens.rim, 0)); B.append(SIMD4<Float>(c.x, c.y, c.z, 0))
+                let q = g.fromSource(CGFloat(b.x), CGFloat(b.y)), c = b.color * (b.power * 1.8 * f.boh * lens.bulb)
+                B.append(SIMD4<Float>(Float(q.x), Float(q.y), lens.edging, lens.core)); B.append(SIMD4<Float>(c.x, c.y, c.z, 0))
             }
             if let buf = gpu.device.makeBuffer(bytes: B, length: B.count * 16, options: .storageModeShared) {
                 gpu.pass(cb, gpu.bulb, to: t.fill, keep: true) { e in
@@ -234,7 +235,12 @@ final class Renderer {
                 }
             }
         }
-        go(gpu.focus, out, [raw, t.coc, t.back, t.fill])
+        var fore = white
+        if ahead > 0.02, let a = gpu.texture(max(8, w / 2), max(8, h / 2), mips: true), let b = gpu.texture(max(8, w / 2), max(8, h / 2)) {
+            go(gpu.frontSrc, a, [raw, t.coc]); if let e = cb.makeBlitCommandEncoder() { e.generateMipmaps(for: a); e.endEncoding() }
+            go(gpu.front, b, [a, t.coc, sub.depth ?? white]); fore = b
+        }
+        go(gpu.focus, out, [raw, t.coc, t.back, t.fill, fore])
         return out
     }
 
