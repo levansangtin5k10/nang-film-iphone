@@ -243,6 +243,7 @@ enum Auto {
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
         let s = src.scene, m = mood(s), L = recipes(m), r = L[turn % L.count]
         light(&p, s); p.warm = p.aw
+        if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg
         // thân máy sạch: chỉ giữ quầng sáng và hạt mịn, bỏ bụi, viền màu, đèn chớp
         p.ana = 0.35; p.dust = 0.04; p.fringe = 0; p.flash = 0; p.fe = 0; p.pr = 0; p.fd = 0; p.push = 0; p.deep = 0; p.leak = 0; p.lks = 0
@@ -262,9 +263,11 @@ enum Auto {
                 let f = t.floats(); var Y = 0.0, C = 0.0, W = 0.0, n = 0.0
                 for i in stride(from: 0, to: f.w * f.h * 4, by: 12) { let r = Double(f.px[i]), g = Double(f.px[i + 1]), b = Double(f.px[i + 2]), l = 0.2126 * r + 0.7152 * g + 0.0722 * b; Y += l; C += max(r, g, b) - min(r, g, b); if l > 0.93 { W += 1 }; n += 1 }
                 Y /= n; C /= n; W /= n
-                let e = st(goal, Y); p.exp = lim(Double(p.exp) + max(-0.22, min(0.25, e * 0.45)), -0.55, m == .night ? 0.4 : 0.6)
+                let e = m == .golden && Y > goal ? min(0, st(0.56, Y)) : st(goal, Y);     // hoàng hôn rực thì giữ nguyên độ rực
+                 p.exp = lim(Double(p.exp) + max(-0.22, min(0.25, e * 0.45)), -0.55, m == .night ? 0.4 : 0.6)
                 if W > 0.03 { p.hi = max(-0.6, p.hi - Float(min(0.2, W * 1.5))) }
-                if C > 0.3 { p.sat = max(-0.3, p.sat - Float(C - 0.3)) } else if C < 0.12 && m != .grey { p.sat = min(0.2, p.sat + Float(0.12 - C)) }
+                let rich = m == .golden ? 0.46 : 0.3
+                if C > rich { p.sat = max(-0.3, p.sat - Float(C - rich)) } else if C < 0.12 && m != .grey { p.sat = min(0.2, p.sat + Float(0.12 - C)) }
             }
         }
     }
