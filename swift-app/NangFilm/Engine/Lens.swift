@@ -17,7 +17,7 @@ struct Lens: Identifiable {
     static let all: [Lens] = [
         Lens(id: 0, name: "Tròn mềm", shape: .disc, eye: 0.5, glow: 0.6, bulb: 0.55, core: 0.6, edging: 0.12),
         Lens(id: 1, name: "Bong bóng", shape: .disc, rim: 0.8, eye: 0.35, glow: 0.12, size: 1.3, bulb: 0.95, core: 0.27, edging: 0.7),
-        Lens(id: 2, name: "Xoáy", shape: .disc, rim: 0.3, eye: 1.05, glow: 0.3, size: 1.15, bulb: 0.85, core: 0.42, edging: 0.35),
+        Lens(id: 2, name: "Xoáy", shape: .disc, rim: 0.3, eye: 1.5, glow: 0.3, size: 1.3, bulb: 0.85, core: 0.42, edging: 0.35),
         Lens(id: 3, name: "Điện ảnh", shape: .disc, wide: 0.56, rim: 0.3, eye: 0, glow: 0.4, size: 1.3, bulb: 0.85, core: 0.5, edging: 0.3),
         Lens(id: 4, name: "Lục giác", shape: .hexagon, rim: 0.4, eye: 0, glow: 0.3, size: 1.15, bulb: 0.85, core: 0.45, edging: 0.35),
         Lens(id: 5, name: "Trái tim", shape: .heart, eye: 0, glow: 0.4, size: 1.25, bulb: 1, core: 0.7, edging: 0.2),
@@ -48,7 +48,7 @@ struct Lens: Identifiable {
     /// Các điểm lấy mẫu rải đều trong hình đốm: xy là vị trí, z là trọng số.
     /// Ảnh của một ngọn đèn là hình các điểm này lật ngược lại, nên đảo dấu từ đầu.
     func samples() -> [SIMD4<Float>] {
-        let n = shape == .disc ? 140 : 200
+        let n = shape == .disc && eye < 1 ? 140 : 200
         return (0..<n).map { (i: Int) -> SIMD4<Float> in
             let f = Float(i) + 0.5, t = (f * 2.39996).truncatingRemainder(dividingBy: 2 * .pi), r = sqrt(f / Float(n)), e = edge(t), p = point(t) * r
             let ring: Float = max(0, min(1, (r - 0.72) / 0.2)), k: Float = e * e * (1 + rim * ring)
