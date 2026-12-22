@@ -72,6 +72,7 @@ final class Editor {
     var hasPerson = false
     var suggested = ""
     var thumbs: [String: UIImage] = [:]
+    var plain: UIImage?                               // ảnh gốc thu nhỏ, hiện tạm khi ô màu chưa dựng xong
     var saved: URL?
     var photoRect = CGRect.zero                       // chỗ của ảnh trên màn hình, đơn vị point
     var format = Photo.Format(rawValue: UserDefaults.standard.string(forKey: "format") ?? "") ?? .heic { didSet { UserDefaults.standard.set(format.rawValue, forKey: "format") } }
@@ -218,13 +219,14 @@ final class Editor {
         Task {
             let q = await Task.detached(priority: .userInitiated) { var r = old; Auto.beauty(&r, s, Renderer(), turn: n); return r }.value
             busy = nil; guard s === source else { return }
-            p = q; Haptic.done(); commit(fade: true); flash("Màu \(Catalog.look(q.look).n). Chạm lần nữa để thử kiểu khác.")
+            p = q; if tab == .cam { tab = .film }; Haptic.done(); commit(fade: true); flash("Màu \(Catalog.look(q.look).n). Chạm lần nữa để thử kiểu khác.")
         }
     }
 
     private func makeThumbs(_ s: Source, _ base: Params, _ id: Int) {
-        thumbs = [:]
+        thumbs = [:]; plain = nil
         Task.detached(priority: .utility) {
+            if let g = Photo.cgImage(s.texture, maxSide: 180) { let u = UIImage(cgImage: g); await MainActor.run { if id == self.loadID { self.plain = u } } }
             let r = Renderer(); r.plainFX = true; var batch: [String: UIImage] = [:]
             let jobs: [(String, Params)] = Catalog.cams.map { c in var q = base; q.use(camera: c); return ("c" + c.id, q) } + Catalog.looks.map { l in var q = base; q.use(look: l); return ("l" + l.id, q) }
             for (i, j) in jobs.enumerated() {

@@ -454,6 +454,13 @@ fragment float4 frontFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], 
     return s;
 }
 
+/// Trộn thêm các điểm lấy mẫu bên cạnh, mép vật mờ phía trước không còn gợn vân.
+fragment float4 frontFillFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]]) {
+    float2 z = float2(u.zx, u.zy); float r = max(2., u.R * u.front * .22); float4 s = t.sample(lin, in.uv); float k = 1.;
+    for (int i = 0; i < 26; i++) { float q = (float(i) + .5) / 26., w = 1. - .6 * q; s += t.sample(lin, in.uv + gold(float(i) + .5, .7) * sqrt(q) * r / z) * w; k += w; }
+    return s / k;
+}
+
 // Vẽ từng ngọn đèn theo hình của ống kính
 struct BulbOut { float4 pos [[position]]; float2 uv, at, eye; float3 c; float edge, rim, core, k; };
 vertex BulbOut bulbVS(uint v [[vertex_id]], uint n [[instance_id]], constant FocusU &u [[buffer(0)]], constant float2 *O [[buffer(1)]], constant float4 *B [[buffer(2)]], texture2d<float> coc [[texture(0)]]) {

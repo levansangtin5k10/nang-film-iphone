@@ -154,7 +154,8 @@ struct Coach: View {
         VStack(alignment: .leading, spacing: 15) {
             ForEach(rows, id: \.1) { r in HStack(spacing: 13) { Image(systemName: r.0).font(.system(size: 18, weight: .medium)).frame(width: 28).foregroundStyle(Theme.sun); Text(r.1).font(.system(size: 15.5, weight: .medium)) } }
             Button(action: done) { Text("Bắt đầu").font(.system(size: 16, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 44).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) }.padding(.top, 5)
-        }.padding(20).frame(width: 306).background(Theme.bg.opacity(0.94), in: RoundedRectangle(cornerRadius: 22))
+        }.padding(20).frame(width: 306).background(Theme.bg.opacity(0.96), in: RoundedRectangle(cornerRadius: 22)).overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(Theme.ink.opacity(0.14), lineWidth: 1) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.bg.opacity(0.6))
     }
 }
 

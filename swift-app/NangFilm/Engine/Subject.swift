@@ -30,11 +30,11 @@ final class Subject: @unchecked Sendable {
     private static let human = 100            // số từ 100 trở lên là người trong "folk"
     private var person: [Float]?, guide: (px: [UInt8], w: Int, h: Int)?
     private var mattes: [[Int]: Matte] = [:]
-    private let lock = NSLock(), source: MTLTexture
+    private let lock = NSLock(), source: MTLTexture, face: CGRect?      // mặt lớn nhất trong ảnh
     var hasSubject: Bool { !auto.isEmpty || person != nil }
 
     init(_ s: Source) {
-        source = s.texture; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side); findBulbs()
+        source = s.texture; face = s.scene.faces.map(\.box).max { $0.height < $1.height }; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side); findBulbs()
         if let cg = Photo.cgImage(s.texture, maxSide: 2048) {
             if depth == nil { guess(cg) }
             let h = VNImageRequestHandler(cgImage: cg, options: [:]), q = VNGenerateForegroundInstanceMaskRequest()
@@ -217,6 +217,11 @@ final class Subject: @unchecked Sendable {
     /// Không rõ chủ thể: lấy nét vào vật gần ở giữa ảnh.
     var middle: Float {
         var v: [Float] = []
+        // không tách được người nhưng thấy mặt: lấy nét vào mặt lớn nhất
+        if let f = face, f.height > 0.06 {
+            for y in stride(from: 0.3, to: 0.7, by: 0.05) { for x in stride(from: 0.3, to: 0.7, by: 0.05) { v.append(depth(at: CGPoint(x: f.minX + f.width * x, y: f.minY + f.height * y))) } }
+            v.sort(); return v[v.count / 2]
+        }
         for y in stride(from: 0.38, to: 0.68, by: 0.01) { for x in stride(from: 0.36, to: 0.64, by: 0.01) { v.append(depth(at: CGPoint(x: x, y: y))) } }
         v.sort(); return v[v.count * 3 / 4]
     }

@@ -28,7 +28,12 @@ final class Tay: XCTestCase {
     }
     private func press(_ label: String) {
         let b = app.buttons[label].firstMatch
-        if !b.waitForExistence(timeout: 6) { note("LOI: không thấy nút \(label)"); return }
+        // ô nằm ngoài dải chưa được dựng: vuốt dải ô màu tới khi thấy
+        if !b.waitForExistence(timeout: 3) {
+            let row = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+            for i in 0..<16 where !b.exists { let d: CGFloat = i < 8 ? -190 : 190; row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0))) }
+        }
+        if !b.exists { note("LOI: không thấy nút \(label)"); return }
         if !b.isHittable {
             // nút nằm ngoài màn hình: vuốt dải chứa nó
             let row = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: b.frame.midY))
@@ -37,7 +42,7 @@ final class Tay: XCTestCase {
                 row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0)))
             }
         }
-        b.tap()
+        if b.isHittable { b.tap() } else { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
     }
     private func start(_ photo: String?) {
         app.terminate(); app.launchEnvironment = photo.map { ["NF_PHOTO": $0] } ?? [:]

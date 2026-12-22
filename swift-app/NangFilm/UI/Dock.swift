@@ -42,13 +42,13 @@ struct TabStrip: View {
 struct LookPanel: View {
     @Environment(Editor.self) private var m
     var body: some View {
-        let film = m.tab == .film, sel = film ? m.look : m.cam, ids = m.strip
+        let film = m.tab == .film, sel = film ? m.look : Catalog.cam(m.cam)?.s.look == m.look ? m.cam : "", ids = m.strip
         VStack(spacing: 6) {
             ScrollViewReader { sv in
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 9) {
                         ForEach(ids, id: \.self) { id in
-                            Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], on: id == sel, hint: !film && id == m.suggested) }.buttonStyle(.plain).id(id)
+                            Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], wait: m.plain, on: id == sel, hint: !film && id == m.suggested) }.buttonStyle(.plain).id(id)
                         }
                     }.padding(.horizontal, 14)
                 }.frame(height: 88)
@@ -62,10 +62,10 @@ struct LookPanel: View {
 }
 
 struct LookCell: View {
-    let name: String, image: UIImage?, on: Bool, hint: Bool
+    let name: String, image: UIImage?, wait: UIImage?, on: Bool, hint: Bool
     var body: some View {
         VStack(spacing: 5) {
-            ZStack { RoundedRectangle(cornerRadius: 13).fill(Theme.up.opacity(0.6)); if let image { Image(uiImage: image).resizable().scaledToFill() } }
+            ZStack { RoundedRectangle(cornerRadius: 13).fill(Theme.up.opacity(0.6)); if let image { Image(uiImage: image).resizable().scaledToFill() } else if let wait { Image(uiImage: wait).resizable().scaledToFill().opacity(0.45) } }
                 .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 13))
                 .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
                 .overlay(alignment: .topTrailing) { if hint { Circle().fill(Theme.sun).frame(width: 9, height: 9).padding(5).accessibilityLabel("Hợp ảnh này") } }
