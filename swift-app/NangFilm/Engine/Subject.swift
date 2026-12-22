@@ -12,6 +12,7 @@ final class Subject: @unchecked Sendable {
         var alpha: MTLTexture    // độ phủ, chỉ để xem thử
         var foot: Float          // chỗ chủ thể chạm đất (0..1 từ trên xuống), 2 = bị mép ảnh cắt ngang
         var depth: Float         // độ gần của chủ thể, 0..1
+        var behind: MTLTexture?  // độ gần của phông, đã gỡ phần dính vào chủ thể
     }
     private(set) var auto: [Int] = []
     private(set) var depth: MTLTexture?
@@ -26,12 +27,13 @@ final class Subject: @unchecked Sendable {
     private static let human = 100            // số từ 100 trở lên là người trong "folk"
     private var person: [Float]?, guide: (px: [UInt8], w: Int, h: Int)?
     private var mattes: [[Int]: Matte] = [:]
-    private let lock = NSLock()
+    private let lock = NSLock(), source: MTLTexture
     var hasSubject: Bool { !auto.isEmpty || person != nil }
 
     init(_ s: Source) {
-        readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side)
+        source = s.texture; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side)
         if let cg = Photo.cgImage(s.texture, maxSide: 2048) {
+            if depth == nil { guess(cg) }
             let h = VNImageRequestHandler(cgImage: cg, options: [:]), q = VNGenerateForegroundInstanceMaskRequest()
             let pq = VNGeneratePersonInstanceMaskRequest(), aq = VNRecognizeAnimalsRequest()
             do { try h.perform([q]) } catch { print("Tách chủ thể:", error.localizedDescription) }
@@ -129,7 +131,8 @@ final class Subject: @unchecked Sendable {
         guard let g = guide else { return nil }
         let r = Matting.refine(g.px, Matting.resize(a, w, h, g.w, g.h), g.w, g.h)
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
-        return Matte(texture: t, alpha: v, foot: Subject.foot(w, h) { a[$0] }, depth: depth)
+        return Matte(texture: t, alpha: v, foot: Subject.foot(w, h) { a[$0] }, depth: depth,
+                     behind: depthPx.isEmpty ? nil : GPU.shared.r8(Near.behind(depthPx, Matting.resize(a, w, h, dw, dh), dw, dh).map { UInt8($0 * 255) }, dw, dh))
     }
 
     private func mean(_ ids: [Int]) -> Float {
@@ -148,6 +151,20 @@ final class Subject: @unchecked Sendable {
             if n >= 3 { let f = Float(y) / Float(h); return f > 0.96 ? 2 : f }
         }
         return 2
+    }
+
+    /// Ảnh không kèm độ sâu thì đo bằng mô hình.
+    private func guess(_ cg: CGImage) {
+        guard let g = Photo.pixels(source, maxSide: 768) else { return }
+        let gray = (0..<g.w * g.h).map { (Float(g.px[$0 * 4]) * 0.3 + Float(g.px[$0 * 4 + 1]) * 0.59 + Float(g.px[$0 * 4 + 2]) * 0.11) / 255 }
+        guard let d = Near.read(cg, gray, g.w, g.h) else { return }
+        depthPx = d; dw = g.w; dh = g.h; depth = GPU.shared.r8(d.map { UInt8($0 * 255) }, dw, dh)
+    }
+    /// Không rõ chủ thể: lấy nét vào vật gần ở giữa ảnh.
+    var middle: Float {
+        var v: [Float] = []
+        for y in stride(from: 0.38, to: 0.68, by: 0.01) { for x in stride(from: 0.36, to: 0.64, by: 0.01) { v.append(depth(at: CGPoint(x: x, y: y))) } }
+        v.sort(); return v[v.count * 3 / 4]
     }
 
     /// Ảnh chân dung của iPhone có kèm bản đồ độ gần.

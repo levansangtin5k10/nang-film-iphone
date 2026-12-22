@@ -370,15 +370,21 @@ struct FocusU {
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
+/// Vòng mờ của ống kính tỉ lệ thẳng với độ lệch độ gần. Phông xa nhất luôn mờ đủ, dù chủ thể đứng gần hay xa.
+static float lensCoc(float d0, float d) {
+    float e = d0 - d, far = max(.2, d0 * .82);
+    float k = e > 0. ? (e - .035) / far : (-e - .08) / .75;
+    return clamp(k, 0., 1.);
+}
 /// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, tính từ màu theo hệ số của Matting
 fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
                       texture2d<float> matte [[texture(1)]], texture2d<float> depth [[texture(2)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv, s = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty); float mn = min(z.x, z.y), m = 0., k;
     if (u.point > .5) {
-        if (u.hasDepth > .5) k = smoothstep(.03, .42, abs(depth.sample(lin, s).r - u.d0));
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r);
         else k = smoothstep(.17, .62, length((p - float2(u.fx, u.fy)) * z) / mn);
     } else {
-        if (u.hasDepth > .5) { float e = u.d0 - depth.sample(lin, s).r; k = e > 0. ? mix(.12, 1., smoothstep(.02, .38, e)) : .12 + .7 * smoothstep(.1, .5, -e); }
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r);
         else if (u.foot < 1.5) k = clamp(abs(s.y - u.foot) / (s.y > u.foot ? .3 : .42), .1, 1.);
         else k = 1.;
         if (u.hasMatte > .5) {

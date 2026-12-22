@@ -17,16 +17,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Chọn Xcode
         run: test -d "$DEVELOPER_DIR" || echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app | tail -1)/Contents/Developer" >> $GITHUB_ENV
+      - name: Lấy mô hình đo xa gần
+        run: bash Tools/lay_mo_hinh.sh
       - name: Biên dịch lõi ảnh
         run: |
           swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
           test -x /tmp/render
+          xcrun coremlcompiler compile NangFilm/Resources/XaGan.mlpackage /tmp && xcrun coremlcompiler metadata /tmp/XaGan.mlmodelc | grep -A40 -i 'schema' | head -60 || true
       - uses: actions/cache@v4
         with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-${{ matrix.may }}', restore-keys: anh- }
       - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
         run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
       - name: Dựng ảnh
-        run: mkdir -p /tmp/ra && python3 Tools/viec.py /tmp/anh /tmp/ra > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json | tee /tmp/ra/log.txt
+        run: mkdir -p /tmp/ra && python3 Tools/viec.py /tmp/anh /tmp/ra > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -51,11 +54,13 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Lấy mô hình đo xa gần
+        run: bash Tools/lay_mo_hinh.sh
       - name: Đóng gói .ipa chưa ký
-        if: always()
         run: |
           set -o pipefail; xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
           xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > /tmp/ios.log 2>&1 || { grep -E 'error:|error ' /tmp/ios.log | sort -u | head -60; tail -5 /tmp/ios.log; exit 1; }
+          test -d /tmp/dd/Build/Products/Release-iphoneos/NangFilm.app/XaGan.mlmodelc
           mkdir -p /tmp/ipa/Payload && cp -R /tmp/dd/Build/Products/Release-iphoneos/NangFilm.app /tmp/ipa/Payload/ && cd /tmp/ipa && zip -qry NangFilm-Swift.ipa Payload && ls -lh *.ipa
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         env: { GH_TOKEN: '${{ github.token }}' }

@@ -194,7 +194,7 @@ final class Renderer {
         guard let t = work, let out = spare ?? gpu.texture(g.width, g.height) else { return nil }
         // chưa thấy chủ thể thì lấy nét ở giữa ảnh
         let at = point ? g.fromSource(CGFloat(f.bx), CGFloat(f.by)) : CGPoint(x: 0.5, y: 0.5)
-        let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? 1
+        let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? sub.middle
         // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
         let zoom = Double(max(1, min(3, 1 / max(g.span.width, g.span.height))))
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
@@ -205,7 +205,7 @@ final class Renderer {
                 e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             }
         }
-        go(gpu.coc, t.coc, [raw, m?.texture ?? white, sub.depth ?? white])
+        go(gpu.coc, t.coc, [raw, m?.texture ?? white, m?.behind ?? sub.depth ?? white])
         go(gpu.back, t.back, [raw, t.coc, thumb])
         if let b = cb.makeBlitCommandEncoder() { b.generateMipmaps(for: t.back); b.endEncoding() }
         go(gpu.lens, t.lens, [t.back, t.coc]); go(gpu.fill, t.fill, [t.lens, t.coc])
