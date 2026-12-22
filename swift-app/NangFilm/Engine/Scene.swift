@@ -170,7 +170,7 @@ enum Auto {
         let mr = F.map { $0.1.rg }.min()!
         let L = F.map { f, m -> I in
             let dk = (m.rg >= 0.36 && m.s >= 0.5 && m.L < 64) || (F.count > 1 && m.rg - mr >= 0.05 && m.s >= 0.4 && m.L < 62)
-            return I(f: f, L0: m.L, lo: dk ? m.L - 3 : 57, hi: dk ? m.L + 1.5 : 67.5, dk: dk)
+            return I(f: f, L0: m.L, lo: dk ? max(m.L - 1, min(44, m.L + 7)) : 57, hi: dk ? max(m.L + 5, min(46, m.L + 9)) : 67.5, dk: dk)   // da ngăm bị khuất sáng thì nâng nhẹ
         }
         if L.contains(where: { $0.dk }) && R.sh > 0.3 { R.sh = 0.3 }
         R.fcg = L.map { o in
@@ -178,6 +178,8 @@ enum Auto {
             if o.f.eyes.count == 2, let m = o.f.mouth { v += [o.f.eyes[0].x, o.f.eyes[0].y, o.f.eyes[1].x, o.f.eyes[1].y, m.x, m.y].map(Float.init) } else { v += [-1, -1, -1, -1, -1, -1] }
             return v
         }
+        // mặt nhỏ ở xa: bù rất nhẹ, tránh đốm sáng tối loang lổ trong đám đông
+        let cap = L.map { o -> Double in 0.15 + 0.85 * max(0, min(1, (Double(o.f.box.height) - 0.05) / 0.1)) }
         // đo trên ảnh đầy đủ, chưa cắt, không khung, không ngày
         for _ in 0..<3 {
             var q = R; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0
@@ -192,7 +194,7 @@ enum Auto {
             let lo = A.map { $0 - 0.6 }.max()!, hi = B.map { $0 + 0.45 }.min()!
             var gg = lo <= hi ? (lo > 0 ? lo : hi < 0 ? hi : 0) : (lo + hi) / 2; gg = max(-0.5, min(0.5, gg))
             let ne = min(0.9, max(-0.6, Double(R.exp) + gg / 1.65)); gg = (ne - Double(R.exp)) * 1.65; R.exp = Float((ne * 100).rounded() / 100)
-            for i in L.indices { let a = A[i] - gg, b = B[i] - gg, l = a > 0 ? a : b < 0 ? b : 0; R.fcg[i][4] = Float((max(-0.9, min(0.75, Double(R.fcg[i][4]) + l * 1.15)) * 100).rounded() / 100) }
+            for i in L.indices { let a = A[i] - gg, b = B[i] - gg, l = a > 0 ? a : b < 0 ? b : 0; R.fcg[i][4] = Float((max(-0.9 * cap[i], min(0.75 * cap[i], Double(R.fcg[i][4]) + l * 1.15)) * 100).rounded() / 100) }
         }
     }
 

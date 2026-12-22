@@ -55,7 +55,8 @@ fragment float4 brightFS(VOut in [[stage_in]], texture2d<float> base [[texture(0
     float le = dot(c, L), h = max(0., le - .74) * 3.;
     // đèn màu bão hoà vẫn phải toả sáng dù độ chói thấp
     float m = max(c.r, max(c.g, c.b));
-    h = max(h, max(0., m - .93) * 5. * smoothstep(.12, .5, m - min(c.r, min(c.g, c.b))));
+    // lưng film chỉ hắt lại ánh đỏ và vàng; ánh xanh bị lớp lọc vàng chặn nên không sinh quầng
+    h = max(h, max(0., m - .93) * 5. * smoothstep(.12, .5, m - min(c.r, min(c.g, c.b))) * smoothstep(.12, .55, c.r * .7 + c.g * .45));
     return float4(c / max(m, 1e-3) * h, h);
 }
 
@@ -211,7 +212,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     l *= exp2(float3(.42 * u.warm + .1 * u.tint, -.24 * u.tint, -.5 * u.warm + .1 * u.tint));
     l *= mix(1., y0 / max(dot(l, L), 1e-5), .85);
     float E = u.ex * 1.65 + u.pop * mix(-.75, .4, smoothstep(.1, .9, av)), B = clamp(ba * exp2(E / 2.2), 0., 1.4);
-    l *= exp2(E + u.sh * 1.7 * (1. - smoothstep(.05, .6, B)) * smoothstep(0., .07, B + .015)
+    l *= exp2(E + u.sh * 1.7 * (1. - smoothstep(.05, .6, B)) * smoothstep(0., .07, B + .015) * (1. - .85 * smoothstep(.45, .9, max(q.r, max(q.g, q.b))))
               + u.hi * 1.5 * smoothstep(.4, .85, B) * (1. - (u.headroom > 1.01 ? 0. : .75) * smoothstep(.86, 1., B)));
     if (u.hasFace > .5) l *= exp2((fg - .5) * 4. * mix(.6, 1., k));
     float rw = 0.;
@@ -262,6 +263,9 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     if (u.headroom < 1.01) {
         float wc = smoothstep(.93, 1., min(o.r, min(o.g, o.b))) * step(.001, amt);
         if (wc > 0.) q = mix(q, float3(max(q.r, max(q.g, q.b))) * float3(1., .985, .955), wc * .6);
+        // tường trắng, mây trắng phải ra trắng giấy ảnh của film đó, không ngả xám bẩn
+        float wp = smoothstep(.84, .99, min(o.r, min(o.g, o.b))) * min(1., amt * 1.2);
+        if (wp > 0.) q = mix(q, max(q, film(lut, float3(1.)) * .975), wp * .75);
     }
     q = mix(q, float3(.024) + q * float3(.968, .96, .94), u.ana);
     // Quầng đỏ quanh đèn: ánh sáng dội lại từ lưng film, đỏ cam ở rìa, bản thân đèn không bị nhuộm

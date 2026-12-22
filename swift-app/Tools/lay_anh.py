@@ -1,13 +1,20 @@
 # Tải ảnh thử về máy build. Chỉ dùng để kiểm tra màu, không đưa vào app và không lưu trong kho mã.
 # anh_thu.json: {"tim": {tên: câu tìm trên Wikimedia Commons}, "link": {tên: địa chỉ}, "raw": số file RAW}
-import json, os, sys, urllib.parse, urllib.request
+import json, os, sys, time, urllib.error, urllib.parse, urllib.request
 
 out, cfg = sys.argv[1], json.load(open(sys.argv[2]))
 os.makedirs(out, exist_ok=True)
 UA = {'User-Agent': 'photo-test-fetcher/1.0'}
 
-def get(u):
-    return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=90).read()
+def get(u, lan=4):
+    for i in range(lan):
+        try:
+            b = urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=90).read()
+            if b'too-busy' not in b[:400]: return b
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or i == lan - 1: raise
+        time.sleep(6 * (i + 1))
+    return b
 
 info = []
 for ten, q in cfg.get('tim', {}).items():

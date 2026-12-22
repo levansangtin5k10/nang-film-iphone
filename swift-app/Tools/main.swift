@@ -27,7 +27,9 @@ for j in list {
             let r = Renderer(), side = j["side"] as? Double ?? 1200, out = URL(fileURLWithPath: j["out"] as! String)
             var t: MTLTexture!; let t3 = sw.measure { t = r.still(s, p, maxSide: side) }
             if j["export"] as? Bool == true { let e = try Photo.export(s, p, .heic); print("export", e.w, e.h, (try? Data(contentsOf: e.url).count) ?? 0) }
-            let g = Photo.cgImage(t)!, w = CGImageDestinationCreateWithURL(out as CFURL, "public.png" as CFString, 1, nil)!
+            var g = Photo.cgImage(t)!
+            if let c = j["crop"] as? [Double] { g = g.cropping(to: CGRect(x: (c[0] * Double(g.width)).rounded(), y: (c[1] * Double(g.height)).rounded(), width: 900, height: 700)) ?? g }
+            let w = CGImageDestinationCreateWithURL(out as CFURL, "public.png" as CFString, 1, nil)!
             CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w)
             print(out.lastPathComponent, t.width, t.height, "mo", t0, "nhin", t1, "auto", t2, "dung", t3, s.isRaw ? "RAW" : "", "nguoi", s.scene.hasPerson, "mat", s.scene.faces.count, String(format: "exp %.2f sh %.2f hi %.2f con %.2f warm %.2f tint %.2f sat %.2f nr %.2f", p.exp, p.sh, p.hi, p.con, p.warm, p.tint, p.sat, p.nr), p.fcg.map { $0[4] })
         } catch { print("LOI", j["in"]!, error) }
