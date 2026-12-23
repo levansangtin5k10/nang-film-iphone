@@ -232,9 +232,10 @@ enum Auto {
     /// Ảnh này thuộc kiểu nào: đêm, chiều nắng, chân dung, trời rộng, cây lá...
     static func mood(_ s: Scene) -> Mood {
         let d = s.square, N = 96, T = Double(N * N); if d.count < N * N * 4 { return .day }
-        var Y = 0.0, dark = 0.0, lit = 0.0, warm = 0.0, blue = 0.0, green = 0.0, ch = 0.0, red = 0.0, seen = 0.0, soft = 0.0
+        var Y = 0.0, dark = 0.0, lit = 0.0, warm = 0.0, blue = 0.0, green = 0.0, ch = 0.0, red = 0.0, seen = 0.0, soft = 0.0, high: [Double] = []
         for i in 0..<N * N {
             let r = Double(d[i * 4]) / 255, g = Double(d[i * 4 + 1]) / 255, b = Double(d[i * 4 + 2]) / 255, l = 0.2126 * r + 0.7152 * g + 0.0722 * b, mx = max(r, g, b), c = mx - min(r, g, b)
+            if i < N * N / 3 { high.append(l) }
             Y += l / T; ch += c / T; if l < 0.14 { dark += 1 / T }
             if l > 0.5 { lit += 1 / T; if i < N * N * 2 / 3 { warm += (r - b) / T } }
             if i < N * N / 2 && b == mx && c > 0.08 && l > 0.28 { blue += 1 / T }
@@ -244,7 +245,11 @@ enum Auto {
         }
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0, body = s.mask.isEmpty ? 0 : Double(s.mask.reduce(0) { $0 + ($1 > 0.6 ? 1 : 0) }) / Double(s.mask.count)
         if s.hasPerson && (big > 0.1 || body > 0.16) && Y > 0.16 { return .person }
-        if Y < 0.27 && dark > 0.35 && lit < 0.12 { return .night }
+        high.sort(); let above = high[high.count / 2], open = Double(high.filter { $0 > 0.5 }.count) / Double(high.count)
+        // đất tối đen nhưng trời còn sáng và nắng còn vàng: mặt trời sắp lặn, chưa phải đêm
+        if Y < 0.27 && dark > 0.35 && lit < 0.13 { return above > 0.2 && warm / max(0.01, lit) > 0.13 ? .golden : .night }
+        // phố đêm nhiều đèn: cả ảnh không tối hẳn, nhưng trời phía trên thì tối
+        if Y < 0.33 && above < 0.235 && open < 0.2 && lit < 0.25 && green < 0.3 { return .night }
         if lit > 0.1 && warm / lit > 0.13 { return .golden }
         if lit > 0.12 && dark > 0.28 && soft / max(0.01, seen) > 0.3 { return .golden }     // ngược sáng lúc chiều muộn: trời chỉ hồng nhẹ nhưng vẫn là hoàng hôn
         if blue > 0.12 { return .sky }
