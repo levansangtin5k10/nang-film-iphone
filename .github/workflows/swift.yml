@@ -13,8 +13,11 @@ jobs:
     strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }     # máy nào rảnh trước thì có kết quả trước
     runs-on: ${{ matrix.may }}
     timeout-minutes: 50
-    steps:
+    outputs: { co_may: '${{ steps.co_may.outputs.co_may }}' }
+    steps: &cac_buoc
       - uses: actions/checkout@v4
+      - id: co_may
+        run: echo "co_may=1" >> $GITHUB_OUTPUT
       - name: Chọn Xcode
         run: test -d "$DEVELOPER_DIR" || echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | head -1)/Contents/Developer" >> $GITHUB_ENV
       - uses: actions/cache@v4      # giữ sẵn mô hình, khỏi phụ thuộc trang tải về lúc nào cũng thông
@@ -50,6 +53,23 @@ jobs:
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh man /tmp/man
+  tat_ca_2:    # lần đầu GitHub không còn máy nào (hủy sau 15 phút) thì tự xin lại
+    name: Swift lần 2
+    needs: tat_ca
+    if: always() && needs.tat_ca.outputs.co_may != '1'
+    strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 50
+    outputs: { co_may: '${{ steps.co_may.outputs.co_may }}' }
+    steps: *cac_buoc
+  tat_ca_3:
+    name: Swift lần 3
+    needs: [tat_ca, tat_ca_2]
+    if: always() && needs.tat_ca.outputs.co_may != '1' && needs.tat_ca_2.outputs.co_may != '1'
+    strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.may }}
+    timeout-minutes: 50
+    steps: *cac_buoc
   gia_lap:     # cùng phần tự dùng app, chạy ở hàng chờ máy Intel phòng khi máy thường hết chỗ
     name: Giả lập
     runs-on: macos-15-intel
