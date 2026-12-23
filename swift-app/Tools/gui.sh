@@ -12,5 +12,8 @@ ID=$(gh api "$R/releases?per_page=50" -q '.[]|select(.draft and .name=="ban-thu-
 # bản dựng lại của lần cũ không được đè lên kết quả mới hơn
 MOI=$(gh api "$R/releases/$ID/assets?per_page=100" -q '.[].name' | grep -oE '[0-9]+\.zip$' | cut -d. -f1 | sort -n | tail -1 || true)
 [ "${MOI:-0}" -le "$GITHUB_RUN_NUMBER" ] || { echo "da co ban $MOI moi hon"; exit 0; }
-gh api "$R/releases/$ID/assets?per_page=100" -q '.[].id' | while read a; do gh api -X DELETE "$R/releases/assets/$a"; done
-curl -sSf --retry 5 --retry-all-errors -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/zip' --data-binary @"$F" "https://uploads.github.com/$R/releases/$ID/assets?name=$(basename "$F")" -o /dev/null && echo "da gui $F"
+# hai máy cùng dựng một lần: máy tới sau thôi, và chỉ xóa bản cũ khi bản mới đã lên đủ
+T=$(basename "$F"); ds() { gh api "$R/releases/$ID/assets?per_page=100" -q '.[]|[.id,.name,.state]|@tsv'; }
+if ds | grep -q "$T	uploaded"; then echo "may kia da gui $T"; exit 0; fi
+curl -sSf --retry 5 --retry-all-errors -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/zip' --data-binary @"$F" "https://uploads.github.com/$R/releases/$ID/assets?name=$T" -o /dev/null || echo "gui $T bi loi"
+if ds | grep -q "$T	uploaded"; then ds | grep -v "	$T	" | cut -f1 | while read a; do gh api -X DELETE "$R/releases/assets/$a"; done; echo "da gui $F"; fi

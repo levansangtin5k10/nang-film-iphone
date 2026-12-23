@@ -296,6 +296,7 @@ enum Auto {
         light(&p, s); p.warm = p.aw
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg
+        if r.look == "lamchieu" { p.tint -= m == .grey ? 0.32 : 0.12 }     // nền xám ngả đỏ gặp xanh lam sẽ thành tím
         // chân trời hoàng hôn giữ màu cam, film không đẩy sang vàng chanh
         if m == .golden && p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 }
         // thân máy sạch: chỉ giữ quầng sáng và hạt mịn, bỏ bụi, viền màu, đèn chớp
