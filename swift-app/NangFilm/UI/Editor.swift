@@ -73,7 +73,7 @@ final class Editor {
     var isRaw = false
     var hasPerson = false
     var suggested = ""
-    private(set) var suits: Set<String> = []        // màu film hợp với ảnh đang mở
+    private(set) var suits: [String] = []        // màu film hợp với ảnh đang mở, xếp ngay sau ảnh gốc trên dải film
     var thumbs: [String: UIImage] = [:]
     var plain: UIImage?                               // ảnh gốc thu nhỏ, hiện tạm khi ô màu chưa dựng xong
     var saved: URL?
@@ -186,7 +186,8 @@ final class Editor {
 
     // MARK: máy ảnh và film
 
-    var strip: [String] { tab == .film ? Catalog.looks.map(\.id) : Catalog.cams.map(\.id) }
+    var strip: [String] { tab == .film ? films : Catalog.cams.map(\.id) }
+    private var films: [String] { let first: [String] = [Catalog.looks[0].id] + suits; return first + Catalog.looks.map(\.id).filter { !first.contains($0) } }
     var stripIndex: Int { strip.firstIndex(of: tab == .film ? look : cam) ?? 0 }
     func name(_ id: String) -> String { tab == .film ? Catalog.look(id).n : Catalog.cam(id)?.n ?? "" }
     func params(for id: String, reroll: Bool = false) -> Params {
@@ -257,11 +258,11 @@ final class Editor {
     }
 
     private func makeThumbs(_ s: Source, _ base: Params, _ id: Int) {
-        thumbs = [:]; plain = nil
+        thumbs = [:]; plain = nil; let order = films
         Task.detached(priority: .utility) {
             if let g = Photo.cgImage(s.texture, maxSide: 180) { let u = UIImage(cgImage: g); await MainActor.run { if id == self.loadID { self.plain = u } } }
             let r = Renderer(); r.plainFX = true; var batch: [String: UIImage] = [:]
-            let jobs: [(String, Params)] = Catalog.cams.map { c in var q = base; q.use(camera: c); return ("c" + c.id, q) } + Catalog.looks.map { l in var q = base; q.use(look: l); return ("l" + l.id, q) }
+            let jobs: [(String, Params)] = Catalog.cams.map { c in var q = base; q.use(camera: c); return ("c" + c.id, q) } + order.map { Catalog.look($0) }.map { l in var q = base; q.use(look: l); return ("l" + l.id, q) }
             for (i, j) in jobs.enumerated() {
                 var q = j.1; q.ratio = 1; q.turn = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0
                 autoreleasepool { if let t = r.still(s, q, maxSide: 180, flat: true), let g = Photo.cgImage(t) { batch[j.0] = UIImage(cgImage: g) } }
