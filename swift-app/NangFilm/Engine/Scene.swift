@@ -6,7 +6,7 @@ import Vision
 
 /// Những gì máy nhìn thấy trong ảnh: người, mặt, độ sáng. Chạy ngay trên iPhone, không gửi đi đâu.
 struct Scene {
-    struct Face { var box: CGRect; var eyes: [CGPoint]; var mouth: CGPoint? }     // 0..1, gốc trên trái
+    struct Face { var box: CGRect; var eyes: [CGPoint]; var mouth: CGPoint?; var skip: [CGRect] = [] }     // 0..1, gốc trên trái; skip: mắt, mày, môi, lỗ mũi
     var mask: [Float] = []                 // 256x256, trải kín ảnh
     var faces: [Face] = []
     var hasPerson = false
@@ -58,8 +58,15 @@ struct Scene {
                 let c = P.reduce(CGPoint.zero) { CGPoint(x: $0.x + $1.x, y: $0.y + $1.y) }, n = CGFloat(P.count)
                 return CGPoint(x: b.minX + c.x / n * b.width, y: 1 - (b.minY + c.y / n * b.height))
             }
+            /// Khung bao của một nét mặt, nới thêm theo bề cao khuôn mặt.
+            func around(_ r: VNFaceLandmarkRegion2D?, _ px: CGFloat, _ py: CGFloat, low: Bool = false) -> CGRect? {
+                guard let P = r?.normalizedPoints, !P.isEmpty else { return nil }
+                let X = P.map(\.x), Y = P.map { 1 - $0.y }, x0 = X.min()! - px, x1 = X.max()! + px, y1 = Y.max()! + py, y0 = low ? y1 - 2 * py - 0.06 : Y.min()! - py
+                return CGRect(x: b.minX + x0 * b.width, y: 1 - b.maxY + y0 * b.height, width: (x1 - x0) * b.width, height: (y1 - y0) * b.height)
+            }
             let L = o.landmarks
-            s.faces.append(Face(box: CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height), eyes: [mid(L?.leftEye), mid(L?.rightEye)].compactMap { $0 }, mouth: mid(L?.outerLips)))
+            s.faces.append(Face(box: CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height), eyes: [mid(L?.leftEye), mid(L?.rightEye)].compactMap { $0 }, mouth: mid(L?.outerLips),
+                                skip: [around(L?.leftEye, 0.06, 0.06), around(L?.rightEye, 0.06, 0.06), around(L?.leftEyebrow, 0.05, 0.05), around(L?.rightEyebrow, 0.05, 0.05), around(L?.outerLips, 0.06, 0.05), around(L?.nose, 0.03, 0.03, low: true)].compactMap { $0 }))
         }
         return (s, tex)
     }
@@ -271,6 +278,7 @@ enum Auto {
         p.pw = m == .night ? 0.95 : m == .golden || m == .sky ? 0.97 : 0.985
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0
         if s.hasPerson && big > 0.05 { p.smooth = big > 0.12 ? 0.32 : 0.22; p.bright = 0.08; p.rosy = 0.1; p.even = 0.22 } else { p.smooth = 0; p.bright = 0; p.rosy = 0; p.even = 0 }
+        p.heal = big > 0.08 ? 0.85 : 0
         p.fcg = []
         if s.hasPerson && big > 0.05 { faces(&p, src, rd) } else {
             // dựng thử, đo rồi chỉnh tiếp cho tới khi độ sáng và độ đậm màu vừa mắt

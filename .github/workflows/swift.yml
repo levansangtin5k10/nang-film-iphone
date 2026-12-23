@@ -51,7 +51,7 @@ jobs:
   gia_lap:     # cùng phần tự dùng app, chạy ở hàng chờ máy Intel phòng khi máy thường hết chỗ
     name: Giả lập
     runs-on: macos-15-intel
-    timeout-minutes: 55
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Lấy mô hình đo xa gần

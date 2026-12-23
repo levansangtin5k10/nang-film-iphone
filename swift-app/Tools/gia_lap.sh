@@ -7,10 +7,10 @@ D=$(xcrun simctl list devices available | grep 'iPhone 17 Pro (' | tail -1 | gre
 xcrun simctl install $D /tmp/ds/Build/Products/Debug-iphonesimulator/NangFilm.app; mkdir -p /tmp/man
 # dùng app bằng thao tác chạm thật: mở ảnh, Tự động, chọn màu, xóa phông, lưu
 mkdir -p /tmp/tay; touch /tmp/moc; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; touch /tmp/moc
-for t in test1ThuVien test2CaPhe test3PhoDem test4BeGai test5QuyOng; do
+for t in test6Da test7DiHet test2CaPhe test4BeGai test5QuyOng test1ThuVien; do
   NOW=$(date +%s); TEST_RUNNER_NF_OUT=/tmp/tay xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 || echo "$t chua dat"
   grep -E '^TAY|error:|TEST (SUCC|FAIL)' /tmp/tay/$t.log | sort -u | head -12; echo "$t $(( $(date +%s) - NOW )) giay"
-  find ~/Library/Developer/CoreSimulator/Devices/$D/data/Media/DCIM -type f -newer /tmp/moc \( -iname '*.heic' -o -iname '*.jpg' \) | while read x; do sips -s format jpeg -s formatOptions 92 "$x" --out /tmp/tay/${t}_daluu.jpg > /dev/null; done; touch /tmp/moc
+  find ~/Library/Developer/CoreSimulator/Devices/$D/data/Media/DCIM -type f -newer /tmp/moc \( -iname '*.heic' -o -iname '*.jpg' \) | while read x; do sips -s format jpeg -s formatOptions 92 "$x" --out /tmp/tay/${t}_$(basename "$x" | cut -d. -f1)_daluu.jpg > /dev/null; done; touch /tmp/moc
 done
 bash Tools/gui.sh tay$DUOI /tmp/tay || true
 [ -z "$DUOI" ] || exit 0

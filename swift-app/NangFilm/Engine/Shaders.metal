@@ -97,10 +97,11 @@ struct ColorU {
     float amt, smooth_, bright, rosy, even, ex, con, hi;
     float sh, wh, bk, warm, tint, sat, dh, nr;
     float grain, gz, vig, hal, leak, depth, pop, shp;
-    float skp, ana, deepUnused, fr, fe, pr, fd, bm;
+    float skp, ana, heal, fr, fe, pr, fd, bm;
     float rr, rcx, rcy, rex, rwm, rsat, rinv, headroom;
     float hasMask, hasFace, flash, leakN, hasDust, hasProt, seed, outScale;
     float lk[24];                                         // 3 vệt sáng: cx, cy, r, a, màu rgb, trống
+    float hx, hy, hw, hh, h4, h5, h6, h7;                 // chỗ của lớp xóa mụn trên ảnh gốc
 };
 
 static float skin(float3 q) {
@@ -129,7 +130,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
                         texture2d<float> bg [[texture(2)]], texture2d<float> gT [[texture(3)]],
                         texture2d<float> gW [[texture(4)]], texture2d<float> mask [[texture(5)]],
                         texture2d<float> face [[texture(6)]], texture2d<float> dust [[texture(7)]],
-                        texture2d<float> prot [[texture(8)]]) {
+                        texture2d<float> prot [[texture(8)]], texture2d<float> healT [[texture(9)]]) {
     float2 z = float2(u.zx, u.zy), p0 = in.uv, p = p0;
     float mn = min(z.x, z.y), fm = 1., amt = u.amt;
     if (u.fe > 0.) {
@@ -162,7 +163,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         o = mix(y, ay / aw, u.nr * .65 * sd) + mix(o - y, cc2, min(1., u.nr * (.9 + 1.2 * sd))) * (1. - .36 * u.nr * (1. - smoothstep(.03, .22, y)));
     }
     float2 sp = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty);
-    float av = 0., pg = 1.;
+    float av = 0., pg = 1.; float3 fix = 0.;
+    if (u.heal > 0.) { float2 e = (sp - float2(u.hx, u.hy)) / float2(u.hw, u.hh); if (all(e > 0.) && all(e < 1.)) { fix = healT.sample(lin, e).rgb * u.heal; o = max(o + fix, 0.); } }
     if (u.hasMask > .5) {
         pg = mix(.2, 1., smoothstep(.15, .55, mask.sample(lin, sp).r));
         if (u.pop > 0.) {
@@ -176,7 +178,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     float3 q = o; float k = skin(o) * pg;
     // chi tiết nhỏ (thớ vải, lỗ chân lông), chỉ lấy độ sáng; hai cỡ để ảnh lớn vẫn căng nét
     float2 px = max(mn * .0011, 1.) / z, p1 = 1. / z;
-    float lo = dot(o, L);
+    float lo = dot(o - fix, L);
     float n1 = dot(t.sample(lin, p + float2(px.x, 0.)).rgb, L), n2 = dot(t.sample(lin, p - float2(px.x, 0.)).rgb, L),
           n3 = dot(t.sample(lin, p + float2(0., px.y)).rgb, L), n4 = dot(t.sample(lin, p - float2(0., px.y)).rgb, L);
     float hf = lo - (n1 + n2 + n3 + n4) * .25, hs = hf;

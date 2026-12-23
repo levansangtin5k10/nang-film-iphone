@@ -10,7 +10,7 @@ struct Params: Codable, Equatable {
     var warm: Float = 0, tint: Float = 0, sat: Float = 0, dh: Float = 0, nr: Float = 0, pop: Float = 0
     var aw: Float = 0
     // da
-    var smooth: Float = 0, bright: Float = 0, rosy: Float = 0, even: Float = 0
+    var smooth: Float = 0, bright: Float = 0, rosy: Float = 0, even: Float = 0, heal: Float = 0
     // hiệu ứng
     var deep: Float = 0, shp: Float = 0.1, depth: Float = 0.5, grain: Float = 0.18, vig: Float = 0.24, hal: Float = 0.1
     var push: Float = 0, bm: Float = 0, fd: Float = 0, gz: Float = 0.25, leak: Float = 0

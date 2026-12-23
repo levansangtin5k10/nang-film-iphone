@@ -14,6 +14,7 @@ final class Source: @unchecked Sendable {
     var isRaw = false
     var scene = Scene()
     var maskTexture: MTLTexture?
+    var heal: Heal.Patch?             // lớp xóa mụn, tính sẵn lúc mở ảnh
     private var subject: Subject?, lock = NSLock()
     /// Tách chủ thể ở lần dùng đầu tiên, mất khoảng nửa giây.
     func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); subject = q; return q }
@@ -93,10 +94,11 @@ struct ColorU {
     var amt: Float = 0, smooth: Float = 0, bright: Float = 0, rosy: Float = 0, even: Float = 0, ex: Float = 0, con: Float = 0, hi: Float = 0
     var sh: Float = 0, wh: Float = 0, bk: Float = 0, warm: Float = 0, tint: Float = 0, sat: Float = 0, dh: Float = 0, nr: Float = 0
     var grain: Float = 0, gz: Float = 0, vig: Float = 0, hal: Float = 0, leak: Float = 0, depth: Float = 0, pop: Float = 0, shp: Float = 0
-    var skp: Float = 0, ana: Float = 0, deepUnused: Float = 0, fr: Float = 0, fe: Float = 0, pr: Float = 0, fd: Float = 0, bm: Float = 0
+    var skp: Float = 0, ana: Float = 0, heal: Float = 0, fr: Float = 0, fe: Float = 0, pr: Float = 0, fd: Float = 0, bm: Float = 0
     var rr: Float = 0, rcx: Float = 0, rcy: Float = 0, rex: Float = 0, rwm: Float = 0, rsat: Float = 0, rinv: Float = 0, headroom: Float = 1
     var hasMask: Float = 0, hasFace: Float = 0, flash: Float = 0, leakN: Float = 0, hasDust: Float = 0, hasProt: Float = 0, seed: Float = 0, outScale: Float = 1
     var lk0 = SIMD8<Float>(), lk1 = SIMD8<Float>(), lk2 = SIMD8<Float>()
+    var hx: Float = 0, hy: Float = 0, hw: Float = 1, hh: Float = 1, h4: Float = 0, h5: Float = 0, h6: Float = 0, h7: Float = 0
 }
 
 struct LayU { var cx, cy, cw, ch, px, py, pw, ph, pr, pg, pb, alpha, hasTop, hasPhoto, vw, vh: Float }
@@ -296,6 +298,7 @@ final class Renderer {
         u.rcx = p.rx; u.rcy = p.ry; u.rex = p.rex; u.rwm = p.rwm; u.rsat = p.rsat; u.rinv = p.rinv ? 1 : 0
         u.headroom = s.headroom; u.flash = p.flash; u.outScale = 0.6
         u.hasMask = sc.hasPerson && s.maskTexture != nil ? 1 : 0
+        if p.heal > 0, let h = s.heal { u.heal = p.heal; u.hx = Float(h.rect.minX); u.hy = Float(h.rect.minY); u.hw = Float(h.rect.width); u.hh = Float(h.rect.height) }
         if !p.fcg.isEmpty {
             if faceKey != p.fcg || faceSrc != id { face = Overlay.faceMap(p.fcg, source: s.size, gpu: gpu); faceKey = p.fcg; faceSrc = id }
             u.hasFace = face == nil ? 0 : 1
@@ -327,7 +330,7 @@ final class Renderer {
         func paint(_ cb: MTLCommandBuffer, _ i: Int) { gpu.pass(cb, gpu.color, to: photo, keep: i > 0) { e in
             if bands > 1 { let y = g.height * i / bands; e.setScissorRect(MTLScissorRect(x: 0, y: y, width: g.width, height: g.height * (i + 1) / bands - y)) }
             e.setFragmentBytes(&u, length: MemoryLayout<ColorU>.stride, index: 0)
-            let T: [MTLTexture] = [b.tex, lut, b.grid, b.tight, b.wide, s.maskTexture ?? white, u.hasFace > 0 ? face! : white, u.hasDust > 0 ? dust!.tex : white, pm?.texture ?? white]
+            let T: [MTLTexture] = [b.tex, lut, b.grid, b.tight, b.wide, s.maskTexture ?? white, u.hasFace > 0 ? face! : white, u.hasDust > 0 ? dust!.tex : white, pm?.texture ?? white, s.heal?.texture ?? white]
             for (i, t) in T.enumerated() { e.setFragmentTexture(t, index: i) }
             e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         } }

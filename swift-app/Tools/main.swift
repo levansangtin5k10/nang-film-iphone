@@ -51,6 +51,7 @@ for j in list {
             }
             var g = Photo.cgImage(t)!
             if let c = j["crop"] as? [Double] { g = g.cropping(to: CGRect(x: (c[0] * Double(g.width)).rounded(), y: (c[1] * Double(g.height)).rounded(), width: 900, height: 700)) ?? g }
+            if j["mat"] as? Bool == true { print("  mụn", s.heal?.count ?? 0); if let b = s.scene.faces.max(by: { $0.box.height < $1.box.height })?.box { let W = Double(g.width), H = Double(g.height); g = g.cropping(to: CGRect(x: (b.minX - b.width * 0.2) * W, y: (b.minY - b.height * 0.35) * H, width: b.width * 1.4 * W, height: b.height * 1.5 * H).integral) ?? g } }
             let w = CGImageDestinationCreateWithURL(out as CFURL, "public.png" as CFString, 1, nil)!
             CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w)
             print(out.lastPathComponent, t.width, t.height, "mo", t0, "nhin", t1, "auto", t2, "dung", t3, s.isRaw ? "RAW" : "", "nguoi", s.scene.hasPerson, "mat", s.scene.faces.count, String(format: "exp %.2f sh %.2f hi %.2f con %.2f warm %.2f tint %.2f sat %.2f nr %.2f", p.exp, p.sh, p.hi, p.con, p.warm, p.tint, p.sat, p.nr), p.fcg.map { $0[4] })

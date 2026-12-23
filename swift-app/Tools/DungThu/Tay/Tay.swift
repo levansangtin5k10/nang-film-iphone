@@ -86,4 +86,31 @@ final class Tay: XCTestCase {
     func test3PhoDem() { run("2phodem", photo: "/tmp/anh/pho0.jpg", auto: 1, look: "Điện Ảnh 50", lens: "Bong bóng", open: -110, focus: CGVector(dx: 0.33, dy: 0.42)) }
     func test4BeGai() { run("3begai", photo: "/tmp/anh/danglong1.jpg", auto: 1, look: "Chân Dung", lens: "Xoáy", open: -110, focus: CGVector(dx: 0.55, dy: 0.32)) }
     func test5QuyOng() { run("4quyong", photo: "/tmp/anh/caphe1.jpg", auto: 2, look: nil, lens: "Điện ảnh", open: -60, focus: nil) }
+
+    /// Ảnh có mụn: xem trước và sau khi bấm Tự động, phóng to để soi da.
+    func test6Da() {
+        for (n, f) in [("5mun", "/tmp/anh/mun0.jpg"), ("6mun", "/tmp/anh/mun1.jpg"), ("7mat", "/tmp/anh/chandung20.jpg")] where FileManager.default.fileExists(atPath: f) {
+            bai = n; step = 0; start(f); shot("mo"); press("Tự động"); usleep(400_000); idle(); sleep(3); shot("tudong")
+            press("Da"); sleep(1); shot("da"); press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            if ok.waitForExistence(timeout: 90) { note(ok.label) } else { note("LOI: không thấy báo đã lưu") }
+        }
+    }
+
+    /// Đi hết các mục và các thao tác tay trên ảnh.
+    func test7DiHet() {
+        bai = "8dihet"; step = 0; start("/tmp/anh/treem0.jpg")
+        let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        func swipe(_ dx: CGFloat, _ dy: CGFloat) { mid.press(forDuration: 0.03, thenDragTo: mid.withOffset(CGVector(dx: dx, dy: dy))); sleep(1) }
+        swipe(-180, 0); shot("vuot"); swipe(-180, 0); shot("vuot2"); swipe(0, -120); shot("dam")
+        mid.doubleTap(); sleep(2); shot("phong"); mid.doubleTap(); sleep(1)
+        for t in ["Ánh sáng", "Da", "Màu", "Hiệu ứng", "Điểm sáng", "Cắt", "Khung"] {
+            press(t); sleep(1); if t == "Ánh sáng" || t == "Hiệu ứng" || t == "Màu" { swipe(110, 0) }
+            if t == "Điểm sáng" { mid.tap(); swipe(90, 0) }
+            if t == "Cắt" { press("4:5") }
+            if t == "Khung" { press("Cuộn film") }
+            sleep(1); shot(t.folding(options: .diacriticInsensitive, locale: nil).replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "D"))
+        }
+        press("Hoàn tác"); sleep(1); shot("hoantac")
+        press("Chụp ảnh"); sleep(4); shot("chup")
+    }
 }

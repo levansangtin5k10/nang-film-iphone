@@ -47,6 +47,12 @@ for t in json.load(open(f'{here}/web.json')):
 # ảnh có kèm bản đồ độ gần: nửa trái (trước khi xoay) gần, nửa phải xa. Nửa gần phải nét.
 for r, q in ((1, [.25, .5]), (6, [.5, .25])):
     J.append({'in': mau, 'depth': r, 'out': f'{o}/gan{r}.png', 'look': 'goc', 'p': dict(goc, bo=.8, bx=q[0], by=q[1])})
-mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '/gan'))
+# xóa mụn: trước và sau, cắt sát mặt
+for f in sorted(os.listdir(a)):
+    n, e = os.path.splitext(f)
+    if e == '.jpg' and n.startswith(('mun', 'chandung', 'caphe0', 'danglong1', 'selfie')):
+        for k in (0, 1): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mun{k}.png', 'look': 'goc', 'scene': True, 'side': 2400, 'mat': True, 'p': dict(goc, heal=k)})
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_muntd.png', 'scene': True, 'beauty': 0, 'side': 2400, 'mat': True, 'p': {'date': False}})
+mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = [j for j in J if mo(j) == (sys.argv[3] == 'mo')]     # phần xóa phông dựng trước để xem sớm
 json.dump(J, sys.stdout)

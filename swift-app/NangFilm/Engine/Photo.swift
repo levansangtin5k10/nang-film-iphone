@@ -78,7 +78,7 @@ enum Photo {
     /// Tìm người, mặt và đo sáng. Tách riêng để ảnh hiện lên trước.
     static func analyse(_ s: Source) {
         guard let cg = cgImage(s.texture, maxSide: 1280) else { return }
-        (s.scene, s.maskTexture) = Scene.read(cg, gpu: GPU.shared)
+        (s.scene, s.maskTexture) = Scene.read(cg, gpu: GPU.shared); s.heal = Heal.make(s.texture, s.scene.faces)
     }
 
     /// Ảnh đủ độ phân giải để lưu. Máy ít bộ nhớ thì giới hạn lại.
@@ -93,7 +93,7 @@ enum Photo {
         } else { limit = sqrt(mp * 1e6 * 1.33) }
         let (i, raw) = try image(url, maxSide: limit)
         let f = Source(texture: try texture(i, maxSide: limit, mips: false, raw: raw), headroom: s.headroom)
-        f.scene = s.scene; f.maskTexture = s.maskTexture; f.share(from: s); f.date = s.date; f.url = url; return f
+        f.scene = s.scene; f.maskTexture = s.maskTexture; f.heal = s.heal; f.share(from: s); f.date = s.date; f.url = url; return f
     }
 
     static func date(_ url: URL) -> Date {
