@@ -243,7 +243,7 @@ final class Editor {
             let made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
                 var r = old, found: Subject?; let big = s.scene.faces.map { Double($0.box.height) }.max() ?? 0
                 // chân dung thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người và ảnh đã xóa phông thì để nguyên.
-                if n == 0, old.bo < 0.005, s.scene.hasPerson, big > 0.1, s.scene.faces.count <= 3 { let k = s.focusSubject(); found = k; if k.hasSubject { r.bo = 0.55 } }
+                if n == 0, old.bo < 0.005, s.scene.hasPerson, big > 0.1, s.scene.faces.count <= 3 { let k = s.focusSubject(); found = k; if k.hasSubject { r.bo = 0.55; _ = k.matte([]) } }
                 Auto.beauty(&r, s, Renderer(), turn: n); return (r, found)
             }.value
             busy = nil; guard s === source else { return }
