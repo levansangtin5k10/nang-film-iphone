@@ -396,6 +396,15 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
             float4 q = matte.sample(lin, s); m = smoothstep(.05, .95, dot(q.rgb, saturate(t.sample(lin, p).rgb)) + q.a);
         }
     }
+    if (u.hasDepth > .5) {
+        // mép giữa một vật gần và phông xa: độ gần chuyển dần nên lướt qua đúng mặt nét, để lại một đường viền sắc. Lấy độ mờ của hai bên bù vào.
+        float hi = d, lo = d;
+        for (int i = 0; i < 12; i++) {
+            float t = float(i) * .5236, r = mn * (i % 2 ? .012 : .006); float2 q = p + float2(cos(t), sin(t)) * r / z;
+            float v = depth.sample(lin, aff(q, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; hi = max(hi, v); lo = min(lo, v);
+        }
+        if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi), lensCoc(u.d0, lo)));
+    }
     float near = u.hasDepth > .5 ? smoothstep(.07, .17, d - u.d0) * (1. - m) : 0.;      // vật đứng trước chủ thể
     return float4(k, m, near, d);
 }
