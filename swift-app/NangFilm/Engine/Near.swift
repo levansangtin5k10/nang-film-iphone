@@ -119,7 +119,7 @@ enum Near {
             for j in [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w] where j >= 0 && j < n && !out[j] {
                 if mask[j] <= 0.5 {
                     let step: Float = abs(d[j] - d[i]), away: Float = abs(d[j] - from[i]), rise: Float = d[j] - base[j]
-                    if others[j] || step >= 0.022 || away >= 0.09 || rise <= 0.09 { continue }
+                    if others[j] || step >= 0.05 || away >= 0.15 || rise <= 0.09 { continue }
                 }
                 out[j] = true; from[j] = from[i]; Q.append(j)
             }

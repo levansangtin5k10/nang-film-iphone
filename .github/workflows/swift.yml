@@ -56,7 +56,7 @@ jobs:
   tat_ca_2:    # lần đầu GitHub không còn máy nào (hủy sau 15 phút) thì tự xin lại
     name: Swift lần 2
     needs: tat_ca
-    if: always() && needs.tat_ca.outputs.co_may != '1'
+    if: "!cancelled() && needs.tat_ca.outputs.co_may != '1'"
     strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }
     runs-on: ${{ matrix.may }}
     timeout-minutes: 50
@@ -65,7 +65,7 @@ jobs:
   tat_ca_3:
     name: Swift lần 3
     needs: [tat_ca, tat_ca_2]
-    if: always() && needs.tat_ca.outputs.co_may != '1' && needs.tat_ca_2.outputs.co_may != '1'
+    if: "!cancelled() && needs.tat_ca.outputs.co_may != '1' && needs.tat_ca_2.outputs.co_may != '1'"
     strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }
     runs-on: ${{ matrix.may }}
     timeout-minutes: 50
