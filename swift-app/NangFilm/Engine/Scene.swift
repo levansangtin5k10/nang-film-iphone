@@ -296,7 +296,7 @@ enum Auto {
         let L = recipes(m, warm: cast(s) > 0.11), O = s.thumb
         // da rất sẫm nằm trong vùng tối của film: màu nhuộm bóng xanh két sẽ làm da ngả xanh, nên đổi sang màu nắng vàng
         let deep = s.hasPerson && s.faces.contains { f in f.box.height > 0.08 && (face(f.box, s.tw, s.th) { i in (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }).map { $0.L < 38 } ?? false }
-        return deep ? L.map { $0.look == "nangtat" ? ("vang200", 0.75, $0.neg) : $0 } : L
+        return deep ? L.map { $0.look == "nangtat" ? (look: "vang200", amt: Float(0.75), neg: $0.neg) : $0 } : L
     }
 
     /// Các màu film hợp với ảnh này, hợp nhất đứng đầu.
