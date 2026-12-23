@@ -63,6 +63,17 @@ final class Subject: @unchecked Sendable {
             let k = Subject.ramp(0.62, 0.95, top[i]); R[i] = r * k; G[i] = v * k; B[i] = b * k
         }
         let lumA = Near.box(lum, w, h, max(4, long / 45)), soft = Near.box(top, w, h, 1), rim = long / 34 + 1
+        // trời ban ngày: mảng sáng, nhạt màu, rộng và liền tới mép trên ảnh. Mẩu trời ló cạnh mái nhà hay ngọn cây không phải là đèn.
+        var sky = [Bool](repeating: false, count: n), seen = sky
+        func pale(_ i: Int) -> Bool { soft[i] > 0.68 && top[i] - min(Float(g.px[i * 4]), Float(g.px[i * 4 + 1]), Float(g.px[i * 4 + 2])) / 255 < 0.35 }
+        for x in 0..<w where !seen[x] && pale(x) {
+            var area = [x], k = 0; seen[x] = true
+            while k < area.count {
+                let i = area[k], u = i % w; k += 1
+                for j in [u > 0 ? i - 1 : -1, u < w - 1 ? i + 1 : -1, i - w, i + w] where j >= 0 && j < n && !seen[j] && pale(j) { seen[j] = true; area.append(j) }
+            }
+            if area.count > n * 15 / 1000 { for i in area { sky[i] = true } }
+        }
         // đèn thật thì sáng hơn hầu hết các điểm quanh nó; mép áo hay nền cát chỉ sáng hơn một phía
         let rings: [[Int]] = [62, 34].map { (d: Int) -> [Int] in
             let r = Float(long) / Float(d)
@@ -77,7 +88,8 @@ final class Subject: @unchecked Sendable {
         let K = Near.box(top.map { Subject.ramp(0.62, 0.95, $0) }, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
         var pick: [(i: Int, p: Float)] = []
         if w > rim * 3 && h > rim * 3 { for y in rim..<(h - rim) { for x in rim..<(w - rim) {
-            let i = y * w + x, bright = Subject.ramp(0.6, 0.95, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
+            let i = y * w + x; if sky[i] { continue }
+            let bright = Subject.ramp(0.6, 0.95, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
             if bright * dark < 0.05 { continue }
             let p = bright * dark * pop(i); if p > 0.05 { pick.append((i, p)) }
         } } }
