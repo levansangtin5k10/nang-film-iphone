@@ -189,7 +189,9 @@ enum Auto {
         let cap = L.map { o -> Double in 0.15 + 0.85 * max(0, min(1, (Double(o.f.box.height) - 0.05) / 0.1)) }
         // đo trên ảnh đầy đủ, chưa cắt, không khung, không ngày
         let top = max(0.55, Double(R.exp))          // không nâng cả ảnh quá tay chỉ vì mặt tối, phần còn lại để bù riêng ở mặt
-        for _ in 0..<3 {
+        // da sẫm giữa phông tối: hạ sáng cả ảnh trước, bù riêng ở mặt càng ít thì trán và chân tóc càng tự nhiên
+        let spare = L.contains { $0.dk } ? 0.15 : 0.45
+        for _ in 0..<5 {
             var q = R; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0
             guard let t = rd.still(src, q, maxSide: 900, flat: true) else { return }
             let px = t.floats(); var A: [Double] = [], B: [Double] = [], ok = true
@@ -200,8 +202,8 @@ enum Auto {
                 A.append(up > 0 ? up : dn < 0 ? dn : min(0, up)); B.append(dn < 0 ? dn : max(0, dn)); if v < o.lo - 0.5 || v > o.hi + 0.5 { ok = false }
             }
             if ok { break }
-            let lo = A.map { $0 - 0.6 }.max()!, hi = B.map { $0 + 0.45 }.min()!
-            var gg = lo <= hi ? (lo > 0 ? lo : hi < 0 ? hi : 0) : (lo + hi) / 2; gg = max(-0.5, min(0.5, gg))
+            let lo = A.map { $0 - 0.6 }.max()!, hi = B.map { $0 + spare }.min()!
+            var gg = lo <= hi ? (lo > 0 ? lo : hi < 0 ? hi : 0) : (lo + hi) / 2; gg = max(-1, min(0.5, gg))
             let ne = min(top, max(-0.6, Double(R.exp) + gg / 1.65)); gg = (ne - Double(R.exp)) * 1.65; R.exp = Float((ne * 100).rounded() / 100)
             for i in L.indices { let a = A[i] - gg, b = B[i] - gg, l = a > 0 ? a : b < 0 ? b : 0; R.fcg[i][4] = Float((max(-0.9 * cap[i], min(0.75 * cap[i], Double(R.fcg[i][4]) + l * 1.15)) * 100).rounded() / 100) }
         }
