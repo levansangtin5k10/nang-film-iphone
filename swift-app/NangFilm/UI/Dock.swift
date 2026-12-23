@@ -152,7 +152,7 @@ struct ToolPanel: View {
     private var hint: String {
         switch m.tab {
         case .spot: "Chạm vào ảnh để đặt vùng sáng, chụm để đổi cỡ."
-        case .skin: m.hasPerson ? "Chỉ tác động lên da, giữ mắt, môi và lỗ chân lông." : "Ảnh này không thấy người."
+        case .skin: m.hasPerson || m.source?.scene.faces.isEmpty == false ? "Chỉ tác động lên da, giữ mắt, môi và lỗ chân lông." : "Ảnh này không thấy người."
         default: "Vuốt ngang trên ảnh để chỉnh, vuốt dọc để đổi công cụ."
         }
     }

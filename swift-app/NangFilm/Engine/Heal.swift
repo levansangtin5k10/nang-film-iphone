@@ -29,7 +29,7 @@ enum Heal {
             func px(_ r: CGRect) -> CGRect { CGRect(x: r.minX * CGFloat(g.w) - CGFloat(x0), y: r.minY * CGFloat(g.h) - CGFloat(y0), width: r.width * CGFloat(g.w), height: r.height * CGFloat(g.h)) }
             let e = px(o), keep = f.skip.map(px)
             for y in max(0, Int(e.minY))..<max(0, min(h, Int(e.maxY))) { for x in max(0, Int(e.minX))..<max(0, min(w, Int(e.maxX))) {
-                if inside(x, y, e) && tone(I[y * w + x]) > 0.25 && !keep.contains(where: { inside(x, y, $0) }) { skin[y * w + x] = 1 }
+                if near(x, y, e) && tone(I[y * w + x]) > 0.25 && !keep.contains(where: { inside(x, y, $0) }) { skin[y * w + x] = 1 }
             } }
             n += clean(I, skin, w, h, Float(f.box.height * CGFloat(g.h)) / 480, &out)
         }
@@ -44,6 +44,10 @@ enum Heal {
     private static func oval(_ b: CGRect) -> CGRect { CGRect(x: b.minX + b.width * 0.03, y: b.minY - b.height * 0.2, width: b.width * 0.94, height: b.height * 1.2) }
     private static func inside(_ x: Int, _ y: Int, _ r: CGRect) -> Bool {
         let u: CGFloat = (CGFloat(x) - r.midX) / max(1, r.width / 2), v: CGFloat = (CGFloat(y) - r.midY) / max(1, r.height / 2); return u * u + v * v < 1
+    }
+    /// Khung bo góc, rộng hơn hình bầu dục: mặt nghiêng có thái dương nằm sát góc khung.
+    private static func near(_ x: Int, _ y: Int, _ r: CGRect) -> Bool {
+        let u: CGFloat = (CGFloat(x) - r.midX) / max(1, r.width / 2), v: CGFloat = (CGFloat(y) - r.midY) / max(1, r.height / 2); let a = u * u, b = v * v; return a * a + b * b < 1
     }
     private static let L = SIMD3<Float>(0.2126, 0.7152, 0.0722)
     /// Giống hàm skin() trong Shaders.metal.
