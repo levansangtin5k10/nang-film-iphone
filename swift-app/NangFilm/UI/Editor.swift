@@ -240,9 +240,15 @@ final class Editor {
         guard let s = source, busy == nil else { return }
         beautyTurn += 1; let n = beautyTurn, old = p; busy = "Đang chỉnh cho đẹp…"; Haptic.tap()
         Task {
-            let q = await Task.detached(priority: .userInitiated) { var r = old; Auto.beauty(&r, s, Renderer(), turn: n); return r }.value
+            let made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
+                var r = old, found: Subject?; let big = s.scene.faces.map { Double($0.box.height) }.max() ?? 0
+                // chân dung thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người và ảnh đã xóa phông thì để nguyên.
+                if n == 0, old.bo < 0.005, s.scene.hasPerson, big > 0.1, s.scene.faces.count <= 3 { let k = s.focusSubject(); found = k; if k.hasSubject { r.bo = 0.55 } }
+                Auto.beauty(&r, s, Renderer(), turn: n); return (r, found)
+            }.value
             busy = nil; guard s === source else { return }
-            p = q; if tab == .cam { tab = .film }; Haptic.done(); commit(fade: true); flash("Màu \(Catalog.look(q.look).n). Chạm lần nữa để thử kiểu khác.")
+            let q = made.0, blurred = q.bo > old.bo; if let k = made.1, subject == nil { subject = k }
+            p = q; if tab == .cam { tab = .film }; Haptic.done(); commit(fade: true); flash("Màu \(Catalog.look(q.look).n)\(blurred ? ", đã xóa phông" : ""). Chạm lần nữa để đổi màu.")
         }
     }
 
