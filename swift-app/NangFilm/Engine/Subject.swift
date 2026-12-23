@@ -49,8 +49,23 @@ final class Subject: @unchecked Sendable {
                 auto = choose(o, s.scene, (aq.results ?? []).map { let b = $0.boundingBox; return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height) })
             }
         }
-        if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
+        // đám đông: Vision chỉ tách được vài người lẻ, giữ nét riêng họ trông như cắt dán. Để ống kính lấy nét theo xa gần thì tự nhiên hơn.
+        share = seen(s.scene)
+        let crowd = s.scene.faces.count >= 3 && share < 0.5 && !depthPx.isEmpty && !auto.isEmpty
+        if crowd { auto = [] } else if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
         middle = findMiddle(); isCloseUp = checkCloseUp()
+    }
+
+    /// Phần người trong ảnh nằm trong những vật đã chọn, 0...1.
+    private(set) var share: Float = 1
+    private func seen(_ s: Scene) -> Float {
+        if auto.isEmpty || things.v.isEmpty || !s.hasPerson { return 1 }
+        var all = 0, got = 0
+        for y in stride(from: 0, to: things.h, by: 2) { for x in stride(from: 0, to: things.w, by: 2) {
+            if s.maskAt((CGFloat(x) + 0.5) / CGFloat(things.w), (CGFloat(y) + 0.5) / CGFloat(things.h)) <= 0.5 { continue }
+            all += 1; if auto.contains(Int(things.v[y * things.w + x])) { got += 1 }
+        } }
+        return all == 0 ? 1 : Float(got) / Float(all)
     }
 
     private func findBulbs() {
