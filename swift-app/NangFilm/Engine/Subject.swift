@@ -74,6 +74,9 @@ final class Subject: @unchecked Sendable {
             }
             if area.count > n * 15 / 1000 { for i in area { sky[i] = true } }
         }
+        // ảnh ban ngày: chỉ những điểm lóe gần cháy trắng mới nở thành đốm. Khuôn mặt, áo sáng màu trong đám đông thì không.
+        let open = Float(sky.filter { $0 }.count) / Float(n), half = lum.sorted()[n / 2]
+        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.3, 0.42, half)), lo = 0.6 + 0.27 * day, hi = 0.95 + 0.04 * day
         // đèn thật thì sáng hơn hầu hết các điểm quanh nó; mép áo hay nền cát chỉ sáng hơn một phía
         let rings: [[Int]] = [62, 34].map { (d: Int) -> [Int] in
             let r = Float(long) / Float(d)
@@ -89,7 +92,7 @@ final class Subject: @unchecked Sendable {
         var pick: [(i: Int, p: Float)] = []
         if w > rim * 3 && h > rim * 3 { for y in rim..<(h - rim) { for x in rim..<(w - rim) {
             let i = y * w + x; if sky[i] { continue }
-            let bright = Subject.ramp(0.6, 0.95, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
+            let bright = Subject.ramp(lo, hi, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
             if bright * dark < 0.05 { continue }
             let p = bright * dark * pop(i); if p > 0.05 { pick.append((i, p)) }
         } } }
@@ -182,8 +185,8 @@ final class Subject: @unchecked Sendable {
             let t = ids.filter { $0 < Subject.human }
             add(found, IndexSet(t), 0, 1)
             add(folk, IndexSet(ids.filter { $0 > Subject.human }.map { $0 - Subject.human } + t.flatMap { whole[$0] ?? [] }), 0.3, 0.9)     // mặt nạ người có quầng mờ quanh viền, cắt bỏ
-            if !a.isEmpty { m = cut(a, w, h, mean(ids)) }
-        } else if let p = person { m = cut(p, 256, 256, 1) }
+            if !a.isEmpty { m = cut(a, w, h, mean(ids), missing(a, w, h, ids)) }
+        } else if let p = person { m = cut(p, 256, 256, 1, nil) }
         quick.lock(); tried.insert(ids); mattes[ids] = m; quick.unlock()
         return m
     }
@@ -202,12 +205,31 @@ final class Subject: @unchecked Sendable {
         return part > 0.04 && part < 0.65 && a[a.count / 2] > 0.7 && a[a.count / 2] - b[b.count / 2] > 0.35
     }
 
-    private func cut(_ a: [Float], _ w: Int, _ h: Int, _ depth: Float) -> Matte? {
+    /// Phần thân mà Vision bỏ sót, ví dụ người bị ảnh cắt mất đầu chỉ được nhận ra đôi chân.
+    private func missing(_ a: [Float], _ w: Int, _ h: Int, _ ids: [Int]) -> (v: [Float], w: Int, h: Int)? {
+        if depthPx.isEmpty { return nil }
+        let k = min(1, 384 / Float(max(dw, dh))), W = max(8, Int(Float(dw) * k)), H = max(8, Int(Float(dh) * k))
+        // không lan sang người hay vật khác mà người dùng không chọn
+        let others = (0..<W * H).map { i -> Bool in
+            let x = (CGFloat(i % W) + 0.5) / CGFloat(W), y = (CGFloat(i / W) + 0.5) / CGFloat(H), t = things.at(x, y), p = people.at(x, y)
+            if t > 0 { return !ids.contains(t) }
+            return p > 0 && !ids.contains(p + Subject.human) && !whole.contains { ids.contains($0.key) && $0.value.contains(p) }
+        }
+        guard let v = Near.complete(Matting.resize(a, w, h, W, H), Matting.resize(depthPx, dw, dh, W, H), others, W, H) else { return nil }
+        return (v, W, H)
+    }
+
+    private func cut(_ a: [Float], _ w: Int, _ h: Int, _ depth: Float, _ more: (v: [Float], w: Int, h: Int)?) -> Matte? {
         guard let g = guide else { return nil }
-        let r = Matting.refine(g.px, Matting.resize(a, w, h, g.w, g.h), g.w, g.h)
+        func mask(_ W: Int, _ H: Int) -> [Float] {
+            var m = Matting.resize(a, w, h, W, H)
+            if let q = more { let e = Matting.resize(q.v, q.w, q.h, W, H); for i in m.indices { m[i] = max(m[i], e[i]) } }
+            return m
+        }
+        let r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h)
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
         return Matte(texture: t, alpha: v, foot: Subject.foot(w, h) { a[$0] }, depth: depth,
-                     behind: depthPx.isEmpty ? nil : GPU.shared.r8(Near.behind(depthPx, Matting.resize(a, w, h, dw, dh), dw, dh).map { UInt8($0 * 255) }, dw, dh))
+                     behind: depthPx.isEmpty ? nil : GPU.shared.r8(Near.behind(depthPx, mask(dw, dh), dw, dh).map { UInt8($0 * 255) }, dw, dh))
     }
 
     private func mean(_ ids: [Int]) -> Float {

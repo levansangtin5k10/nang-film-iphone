@@ -132,7 +132,7 @@ enum Matting {
     }
 
     /// Khoảng cách gần đúng tới điểm gần nhất thỏa điều kiện.
-    private static func distance(_ w: Int, _ h: Int, _ hit: (Int) -> Bool) -> [Float] {
+    static func distance(_ w: Int, _ h: Int, _ hit: (Int) -> Bool) -> [Float] {
         var d = [Float](repeating: 1e6, count: w * h); let s: Float = 1.4142
         for i in 0..<w * h where hit(i) { d[i] = 0 }
         for y in 0..<h { for x in 0..<w {

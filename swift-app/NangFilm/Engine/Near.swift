@@ -89,4 +89,57 @@ enum Near {
         for i in 0..<n where keep[i] == 0 && got[i] > 0.01 { out[i] = sum[i] / got[i] }
         return out
     }
+
+    /// Tìm nốt phần chủ thể mà mặt nạ bỏ sót: lan từ phần đã có sang chỗ liền kề, cùng độ gần và nổi hẳn lên khỏi hai bên.
+    /// Mặt đất dưới chân cũng cùng độ gần nhưng trải đều theo chiều ngang nên không bị lan vào.
+    /// Trả về mặt nạ của phần thêm: 1 là chắc chắn, 0.45 là dải viền để Matting tự giải. nil = không thiếu gì.
+    static func complete(_ mask: [Float], _ d: [Float], _ others: [Bool], _ w: Int, _ h: Int) -> [Float]? {
+        let n = w * h, reach = Int(Float(w) * 0.3), bins = 64
+        if n == 0 || mask.count != n || d.count != n || others.count != n { return nil }
+        let q = d.map { max(0, min(bins - 1, Int($0 * Float(bins)))) }
+        // độ gần của những gì ở hai bên trên cùng một hàng: mức một phần tư thấp nhất
+        var base = [Float](repeating: 0, count: n)
+        for y in 0..<h {
+            let row = y * w; var hist = [Int](repeating: 0, count: bins), m = 0
+            for x in 0..<min(w, reach) { hist[q[row + x]] += 1; m += 1 }
+            for x in 0..<w {
+                if x + reach < w { hist[q[row + x + reach]] += 1; m += 1 }
+                if x - reach - 1 >= 0 { hist[q[row + x - reach - 1]] -= 1; m -= 1 }
+                var s = 0, b = 0
+                while b < bins - 1 { s += hist[b]; if s * 4 > m { break }; b += 1 }
+                base[row + x] = Float(b) / Float(bins)
+            }
+        }
+        let core = Matting.distance(w, h) { mask[$0] <= 0.5 }
+        var out = [Bool](repeating: false, count: n), from = [Float](repeating: 0, count: n), Q: [Int] = []
+        for i in 0..<n where core[i] > 3 { out[i] = true; from[i] = d[i]; Q.append(i) }
+        let had = mask.filter { $0 > 0.5 }.count; var k = 0
+        while k < Q.count {
+            let i = Q[k], x = i % w; k += 1
+            for j in [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w] where j >= 0 && j < n && !out[j] {
+                if mask[j] <= 0.5 {
+                    let step: Float = abs(d[j] - d[i]), away: Float = abs(d[j] - from[i]), rise: Float = d[j] - base[j]
+                    if others[j] || step >= 0.022 || away >= 0.09 || rise <= 0.09 { continue }
+                }
+                out[j] = true; from[j] = from[i]; Q.append(j)
+            }
+        }
+        // chỉ nhận mảng lớn và dày, bỏ vệt mỏng quanh viền
+        let thick = Matting.distance(w, h) { !out[$0] || mask[$0] > 0.5 }
+        var add = thick.map { $0 > 3 }, seen = [Bool](repeating: false, count: n), total = 0
+        for i in 0..<n where add[i] && !seen[i] {
+            var part = [i], p = 0; seen[i] = true
+            while p < part.count {
+                let j = part[p], x = j % w; p += 1
+                for t in [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w] where t >= 0 && t < n && add[t] && !seen[t] { seen[t] = true; part.append(t) }
+            }
+            if part.count < n * 6 / 1000 { for j in part { add[j] = false } } else { total += part.count }
+        }
+        // thêm nhiều hơn cả phần đã có thì nhiều khả năng đã lan nhầm sang phông
+        if total == 0 || Float(total) > Float(had) * 1.2 { return nil }
+        let far = Matting.distance(w, h) { add[$0] }, deep = Matting.distance(w, h) { far[$0] > 3.5 && mask[$0] <= 0.5 }
+        var more = [Float](repeating: 0, count: n)
+        for i in 0..<n where far[i] <= 7.5 && !others[i] { more[i] = deep[i] > 3.5 ? 1 : 0.45 }
+        return more
+    }
 }
