@@ -73,6 +73,7 @@ final class Editor {
     var isRaw = false
     var hasPerson = false
     var suggested = ""
+    private(set) var suits: Set<String> = []        // màu film hợp với ảnh đang mở
     var thumbs: [String: UIImage] = [:]
     var plain: UIImage?                               // ảnh gốc thu nhỏ, hiện tạm khi ô màu chưa dựng xong
     var saved: URL?
@@ -216,7 +217,7 @@ final class Editor {
                     return q
                 }.value
                 guard id == loadID else { return }
-                p = r; last = r; past = []; ahead = []; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); busy = nil
+                p = r; last = r; past = []; ahead = []; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); suits = sample ? [] : Auto.suits(s.scene); busy = nil
                 publish(); stage?.ready(); persist(); makeThumbs(s, r, id)
                 // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
                 Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { await Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) }.value } }

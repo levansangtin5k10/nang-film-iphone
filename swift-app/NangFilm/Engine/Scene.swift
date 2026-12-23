@@ -287,6 +287,9 @@ enum Auto {
         }
     }
 
+    /// Các màu film hợp với ảnh này, để chấm sáng trên dải film.
+    static func suits(_ s: Scene) -> Set<String> { Set(recipes(mood(s), warm: cast(s) > 0.11).map(\.look)) }
+
     /// Một chạm chỉnh cả ảnh: sáng, màu, da, film, hạt và quầng sáng. Khung, ngày, cắt cúp và xóa phông được giữ nguyên.
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
         let s = src.scene, m = mood(s), L = recipes(m, warm: cast(s) > 0.11), r = L[turn % L.count]

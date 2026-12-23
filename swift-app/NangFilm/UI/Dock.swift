@@ -48,7 +48,7 @@ struct LookPanel: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 9) {
                         ForEach(ids, id: \.self) { id in
-                            Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], wait: m.plain, on: id == sel, hint: !film && id == m.suggested) }.buttonStyle(.plain).id(id)
+                            Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], wait: m.plain, on: id == sel, hint: film ? m.suits.contains(id) : id == m.suggested) }.buttonStyle(.plain).id(id)
                         }
                     }.padding(.horizontal, 14)
                 }.frame(height: 88)
