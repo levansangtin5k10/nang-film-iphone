@@ -274,7 +274,7 @@ enum Auto {
     /// Những kiểu film hợp với từng loại ảnh, hợp nhất đứng đầu: (film, độ đậm, chất âm bản).
     static func recipes(_ m: Mood, warm: Bool = false) -> [(look: String, amt: Float, neg: Float)] {
         switch m {
-        case .night: [("dem800", 0.7, 0.4), ("demngoc", 0.85, 0.35), ("nangtat", 0.8, 0.35), ("chieu", 0.75, 0.35), ("lamchieu", 0.75, 0.3)]
+        case .night: [("demngoc", 0.85, 0.3), ("nangtat", 0.8, 0.3), ("dem800", 0.7, 0.3), ("chieu", 0.75, 0.3), ("lamchieu", 0.75, 0.3)]
         case .golden: [("chieu", 0.95, 0.4), ("nangtat", 0.85, 0.35), ("hophach", 0.7, 0.4), ("vang200", 0.8, 0.35)]
         case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.7, 0.3), ("dienanh50", 0.85, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
         case .person: [("chieu", 0.7, 0.3), ("chandung", 0.9, 0.25), ("dienanh50", 0.85, 0.3)]
@@ -299,6 +299,11 @@ enum Auto {
         if r.look == "lamchieu" { p.tint -= m == .grey ? 0.32 : 0.12 }     // nền xám ngả đỏ gặp xanh lam sẽ thành tím
         // chân trời hoàng hôn giữ màu cam, film không đẩy sang vàng chanh
         if m == .golden && p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 }
+        if m == .night {
+            // đêm dịu: vùng tối còn thấy người và mái nhà, đèn đường vàng gắt bớt cam, trời đêm xanh sâu chứ không tím điện
+            p.con = min(0.1, p.con); p.sh = max(0.35, p.sh); p.bk = max(0.15, p.bk); p.warm -= Float(max(0, min(0.25, (cast(s) - 0.15) * 1.5)))
+            if r.look != "demngoc" && r.look != "nangtat" && p.qk[6] == 0 && p.qs[6] == 0 { p.qk[6] = -0.3; p.qs[6] = -0.35 }
+        }
         // thân máy sạch: chỉ giữ quầng sáng và hạt mịn, bỏ bụi, viền màu, đèn chớp
         p.ana = 0.35; p.dust = 0; p.fringe = 0; p.flash = 0; p.fe = 0; p.pr = 0; p.fd = 0; p.push = 0; p.deep = 0; p.leak = 0; p.lks = 0
         p.grain = min(0.2, p.grain); p.gz = 0.22; p.vig = min(0.24, p.vig); p.hal = max(0.12, min(0.35, p.hal)); p.bm = m == .golden ? 0.32 : m == .night ? 0.16 : 0.1
@@ -314,7 +319,7 @@ enum Auto {
         p.fcg = []
         if s.hasPerson && big > 0.05 { faces(&p, src, rd); skin(&p, src, rd) } else {
             // dựng thử, đo rồi chỉnh tiếp cho tới khi độ sáng và độ đậm màu vừa mắt
-            let goal = m == .night ? 0.25 : m == .golden ? 0.42 : 0.46
+            let goal = m == .night ? 0.27 : m == .golden ? 0.42 : 0.46
             for _ in 0..<2 {
                 var q = p; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.bo = 0
                 guard let t = rd.still(src, q, maxSide: 360, flat: true) else { break }
