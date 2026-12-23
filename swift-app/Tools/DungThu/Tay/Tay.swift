@@ -45,7 +45,7 @@ final class Tay: XCTestCase {
     }
     private func start(_ photo: String?) {
         app.terminate(); app.launchEnvironment = photo.map { ["NF_PHOTO": $0] } ?? [:]
-        app.launch(); idle()
+        let t = Date(); app.launch(); note(String(format: "mở app %.1f giây", Date().timeIntervalSince(t))); idle(); note(String(format: "xong ảnh %.1f giây", Date().timeIntervalSince(t)))
         let c = app.buttons["Bắt đầu"]; if c.waitForExistence(timeout: 3) { shot("huongdan"); c.tap() }
     }
     private func dial(_ dx: CGFloat) {

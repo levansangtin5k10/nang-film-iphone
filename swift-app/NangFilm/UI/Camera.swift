@@ -10,7 +10,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     private var done: ((URL?) -> Void)?
     var onFrame: ((Source, CVPixelBuffer) -> Void)?
 
-    override init() { super.init(); CVMetalTextureCacheCreate(nil, nil, GPU.shared.device, nil, &cache) }
+    override init() { super.init(); CVMetalTextureCacheCreate(nil, nil, GPU.chip, nil, &cache) }
 
     func start(_ result: @escaping @Sendable (Bool) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { ok in
@@ -139,7 +139,7 @@ final class Finder: MTKView, MTKViewDelegate {
     private let gate = DispatchSemaphore(value: 2)
     var params = Params()
     init() {
-        super.init(frame: .zero, device: GPU.shared.device); delegate = self; colorPixelFormat = GPU.displayFormat; preferredFramesPerSecond = 60
+        super.init(frame: .zero, device: GPU.chip); delegate = self; colorPixelFormat = GPU.displayFormat; preferredFramesPerSecond = 60
         clearColor = MTLClearColor(red: 0.063, green: 0.049, blue: 0.043, alpha: 1); isPaused = true; enableSetNeedsDisplay = false
         (layer as? CAMetalLayer)?.colorspace = Photo.p3
     }

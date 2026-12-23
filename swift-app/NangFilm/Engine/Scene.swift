@@ -292,12 +292,19 @@ enum Auto {
         }
     }
 
+    private static func choices(_ s: Scene, _ m: Mood) -> [(look: String, amt: Float, neg: Float)] {
+        let L = recipes(m, warm: cast(s) > 0.11), O = s.thumb
+        // da rất sẫm nằm trong vùng tối của film: màu nhuộm bóng xanh két sẽ làm da ngả xanh, nên đổi sang màu nắng vàng
+        let deep = s.hasPerson && s.faces.contains { f in f.box.height > 0.08 && (face(f.box, s.tw, s.th) { i in (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }).map { $0.L < 38 } ?? false }
+        return deep ? L.map { $0.look == "nangtat" ? ("vang200", 0.75, $0.neg) : $0 } : L
+    }
+
     /// Các màu film hợp với ảnh này, hợp nhất đứng đầu.
-    static func suits(_ s: Scene) -> [String] { recipes(mood(s), warm: cast(s) > 0.11).map(\.look) }
+    static func suits(_ s: Scene) -> [String] { choices(s, mood(s)).map(\.look) }
 
     /// Một chạm chỉnh cả ảnh: sáng, màu, da, film, hạt và quầng sáng. Khung, ngày, cắt cúp và xóa phông được giữ nguyên.
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
-        let s = src.scene, m = mood(s), L = recipes(m, warm: cast(s) > 0.11), r = L[turn % L.count]
+        let s = src.scene, m = mood(s), L = choices(s, m), r = L[turn % L.count]
         light(&p, s); p.warm = p.aw
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg

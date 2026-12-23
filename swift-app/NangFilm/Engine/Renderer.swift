@@ -37,7 +37,9 @@ final class Layer {
 }
 
 final class GPU: @unchecked Sendable {
+    /// Mở lần đầu phải dịch 16 chương trình vẽ, nên gọi ở luồng nền. Màn hình chỉ cần `chip`, có ngay.
     static let shared = GPU()
+    static let chip: MTLDevice = MTLCreateSystemDefaultDevice()!
     let device: MTLDevice, queue: MTLCommandQueue
     let geo, bright, blur, color, layer8, layer16, coc, back, lens, fill, focus, bulb, frontSrc, front, frontFill: MTLRenderPipelineState
     let grid: MTLComputePipelineState
@@ -45,14 +47,13 @@ final class GPU: @unchecked Sendable {
     static let displayFormat: MTLPixelFormat = .bgr10a2Unorm
 
     init() {
-        let device = MTLCreateSystemDefaultDevice()!
+        let device = GPU.chip
         self.device = device
         queue = device.makeCommandQueue()!
         let lib = try! GPU.librarySource.map { try device.makeLibrary(source: $0, options: nil) } ?? device.makeDefaultLibrary()!
-        let vs = lib.makeFunction(name: "fullVS")
-        func pipe(_ fs: String, _ f: MTLPixelFormat, blend: Bool = false, add: String? = nil) -> MTLRenderPipelineState {
+        func pipe(_ fs: String, _ f: MTLPixelFormat, blend: Bool, add: String?) -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = add.map { lib.makeFunction(name: $0)! } ?? vs; d.fragmentFunction = lib.makeFunction(name: fs)
+            d.vertexFunction = lib.makeFunction(name: add ?? "fullVS")!; d.fragmentFunction = lib.makeFunction(name: fs)
             let c = d.colorAttachments[0]!; c.pixelFormat = f
             if blend {
                 c.isBlendingEnabled = true
@@ -62,10 +63,15 @@ final class GPU: @unchecked Sendable {
             if add != nil { c.isBlendingEnabled = true; c.sourceRGBBlendFactor = .one; c.destinationRGBBlendFactor = .one; c.sourceAlphaBlendFactor = .zero; c.destinationAlphaBlendFactor = .one }
             return try! lib.device.makeRenderPipelineState(descriptor: d)
         }
-        geo = pipe("geoFS", .rgba16Float); bright = pipe("brightFS", .rgba16Float); blur = pipe("blurFS", .rgba16Float)
-        color = pipe("colorFS", .rgba16Float)
-        layer8 = pipe("layerFS", GPU.displayFormat, blend: true); layer16 = pipe("layerFS", .rgba16Float, blend: true)
-        coc = pipe("cocFS", .rgba16Float); back = pipe("backFS", .rgba16Float); lens = pipe("lensFS", .rgba16Float); fill = pipe("fillFS", .rgba16Float); focus = pipe("focusFS", .rgba16Float); bulb = pipe("bulbFS", .rgba16Float, add: "bulbVS"); frontSrc = pipe("frontSrcFS", .rgba16Float); front = pipe("frontFS", .rgba16Float); frontFill = pipe("frontFillFS", .rgba16Float)
+        // dịch song song trên các nhân máy, nhanh hơn nhiều so với lần lượt từng cái
+        let names = ["geoFS", "brightFS", "blurFS", "colorFS", "layerFS", "layerFS", "cocFS", "backFS", "lensFS", "fillFS", "focusFS", "bulbFS", "frontSrcFS", "frontFS", "frontFillFS"]
+        var made = [MTLRenderPipelineState?](repeating: nil, count: names.count); let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: names.count) { i in
+            let p = pipe(names[i], i == 4 ? GPU.displayFormat : .rgba16Float, blend: i == 4 || i == 5, add: i == 11 ? "bulbVS" : nil)
+            lock.lock(); made[i] = p; lock.unlock()
+        }
+        geo = made[0]!; bright = made[1]!; blur = made[2]!; color = made[3]!; layer8 = made[4]!; layer16 = made[5]!; coc = made[6]!; back = made[7]!; lens = made[8]!; fill = made[9]!
+        focus = made[10]!; bulb = made[11]!; frontSrc = made[12]!; front = made[13]!; frontFill = made[14]!
         grid = try! device.makeComputePipelineState(function: lib.makeFunction(name: "gridCS")!)
     }
 
@@ -110,7 +116,7 @@ struct LayU { var cx, cy, cw, ch, px, py, pw, ph, pr, pg, pb, alpha, hasTop, has
 
 /// Tính một ảnh theo bộ thông số. Mỗi Renderer giữ bộ nhớ đệm riêng; dùng trên một luồng.
 final class Renderer {
-    let gpu = GPU.shared
+    var gpu: GPU { GPU.shared }
     private struct Base { var geo: Geometry, src: UUID, focus: Params.Focus?, raw, tex, grid, tight, wide: MTLTexture, rough: Bool, lent = false }     // lent: đang dùng chung với Renderer khác, không được ghi đè
     private var bases: [Base] = []
     private var lut: MTLTexture?, lutKey: Params.LutKey?

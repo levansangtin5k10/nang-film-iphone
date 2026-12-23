@@ -45,7 +45,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
 
     init(_ m: Editor) {
         model = m
-        super.init(frame: .zero, device: GPU.shared.device)
+        super.init(frame: .zero, device: GPU.chip)
         delegate = self; colorPixelFormat = GPU.displayFormat; framebufferOnly = true; isPaused = true; enableSetNeedsDisplay = false
         preferredFramesPerSecond = 120; clearColor = MTLClearColor(red: 0.063, green: 0.049, blue: 0.043, alpha: 1)
         if let l = layer as? CAMetalLayer { l.colorspace = Photo.p3; l.maximumDrawableCount = 3 }

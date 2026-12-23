@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct NangFilmApp: App {
     @State private var model = Editor()
+    init() { Task.detached(priority: .userInitiated) { _ = GPU.shared } }     // chuẩn bị GPU ngay từ đầu, không giữ màn hình lại
     var body: some SwiftUI.Scene {
         WindowGroup { EditorView().environment(model).preferredColorScheme(.dark).statusBarHidden(false) }
     }
