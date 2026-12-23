@@ -48,7 +48,7 @@ struct EditorView: View {
             if m.canRedo { Button { m.redo() } label: { Image(systemName: "arrow.uturn.forward").font(.system(size: 17, weight: .semibold)).frame(width: 36, height: 44) }.accessibilityLabel("Làm lại") }
             Spacer(minLength: 0)
             if m.isRaw && m.saved == nil { Text("RAW").font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 5).stroke(Theme.sun, lineWidth: 1) }.foregroundStyle(Theme.sun) }
-            if m.saved != nil { Button { share = true } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 44) }.accessibilityLabel("Chia sẻ ảnh vừa lưu") }
+            if m.saved != nil && !m.canRedo { Button { share = true } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 44) }.accessibilityLabel("Chia sẻ ảnh vừa lưu") }
             Button { m.beautify() } label: { HStack(spacing: 5) { Image(systemName: "wand.and.stars"); Text("Tự động").lineLimit(1).minimumScaleFactor(0.8) }.font(.system(size: 14.5, weight: .semibold)).padding(.horizontal, 12).frame(height: 40).foregroundStyle(Theme.sun).overlay { Capsule().stroke(Theme.sun, lineWidth: 1.3) }.contentShape(Capsule()) }
                 .buttonStyle(.plain).disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Chỉnh cả ảnh cho đẹp bằng một chạm")
             Menu {

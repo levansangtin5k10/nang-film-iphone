@@ -206,6 +206,24 @@ enum Auto {
         }
     }
 
+    /// Da sau khi lên film không được đậm cam hơn da thật quá nhiều: quá thì hạ riêng độ đậm màu cam.
+    static func skin(_ R: inout Params, _ src: Source, _ rd: Renderer) {
+        let s = src.scene, O = s.thumb, F = s.faces.filter { $0.box.height > 0.05 }
+        R.qk[1] = 0
+        let was: [M?] = F.map { f in face(f.box, s.tw, s.th) { i in (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) } }
+        for _ in 0..<2 {
+            var q = R; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0; q.bo = 0
+            guard let t = rd.still(src, q, maxSide: 700, flat: true) else { return }
+            let px = t.floats(); var over = 0.0, n = 0.0
+            for (i, f) in F.enumerated() {
+                guard let a = was[i], let b = face(f.box, px.w, px.h, { k in (Double(px.px[k * 4]), Double(px.px[k * 4 + 1]), Double(px.px[k * 4 + 2])) }) else { continue }
+                let w = Double(f.box.height); over += w * (b.s - min(0.62, max(0.36, a.s) + 0.05)); n += w
+            }
+            if n == 0 || over / n < 0.015 { return }
+            R.qk[1] = max(-0.4, R.qk[1] - Float(over / n * 1.6))
+        }
+    }
+
     // MARK: một chạm cho đẹp
 
     enum Mood: String { case night, golden, person, sky, green, indoor, grey, day }
@@ -289,7 +307,7 @@ enum Auto {
         if s.hasPerson && big > 0.05 { p.smooth = big > 0.12 ? 0.32 : 0.22; p.bright = 0.08; p.rosy = 0.1; p.even = 0.22 } else { p.smooth = 0; p.bright = 0; p.rosy = 0; p.even = 0 }
         p.heal = big > 0.08 ? 0.85 : 0
         p.fcg = []
-        if s.hasPerson && big > 0.05 { faces(&p, src, rd) } else {
+        if s.hasPerson && big > 0.05 { faces(&p, src, rd); skin(&p, src, rd) } else {
             // dựng thử, đo rồi chỉnh tiếp cho tới khi độ sáng và độ đậm màu vừa mắt
             let goal = m == .night ? 0.25 : m == .golden ? 0.42 : 0.46
             for _ in 0..<2 {

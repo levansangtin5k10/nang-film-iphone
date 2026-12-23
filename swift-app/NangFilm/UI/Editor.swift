@@ -300,7 +300,7 @@ final class Editor {
         Task {
             do {
                 let r = try await Task.detached(priority: .userInitiated) { try Photo.export(s, q, f) }.value
-                saved = r.url; keepStyle(q)
+                saved = r.url; ahead = []; canRedo = false; keepStyle(q)
                 let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
                 guard ok == .authorized || ok == .limited else { busy = nil; flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
                 try await Self.toLibrary(r.url)

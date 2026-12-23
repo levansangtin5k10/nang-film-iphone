@@ -32,7 +32,7 @@ for ten, q in cfg.get('tim', {}).items():
         for p in sorted(d.get('query', {}).get('pages', {}).values(), key=lambda p: p['index']):
             i = p['imageinfo'][0]
             lic = i['extmetadata'].get('LicenseShortName', {}).get('value', '')
-            if i['mime'] != 'image/jpeg' or n >= 2 or i['width'] < 1800 or not lic.startswith(('CC0', 'Public', 'CC BY')): continue
+            if i['mime'] != 'image/jpeg' or n >= 2 or i['width'] < (900 if ten == 'mun' else 1800) or not lic.startswith(('CC0', 'Public', 'CC BY')): continue
             f = f'{ten}{n}.jpg'; open(f'{out}/{f}', 'wb').write(get(i.get('thumburl') or i['url'])); n += 1
             info.append([f, p['title'], i['extmetadata'].get('LicenseShortName', {}).get('value'), i['url']])
     except Exception as e:
