@@ -49,6 +49,7 @@ final class Subject: @unchecked Sendable {
             }
         }
         if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
+        middle = findMiddle()
     }
 
     private func findBulbs() {
@@ -214,14 +215,37 @@ final class Subject: @unchecked Sendable {
         var v: [Float] = []; for i in stride(from: 0, to: depthPx.count, by: 37) { v.append(depthPx[i]) }
         v.sort(); return max(0, min(1, (v[v.count * 995 / 1000] - d0 - 0.06) / 0.5))
     }
-    /// Không rõ chủ thể: lấy nét vào vật gần ở giữa ảnh.
-    var middle: Float {
+    /// Vật đứng nổi lên khỏi những gì ở hai bên nó: hàng cây, ngôi chùa, người đi trên phố.
+    /// So theo chiều ngang nên mặt đất, vốn chỉ gần dần xuống dưới, không bị nhầm là vật. nil = không có gì nổi.
+    private func standout() -> Float? {
+        if dw < 32 || dh < 32 || depthPx.count != dw * dh { return nil }
+        let r = Int(Float(dw) * 0.15), bins = 40; var hist = [Float](repeating: 0, count: bins), sum = hist, total: Float = 0
+        for y in stride(from: 0, to: dh, by: 2) {
+            let row = y * dw, v = (Float(y) / Float(dh) - 0.5) / 0.34, ky = exp(-v * v)
+            var run: Float = 0; for k in -r...r { run += depthPx[row + max(0, min(dw - 1, k))] }
+            for x in 0..<dw {
+                let d = depthPx[row + x], u = (Float(x) / Float(dw) - 0.5) / 0.32, up = d - run / Float(2 * r + 1)
+                run += depthPx[row + min(dw - 1, x + r + 1)] - depthPx[row + max(0, x - r)]
+                if up <= 0.03 { continue }
+                let k = min(1, (up - 0.03) / 0.12) * ky * exp(-u * u), b = min(bins - 1, Int(d * Float(bins)))
+                hist[b] += k; sum[b] += k * d; total += k
+            }
+        }
+        if total < Float(dw * dh / 2) * 0.004 { return nil }
+        func near(_ a: [Float], _ b: Int, _ w: [Float]) -> Float { var s: Float = 0; for (j, k) in w.enumerated() { let i = b + j - w.count / 2; if i >= 0 && i < bins { s += a[i] * k } }; return s }
+        let top = (0..<bins).max { near(hist, $0, [1, 2, 3, 2, 1]) < near(hist, $1, [1, 2, 3, 2, 1]) } ?? 0
+        let flat = [Float](repeating: 1, count: 7), n = near(hist, top, flat); return n > 0 ? near(sum, top, flat) / n : nil
+    }
+    /// Không rõ chủ thể: lấy nét vào vật nổi bật, không có thì vật gần ở giữa ảnh.
+    private(set) var middle: Float = 0
+    private func findMiddle() -> Float {
         var v: [Float] = []
         // không tách được người nhưng thấy mặt: lấy nét vào mặt lớn nhất
         if let f = face, f.height > 0.06 {
             for y in stride(from: 0.3, to: 0.7, by: 0.05) { for x in stride(from: 0.3, to: 0.7, by: 0.05) { v.append(depth(at: CGPoint(x: f.minX + f.width * x, y: f.minY + f.height * y))) } }
             v.sort(); return min(1, v[v.count / 2] + 0.03)      // nhích về phía trước để vai và tay cũng nét
         }
+        if let s = standout() { return s }
         for y in stride(from: 0.38, to: 0.68, by: 0.01) { for x in stride(from: 0.36, to: 0.64, by: 0.01) { v.append(depth(at: CGPoint(x: x, y: y))) } }
         v.sort(); return v[v.count * 3 / 4]
     }
