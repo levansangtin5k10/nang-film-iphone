@@ -47,7 +47,8 @@ enum Tab: String, CaseIterable, Identifiable {
 final class Editor {
     @ObservationIgnored var p = Params()
     @ObservationIgnored private var last = Params()
-    @ObservationIgnored private var past: [Params] = [], ahead: [Params] = []
+    @ObservationIgnored private var past: [Params] = []
+    @ObservationIgnored private var ahead: [Params] = []      // các bước đã hoàn tác, để làm lại
     @ObservationIgnored weak var stage: StageView?
     @ObservationIgnored private(set) var source: Source?
     @ObservationIgnored private var loadID = 0
@@ -55,7 +56,8 @@ final class Editor {
     private(set) var cam = "nang"
     private(set) var look = "amban"
     private(set) var rev = 0                          // tăng khi một chỉnh sửa đã chốt
-    private(set) var canUndo = false, canRedo = false
+    private(set) var canUndo = false
+    private(set) var canRedo = false
     var tab: Tab = .cam { didSet { if tab != oldValue { stage?.tabChanged(); if tab == .blur { findSubject() } } } }
     var toolID: [Tab: String] = [:]
     var hue = 0
