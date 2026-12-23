@@ -15,7 +15,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     func start(_ result: @escaping @Sendable (Bool) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             guard ok else { result(false); return }
-            self.q.async { let r = self.ready || self.setup(); if r { self.session.startRunning() }; result(r) }
+            self.q.async { let old = self.ready, r = old || self.setup(); if r { if !old { self.depthOn() }; self.session.startRunning() }; result(r) }
         }
     }
     func stop() { q.async { self.session.stopRunning() } }
@@ -46,19 +46,50 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         var L: [CGFloat] = [1]; if wide { L.insert(1 / unit, at: 0) }; if unit * 2 <= top { L.append(2) }
         for h in hop.dropFirst(wide ? 1 : 0) where h / unit > 2.2 { L.append(h / unit) }
         if (try? d.lockForConfiguration()) != nil { d.videoZoomFactor = unit; d.unlockForConfiguration() }
-        let stops = front ? [1] : L; DispatchQueue.main.async { self.onStops?(stops) }
-        ready = true; return true
+        all = front ? [1] : L; ready = true; return true
     }
-    func swap() { q.async { self.front.toggle(); _ = self.setup() } }
+    func swap() { q.async { self.front.toggle(); if self.setup() { self.depthOn() } } }
+
+    // MARK: Chân dung, chụp kèm bản đồ độ sâu
+
+    private var portrait = false, limit: ClosedRange<CGFloat>?, all: [CGFloat] = [1]
+    var onDepth: ((Bool) -> Void)?
+    func setPortrait(_ on: Bool) { q.async { self.portrait = on; if self.ready { self.depthOn() } } }
+
+    /// Khoảng zoom mà máy này đo được độ sâu. nil = không đo được.
+    private func depthRange(_ d: AVCaptureDevice) -> ClosedRange<CGFloat>? {
+        guard photo.isDepthDataDeliverySupported else { return nil }
+        if d.constituentDevices.isEmpty { return 1...max(1, min(d.maxAvailableVideoZoomFactor, 4)) }
+        guard #available(iOS 17.2, *) else { return nil }
+        // khoảng rộng nhất; máy chỉ cho vài mốc rời thì đứng yên ở mốc gần ống kính chính
+        let R = d.activeFormat.supportedVideoZoomRangesForDepthDataDelivery
+        if let r = R.filter({ $0.upperBound > $0.lowerBound }).max(by: { $0.upperBound - $0.lowerBound < $1.upperBound - $1.lowerBound }) { return r }
+        return R.min { abs($0.lowerBound - unit) < abs($1.lowerBound - unit) }
+    }
+    /// Gọi sau khi phiên chụp đã cấu hình xong. Zoom phải nằm trong khoảng đo được trước khi bật, nếu không iOS báo lỗi.
+    private func depthOn() {
+        guard let d = device else { return }
+        let r = depthRange(d), use = portrait && r != nil; limit = use ? r : nil
+        if use, let r, (try? d.lockForConfiguration()) != nil {
+            if d.isRampingVideoZoom { d.cancelVideoZoomRamp() }
+            d.videoZoomFactor = min(r.upperBound, max(r.lowerBound, max(unit, d.videoZoomFactor))); d.unlockForConfiguration()
+        }
+        if photo.isDepthDataDeliveryEnabled != use, photo.isDepthDataDeliverySupported { session.beginConfiguration(); photo.isDepthDataDeliveryEnabled = use; session.commitConfiguration() }
+        var s = all; if let r = limit { s = all.filter { r.contains($0 * unit) }; if s.isEmpty { s = [r.lowerBound / unit] } }
+        let z = d.videoZoomFactor / unit, list = s; DispatchQueue.main.async { self.onStops?(list, z); self.onDepth?(r != nil) }
+    }
+    private func fit(_ d: AVCaptureDevice, _ v: CGFloat) -> CGFloat {
+        let lo = max(d.minAvailableVideoZoomFactor, limit?.lowerBound ?? 1), hi = min(d.maxAvailableVideoZoomFactor, limit?.upperBound ?? 20); return max(lo, min(hi, v))
+    }
 
     private func tune(_ f: @escaping (AVCaptureDevice) -> Void) { q.async { guard let d = self.device, (try? d.lockForConfiguration()) != nil else { return }; f(d); d.unlockForConfiguration() } }
     private var base: CGFloat = 1, unit: CGFloat = 1
-    var onStops: (([CGFloat]) -> Void)?, onZoom: ((CGFloat) -> Void)?
+    var onStops: (([CGFloat], CGFloat) -> Void)?, onZoom: ((CGFloat) -> Void)?
     /// Chuyển êm tới mốc zoom, 1 = ống kính chính.
-    func zoom(to v: CGFloat) { tune { d in d.ramp(toVideoZoomFactor: min(d.maxAvailableVideoZoomFactor, max(d.minAvailableVideoZoomFactor, v * self.unit)), withRate: 12) } }
+    func zoom(to v: CGFloat) { tune { d in d.ramp(toVideoZoomFactor: self.fit(d, v * self.unit), withRate: 12) } }
     func zoomBegan() { q.async { self.base = self.device?.videoZoomFactor ?? 1 } }
     func zoom(_ s: CGFloat) { tune { d in
-        let v = min(min(d.maxAvailableVideoZoomFactor, 20), max(d.minAvailableVideoZoomFactor, self.base * s)); if d.isRampingVideoZoom { d.cancelVideoZoomRamp() }; d.videoZoomFactor = v
+        let v = self.fit(d, self.base * s); if d.isRampingVideoZoom { d.cancelVideoZoomRamp() }; d.videoZoomFactor = v
         let x = v / self.unit; DispatchQueue.main.async { self.onZoom?(x) }
     } }
     func bias(_ v: Float) { tune { $0.setExposureTargetBias(min($0.maxExposureTargetBias, max($0.minExposureTargetBias, v))) } }
@@ -79,6 +110,8 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
             s.photoQualityPrioritization = .quality; s.maxPhotoDimensions = self.photo.maxPhotoDimensions
             // 48MP chỉ là một khung đơn. Chỗ tối thì lấy cỡ nhỏ nhất, iPhone sẽ ghép nhiều khung nên sạch nhiễu hơn hẳn.
             if let d = self.device, d.iso > max(d.activeFormat.minISO * 8, 320), let m = self.sizes.first { s.maxPhotoDimensions = m }
+            // ảnh chân dung lấy cỡ 12MP, cỡ mà mọi máy đều kèm được độ sâu
+            if self.portrait, self.photo.isDepthDataDeliveryEnabled { s.isDepthDataDeliveryEnabled = true; if let m = self.sizes.first { s.maxPhotoDimensions = m } }
             if flash, self.photo.supportedFlashModes.contains(.on) { s.flashMode = .on }
             self.photo.capturePhoto(with: s, delegate: self)
         }
@@ -140,7 +173,7 @@ struct FinderView: UIViewRepresentable {
 
 struct CameraScreen: View {
     let start: String
-    let done: (URL?, String) -> Void
+    let done: (URL?, String, Bool) -> Void
     var library: () -> Void = {}
     @Environment(\.scenePhase) private var phase
     @State private var shooter = Shooter()
@@ -158,13 +191,19 @@ struct CameraScreen: View {
     @State private var stops: [CGFloat] = []
     @State private var zoom: CGFloat = 1
     @AppStorage("hengio") private var delay = 0      // chụp sau mấy giây
+    @AppStorage("chandung") private var portrait = false
+    @State private var canDepth = false
     @State private var left = 0
     @State private var waiting: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                round("xmark", "Đóng") { waiting?.cancel(); shooter.stop(); done(nil, cam) }; Color.clear.frame(width: 46, height: 46)
+                round("xmark", "Đóng") { waiting?.cancel(); shooter.stop(); done(nil, cam, false) }
+                if canDepth {
+                    round("person.and.background.dotted", "Chân dung") { portrait.toggle(); shooter.setPortrait(portrait); note = portrait ? "Chân dung: xóa phông" : "Tắt chân dung"; fade() }
+                        .foregroundStyle(portrait ? Theme.sun : Theme.ink).accessibilityValue(portrait ? "Bật" : "Tắt")
+                } else { Color.clear.frame(width: 46, height: 46) }
                 Spacer(); Text(Catalog.cam(cam)?.n ?? "").font(.system(size: 17, weight: .semibold)); Spacer()
                 Button { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0; Haptic.tick(); note = delay == 0 ? "Tắt hẹn giờ" : "Hẹn giờ \(delay) giây"; fade() } label: {
                     HStack(spacing: 2) { Image(systemName: "timer").font(.system(size: delay == 0 ? 18 : 15, weight: .medium)); if delay > 0 { Text("\(delay)").font(.system(size: 14, weight: .semibold)) } }
@@ -209,9 +248,9 @@ struct CameraScreen: View {
         .onAppear {
             pick(start); let v = finder
             shooter.onFrame = { s, b in let f = Frame(s: s, b: b); DispatchQueue.main.async { v.show(f.s, f.b) } }
-            shooter.onStops = { stops = $0; zoom = 1 }; shooter.onZoom = { zoom = $0; note = String(format: "%.1fx", $0); if !pinching { fade() } }
+            shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait); shooter.onZoom = { zoom = $0; note = String(format: "%.1fx", $0); if !pinching { fade() } }
             #if DEBUG
-            if let s = Demo.source { stops = [0.5, 1, 2, 5]; Task { while !Task.isCancelled { v.show(s, nil); try? await Task.sleep(for: .milliseconds(33)) } }; return }
+            if let s = Demo.source { stops = [0.5, 1, 2, 5]; canDepth = true; Task { while !Task.isCancelled { v.show(s, nil); try? await Task.sleep(for: .milliseconds(33)) } }; return }
             #endif
             shooter.start { ok in DispatchQueue.main.async { denied = !ok } }
         }
@@ -252,6 +291,6 @@ struct CameraScreen: View {
     }
     private func snap() {
         busy = true; Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false }
-        shooter.shoot(flash: flash) { u in DispatchQueue.main.async { busy = false; if let u { shooter.stop(); done(u, cam) } else { note = "Chưa chụp được, thử lại nhé"; fade() } } }
+        shooter.shoot(flash: flash) { u in DispatchQueue.main.async { busy = false; if let u { shooter.stop(); done(u, cam, portrait && canDepth) } else { note = "Chưa chụp được, thử lại nhé"; fade() } } }
     }
 }

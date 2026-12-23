@@ -24,7 +24,7 @@ struct EditorView: View {
             let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
             if let k = try? Editor.keep(u) { m.open(k) } else { m.flash("Không đọc được file này.") }
         }
-        .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam in shoot = false; if let url { m.open(url, camera: cam) } } library: { shoot = false; Task { try? await Task.sleep(for: .seconds(0.55)); library = true } } }
+        .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam, portrait in shoot = false; if let url { m.open(url, camera: cam, portrait: portrait) } } library: { shoot = false; Task { try? await Task.sleep(for: .seconds(0.55)); library = true } } }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
         .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onAppear {

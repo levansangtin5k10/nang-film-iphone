@@ -199,7 +199,7 @@ final class Editor {
 
     // MARK: mở ảnh
 
-    func open(_ url: URL, sample: Bool = false, restore: Params? = nil, camera: String? = nil) {
+    func open(_ url: URL, sample: Bool = false, restore: Params? = nil, camera: String? = nil, portrait: Bool = false) {
         loadID += 1; let id = loadID
         busy = Photo.isRaw(url) ? "Đang rửa file RAW…" : "Đang mở ảnh…"; saved = nil
         Task {
@@ -209,7 +209,7 @@ final class Editor {
                 if !sample { Self.clean(keeping: url) }
                 source = s; beautyTurn = -1; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : nil
                 var q = restore ?? Params()
-                if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1 }
+                if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
                 stage?.load(s)
                 let base = q
                 let r = await Task.detached(priority: .userInitiated) { () -> Params in
