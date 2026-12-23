@@ -51,7 +51,7 @@ final class Subject: @unchecked Sendable {
         }
         // đám đông: Vision chỉ tách được vài người lẻ, giữ nét riêng họ trông như cắt dán. Để ống kính lấy nét theo xa gần thì tự nhiên hơn.
         share = seen(s.scene)
-        let crowd = s.scene.faces.count >= 3 && share < 0.5 && !depthPx.isEmpty && !auto.isEmpty
+        let crowd = s.scene.faces.count >= 3 && !depthPx.isEmpty && (auto.isEmpty || share < 0.5)     // không thấy vật nào nổi rõ cũng là đám đông
         if crowd { auto = [] } else if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
         middle = findMiddle(); isCloseUp = checkCloseUp()
     }
