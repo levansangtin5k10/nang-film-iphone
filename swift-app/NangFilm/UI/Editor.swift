@@ -154,11 +154,14 @@ final class Editor {
     private(set) var subject: Subject?
     private(set) var focusRing: CGPoint?              // vòng báo chỗ vừa chạm, theo ảnh gốc
     @ObservationIgnored private var finding: Task<Void, Never>?
-    private func findSubject() {
-        guard let s = source, subject == nil, finding == nil else { return }
+    private func findSubject() { if subject == nil { prepareFocus([]) } }
+    /// Tách chủ thể ở luồng nền rồi báo màn hình vẽ lại. Màn hình gọi khi cần xóa phông mà chủ thể chưa sẵn sàng.
+    func prepareFocus(_ pick: [Int]) {
+        guard let s = source, finding == nil else { return }
         finding = Task {
-            let q = await Task.detached(priority: .userInitiated) { () -> Subject in let q = s.focusSubject(); _ = q.matte([]); return q }.value
-            finding = nil; if s === source { subject = q; if p.focus != nil { stage?.changed(final: true) } }
+            let q = await Task.detached(priority: .userInitiated) { () -> Subject in let q = s.focusSubject(); _ = q.matte(pick); return q }.value
+            guard s === source else { return }     // đã mở ảnh khác, việc chờ của ảnh đó không liên quan nữa
+            finding = nil; subject = q; if p.focus != nil { stage?.refresh() }
         }
     }
     /// Chạm lấy nét. `q` tính theo ảnh gốc.

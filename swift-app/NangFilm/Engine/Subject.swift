@@ -29,7 +29,8 @@ final class Subject: @unchecked Sendable {
     private var whole: [Int: [Int]] = [:]     // vật -> những người mà nó chỉ mới tách được một phần
     private static let human = 100            // số từ 100 trở lên là người trong "folk"
     private var person: [Float]?, guide: (px: [UInt8], w: Int, h: Int)?
-    private var mattes: [[Int]: Matte] = [:]
+    private var mattes: [[Int]: Matte] = [:], tried: Set<[Int]> = []
+    private let quick = NSLock()              // chỉ giữ trong lúc đọc ghi bảng trên, nên màn hình hỏi được ngay cả khi đang tách
     private let lock = NSLock(), source: MTLTexture, face: CGRect?      // mặt lớn nhất trong ảnh
     var hasSubject: Bool { !auto.isEmpty || person != nil }
 
@@ -148,10 +149,13 @@ final class Subject: @unchecked Sendable {
         return depthPx[min(dh - 1, max(0, Int(p.y * CGFloat(dh)))) * dw + min(dw - 1, max(0, Int(p.x * CGFloat(dw))))]
     }
 
+    /// Viền của kiểu chọn này đã tính xong chưa. Trả lời ngay, không chờ.
+    func ready(_ pick: [Int]) -> Bool { done(pick.isEmpty ? auto : pick).0 }
+    private func done(_ ids: [Int]) -> (Bool, Matte?) { quick.lock(); defer { quick.unlock() }; return (tried.contains(ids), mattes[ids]) }
     func matte(_ pick: [Int]) -> Matte? {
+        let ids = pick.isEmpty ? auto : pick; var had = done(ids); if had.0 { return had.1 }
         lock.lock(); defer { lock.unlock() }
-        let ids = pick.isEmpty ? auto : pick
-        if let m = mattes[ids] { return m }
+        had = done(ids); if had.0 { return had.1 }     // luồng khác vừa tính xong trong lúc chờ
         var m: Matte?
         if let hd = handler, !ids.isEmpty {
             var a: [Float] = [], w = 0, h = 0
@@ -168,7 +172,7 @@ final class Subject: @unchecked Sendable {
             add(folk, IndexSet(ids.filter { $0 > Subject.human }.map { $0 - Subject.human } + t.flatMap { whole[$0] ?? [] }), 0.3, 0.9)     // mặt nạ người có quầng mờ quanh viền, cắt bỏ
             if !a.isEmpty { m = cut(a, w, h, mean(ids)) }
         } else if let p = person { m = cut(p, 256, 256, 1) }
-        if let m { mattes[ids] = m }
+        quick.lock(); tried.insert(ids); mattes[ids] = m; quick.unlock()
         return m
     }
 

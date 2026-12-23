@@ -16,7 +16,8 @@ struct Stage: UIViewRepresentable {
 /// Mọi thẻ: giữ để xem ảnh gốc, chụm để phóng, chạm đúp phóng nhanh, chạm hai ngón để hoàn tác.
 final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private unowned let model: Editor
-    private var rA = Renderer(), rB = Renderer()
+    private var rA = StageView.renderer(), rB = StageView.renderer()
+    private static func renderer() -> Renderer { let r = Renderer(); r.live = true; return r }
     private var source: Source?
     private var current: Layer?, previous: Layer?, coming: Layer?, plain: Layer?
     private var plainKey: Params?
@@ -66,11 +67,13 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
 
     // MARK: gọi từ Editor
 
-    func load(_ s: Source) { source = s; rA = Renderer(); rB = Renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
+    func load(_ s: Source) { source = s; rA = Self.renderer(); rB = Self.renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
     /// Đã cân màu xong: ảnh gốc tan dần sang ảnh film.
     func ready() { model.comparing = false; previous = plain; current = nil; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
     func crossfade() { wantFade = true }
     func changed(final: Bool = false) { dirty = true; active = !final; wake() }
+    /// Chủ thể vừa tách xong: ảnh tan dần sang bản đã xóa phông, không ngắt tay đang kéo.
+    func refresh() { if !active { wantFade = true }; dirty = true; wake() }
     func tabChanged() { cancelFlip(); wake() }
     private func wake(_ t: CFTimeInterval = 0.25) { awakeUntil = max(awakeUntil, CACurrentMediaTime() + t); if isPaused { isPaused = false } }
     private func cancelFlip() { flip = nil; coming = nil }
@@ -108,6 +111,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             rA.rough = active
             if let l = rA.encode(cb, s, model.p, maxSide: side(s, model.p), into: current, keepBases: 3) { current = l }
             dirty = false
+            if rA.waiting { rA.waiting = false; model.prepareFocus(model.p.bs) }
         }
         guard let d = currentDrawable, let rp = currentRenderPassDescriptor, let e = cb.makeRenderCommandEncoder(descriptor: rp) else { cb.commit(); gate.signal(); return }
         e.setRenderPipelineState(GPU.shared.layer8)

@@ -18,6 +18,11 @@ final class Source: @unchecked Sendable {
     private var subject: Subject?, lock = NSLock()
     /// Tách chủ thể ở lần dùng đầu tiên, mất khoảng nửa giây.
     func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); subject = q; return q }
+    /// Hỏi nhanh từ luồng màn hình, không bao giờ chờ: đã tách xong chủ thể cho kiểu nét này chưa.
+    func focusReady(_ f: Params.Focus) -> Bool {
+        guard lock.try() else { return false }; let q = subject; lock.unlock()
+        guard let q else { return false }; return f.bx >= 0 || q.ready(f.bs)
+    }
     func share(from o: Source) { o.lock.lock(); subject = o.subject; o.lock.unlock() }
     init(texture: MTLTexture, headroom: Float) { self.texture = texture; self.headroom = headroom }
 }
@@ -118,6 +123,8 @@ final class Renderer {
     var dateInk: DateInk?
     /// Đang kéo tay: phần phông mờ tính ở nửa cỡ cho kịp màn hình, buông tay thì dựng lại đủ nét.
     var rough = false
+    /// Dùng cho màn hình: chưa tách xong chủ thể thì vẽ ảnh chưa xóa phông và bật `waiting`, thay vì bắt màn hình đứng chờ.
+    var live = false, waiting = false
     var plainFX = false                      // ảnh thu nhỏ: bỏ hạt và bụi
 
     /// Mượn ảnh nền đã tính của Renderer kia, để lật sang màu mới không phải dựng lại từ đầu.
@@ -136,8 +143,9 @@ final class Renderer {
         let t = gpu.texture(w, h); scratch[name] = t; return t
     }
 
-    private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ fo: Params.Focus?, keep: Int) -> Base? {
-        let id = s.id
+    private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ want: Params.Focus?, keep: Int) -> Base? {
+        let id = s.id; var fo = want
+        if live, let f = want, !s.focusReady(f) { fo = nil; waiting = true }
         if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus == fo && (rough || !$0.rough) }) { let b = bases.remove(at: i); bases.append(b); return b }
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
         func geom(_ t: MTLTexture) { gpu.pass(cb, gpu.geo, to: t) { e in
