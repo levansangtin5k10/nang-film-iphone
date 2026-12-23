@@ -49,7 +49,7 @@ final class Subject: @unchecked Sendable {
             }
         }
         if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
-        middle = findMiddle()
+        middle = findMiddle(); isCloseUp = checkCloseUp()
     }
 
     private func findBulbs() {
@@ -170,6 +170,20 @@ final class Subject: @unchecked Sendable {
         } else if let p = person { m = cut(p, 256, 256, 1) }
         if let m { mattes[ids] = m }
         return m
+    }
+
+    /// Hoa, thú cưng, ly cà phê chụp sát máy và phông ở xa hẳn: hợp để xóa phông luôn. Nhà cửa, cảnh rộng thì không.
+    private(set) var isCloseUp = false
+    private func checkCloseUp() -> Bool {
+        if auto.isEmpty || depthPx.isEmpty || things.v.isEmpty { return false }
+        var a: [Float] = [], b: [Float] = []
+        for y in stride(from: 0, to: things.h, by: 2) { for x in stride(from: 0, to: things.w, by: 2) {
+            let l = Int(things.v[y * things.w + x]), d = depth(at: CGPoint(x: (CGFloat(x) + 0.5) / CGFloat(things.w), y: (CGFloat(y) + 0.5) / CGFloat(things.h)))
+            if auto.contains(l) { a.append(d) } else if l == 0 { b.append(d) }
+        } }
+        if a.isEmpty || b.isEmpty { return false }
+        let part = Float(a.count) / Float(a.count + b.count); a.sort(); b.sort()
+        return part > 0.04 && part < 0.65 && a[a.count / 2] > 0.7 && a[a.count / 2] - b[b.count / 2] > 0.35
     }
 
     private func cut(_ a: [Float], _ w: Int, _ h: Int, _ depth: Float) -> Matte? {

@@ -304,8 +304,8 @@ enum Auto {
         p.shp = 0.26; p.dh = 0; p.rex = 0; p.rwm = 0; p.rsat = 0; p.rr = 0
         let y = s.square.isEmpty ? [] : stride(from: 0, to: s.square.count, by: 4).map { 0.2126 * Double(s.square[$0]) + 0.7152 * Double(s.square[$0 + 1]) + 0.0722 * Double(s.square[$0 + 2]) }.sorted()
         if !y.isEmpty { let range = (y[y.count * 97 / 100] - y[y.count * 3 / 100]) / 255; if range < 0.62 { p.dh = Float(min(0.3, (0.62 - range) * 0.9)) } }     // ảnh bệt, có sương thì làm trong
-        // hai tông: vùng sáng ngả vàng nắng, vùng tối ngả nâu. Ảnh vốn đã rực thì không thêm.
-        let tone = warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.6 * tone
+        // hai tông: vùng sáng ngả vàng nắng, vùng tối ngả nâu. Ảnh vốn đã rực thì không thêm, film xanh lam cũng không vì nâu chồng lên xanh thành tím.
+        let tone = r.look == "lamchieu" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.6 * tone
         p.pw = m == .night ? 0.95 : m == .golden || m == .sky ? 0.97 : 0.985
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0
         if s.hasPerson && big > 0.05 { p.smooth = big > 0.12 ? 0.32 : 0.22; p.bright = 0.08; p.rosy = 0.1; p.even = 0.22 } else { p.smooth = 0; p.bright = 0; p.rosy = 0; p.even = 0 }
