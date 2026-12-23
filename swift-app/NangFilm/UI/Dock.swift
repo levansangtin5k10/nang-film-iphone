@@ -196,6 +196,32 @@ struct CropPanel: View {
     }
 }
 
+/// Khung vẽ thu nhỏ quanh chính tấm ảnh đang chỉnh.
+struct FrameCell: View {
+    let kind: Int, name: String, image: UIImage?, on: Bool
+    var body: some View {
+        VStack(spacing: 5) {
+            ZStack { RoundedRectangle(cornerRadius: 12).fill(Theme.up.opacity(0.6)); mini }
+                .frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
+            Text(name).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
+        }.frame(width: 74).contentShape(Rectangle()).accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    private func photo(_ w: CGFloat, _ h: CGFloat) -> some View {
+        ZStack { Theme.up; if let image { Image(uiImage: image).resizable().scaledToFill() } }.frame(width: w, height: h).clipped()
+    }
+    @ViewBuilder private var mini: some View {
+        switch kind {
+        case 1: photo(36, 36).padding(4).background(.white)
+        case 2: photo(32, 32).padding([.top, .horizontal], 4).padding(.bottom, 12).background(.white)
+        case 3: VStack(spacing: 3) { holes; photo(40, 30); holes }.padding(.vertical, 3).frame(width: 46).background(.black)
+        case 4: photo(60, 26).padding(.vertical, 17).background(.black)
+        default: photo(44, 44)
+        }
+    }
+    private var holes: some View { HStack(spacing: 3) { ForEach(0..<6, id: \.self) { _ in RoundedRectangle(cornerRadius: 1).fill(Theme.ink.opacity(0.75)).frame(width: 4, height: 3) } } }
+}
+
 struct FramePanel: View {
     @Environment(Editor.self) private var m
     @State private var cap = ""
@@ -203,9 +229,9 @@ struct FramePanel: View {
     var body: some View {
         let _ = m.rev
         VStack(spacing: 12) {
-            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
-                ForEach(Overlay.frames.indices, id: \.self) { i in Button { m.edit { $0.frame = i } } label: { Chip(t: Overlay.frames[i], on: m.now.frame == i) } }
-            }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 9) {
+                ForEach(Overlay.frames.indices, id: \.self) { i in Button { m.edit { $0.frame = i } } label: { FrameCell(kind: i, name: Overlay.frames[i], image: m.thumbs["l" + m.look] ?? m.plain, on: m.now.frame == i) } }
+            }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 82)
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
                 Button { m.edit(fade: false) { $0.date.toggle() } } label: { Chip(t: "In ngày", on: m.now.date, icon: "calendar") }
                 if m.now.date { Button { m.dating = true } label: { Chip(t: "Đổi ngày", on: m.now.day != 0) } }

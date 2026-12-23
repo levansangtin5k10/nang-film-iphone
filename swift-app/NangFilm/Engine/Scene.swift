@@ -245,14 +245,23 @@ enum Auto {
         return Float(m == .golden ? max(0, 1 - c / 0.25) : dark > 0.2 ? 0.45 : 0)
     }
 
+    /// Ảnh ngả vàng cam tới mức nào: chênh đỏ và xanh dương trung bình.
+    private static func cast(_ s: Scene) -> Double {
+        let n = s.square.count / 4; if n == 0 { return 0 }
+        var t = 0.0; for i in 0..<n { t += Double(s.square[i * 4]) - Double(s.square[i * 4 + 2]) }
+        return t / Double(n) / 255
+    }
+
     /// Những kiểu film hợp với từng loại ảnh, hợp nhất đứng đầu: (film, độ đậm, chất âm bản).
-    static func recipes(_ m: Mood) -> [(look: String, amt: Float, neg: Float)] {
+    static func recipes(_ m: Mood, warm: Bool = false) -> [(look: String, amt: Float, neg: Float)] {
         switch m {
         case .night: [("dem800", 0.7, 0.4), ("dienanh50", 0.8, 0.35), ("chieu", 0.75, 0.35)]
         case .golden: [("chieu", 0.95, 0.4), ("hophach", 0.7, 0.4), ("vang200", 0.8, 0.35)]
+        case .person where warm: [("chandung", 0.9, 0.25), ("dienanh50", 0.85, 0.3), ("chieu", 0.6, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
         case .person: [("chieu", 0.7, 0.3), ("chandung", 0.9, 0.25), ("dienanh50", 0.85, 0.3)]
         case .sky: [("chieu", 0.9, 0.4), ("he98", 0.65, 0.3), ("duongban", 0.6, 0.3)]
         case .green: [("chieu", 0.8, 0.4), ("xanh400", 0.8, 0.35), ("thiennhien", 0.7, 0.3)]
+        case .indoor where warm: [("dienanh50", 0.85, 0.3), ("nauam", 0.75, 0.35), ("chieu", 0.65, 0.35)]
         case .indoor: [("chieu", 0.75, 0.35), ("nauam", 0.75, 0.35), ("dienanh50", 0.85, 0.3)]
         case .grey: [("dienanh50", 0.9, 0.4), ("chieu", 0.8, 0.4), ("pho", 0.8, 0.4)]
         case .day: [("chieu", 0.85, 0.4), ("amban", 0.85, 0.4), ("vang200", 0.75, 0.35)]
@@ -261,7 +270,7 @@ enum Auto {
 
     /// Một chạm chỉnh cả ảnh: sáng, màu, da, film, hạt và quầng sáng. Khung, ngày, cắt cúp và xóa phông được giữ nguyên.
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
-        let s = src.scene, m = mood(s), L = recipes(m), r = L[turn % L.count]
+        let s = src.scene, m = mood(s), L = recipes(m, warm: cast(s) > 0.11), r = L[turn % L.count]
         light(&p, s); p.warm = p.aw
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg
