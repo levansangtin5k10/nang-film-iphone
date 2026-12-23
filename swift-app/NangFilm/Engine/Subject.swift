@@ -228,10 +228,15 @@ final class Subject: @unchecked Sendable {
             if let q = more { let e = Matting.resize(q.v, q.w, q.h, W, H); for i in m.indices { m[i] = max(m[i], e[i]) } }
             return m
         }
-        let r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h)
+        // giải viền và gỡ độ gần của phông không phụ thuộc nhau, làm cùng lúc cho nhanh
+        var r = Matting.Result(coef: [], alpha: []), rear: [UInt8] = []
+        DispatchQueue.concurrentPerform(iterations: 2) { k in
+            if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h) }
+            else if !depthPx.isEmpty { rear = Near.behind(depthPx, mask(dw, dh), dw, dh).map { UInt8($0 * 255) } }
+        }
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
         return Matte(texture: t, alpha: v, foot: Subject.foot(w, h) { a[$0] }, depth: depth,
-                     behind: depthPx.isEmpty ? nil : GPU.shared.r8(Near.behind(depthPx, mask(dw, dh), dw, dh).map { UInt8($0 * 255) }, dw, dh))
+                     behind: rear.isEmpty ? nil : GPU.shared.r8(rear, dw, dh))
     }
 
     private func mean(_ ids: [Int]) -> Float {

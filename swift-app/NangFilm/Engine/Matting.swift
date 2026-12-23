@@ -55,8 +55,8 @@ enum Matting {
 
     private struct Cell { var m: SIMD3<Float>, V: simd_float3x3 }
     private static func cells(_ I: UnsafeBufferPointer<SIMD3<Float>>, _ at: [Int], _ w: Int, _ r: Int, _ area: Float, _ eps: Float) -> [Cell] {
-        at.map { c in
-            var m = SIMD3<Float>.zero
+        spread(at.count) { k in
+            let c = at[k]; var m = SIMD3<Float>.zero
             for b in -r...r { let q = c + b * w; for a in -r...r { m += I[q + a] } }
             m /= area
             var X = SIMD3<Float>(repeating: 0), Y = X, Z = X
@@ -66,21 +66,40 @@ enum Matting {
         }
     }
 
+    /// Tính một mảng bằng tất cả các nhân của máy.
+    private static func spread(_ n: Int, _ f: (Int) -> Cell) -> [Cell] {
+        [Cell](unsafeUninitializedCapacity: n) { p, count in
+            let q = p.baseAddress, part = 2048
+            if let q { DispatchQueue.concurrentPerform(iterations: (n + part - 1) / part) { j in for k in j * part..<min(n, (j + 1) * part) { (q + k).initialize(to: f(k)) } } }
+            count = n
+        }
+    }
+    /// Chia các ô (xếp theo hàng) thành dải ngang 32 hàng. Hai dải cách nhau một dải không ghi đè lên nhau, nên chạy cùng lúc được.
+    private static func strips(_ at: [Int], _ w: Int) -> [[Range<Int>]] {
+        var out: [[Range<Int>]] = [[], []], a = 0
+        while a < at.count {
+            let s = at[a] / (w * 32); var b = a + 1
+            while b < at.count && at[b] / (w * 32) == s { b += 1 }
+            out[s % 2].append(a..<b); a = b
+        }
+        return out
+    }
+
     /// Giải bằng gradient liên hợp, chỉ trên các điểm của dải viền.
     private static func solve(_ x: inout [Float], _ I: [SIMD3<Float>], _ open: [Bool], _ at: [Int], _ w: Int, _ r: Int, _ area: Float) {
         let n = x.count, pull: Float = 3e-4, prior = x, U = open.indices.filter { open[$0] }
         var y = [Float](repeating: 0, count: n), R = y, D = y
         I.withUnsafeBufferPointer { I in
-            let C = cells(I, at, w, r, area, 1e-5)
+            let C = cells(I, at, w, r, area, 1e-5), bands = strips(at, w)
             func apply(_ s: [Float]) {     // y = L·s
                 s.withUnsafeBufferPointer { s in y.withUnsafeMutableBufferPointer { y in
                     y.update(repeating: 0)
-                    for (i, c) in at.enumerated() {
-                        let k = C[i]; var t: Float = 0, v = SIMD3<Float>.zero
+                    for side in bands { DispatchQueue.concurrentPerform(iterations: side.count) { j in for i in side[j] {
+                        let c = at[i], k = C[i]; var t: Float = 0, v = SIMD3<Float>.zero
                         for b in -r...r { let q = c + b * w; for a in -r...r { let p = s[q + a]; t += p; v += I[q + a] * p } }
                         t /= area; let g = k.V * (v / area - k.m * t), e = t - dot(g, k.m)
                         for b in -r...r { let q = c + b * w; for a in -r...r { y[q + a] += (s[q + a] - dot(g, I[q + a]) - e) / area } }
-                    }
+                    } } }
                 } }
             }
             apply(x)
