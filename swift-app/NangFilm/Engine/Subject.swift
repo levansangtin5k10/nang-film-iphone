@@ -209,8 +209,10 @@ final class Subject: @unchecked Sendable {
     private func missing(_ a: [Float], _ w: Int, _ h: Int, _ ids: [Int]) -> (v: [Float], w: Int, h: Int)? {
         if depthPx.isEmpty { return nil }
         let k = min(1, 384 / Float(max(dw, dh))), W = max(8, Int(Float(dw) * k)), H = max(8, Int(Float(dh) * k))
-        // không lan sang người hay vật khác mà người dùng không chọn
+        // người dùng tự chọn thì không lan sang người hay vật khác. Tự động thì lan được, vì Vision hay đánh số nhầm phần thân bị cắt thành người khác.
+        let free = ids == auto
         let others = (0..<W * H).map { i -> Bool in
+            if free { return false }
             let x = (CGFloat(i % W) + 0.5) / CGFloat(W), y = (CGFloat(i / W) + 0.5) / CGFloat(H), t = things.at(x, y), p = people.at(x, y)
             if t > 0 { return !ids.contains(t) }
             return p > 0 && !ids.contains(p + Subject.human) && !whole.contains { ids.contains($0.key) && $0.value.contains(p) }
