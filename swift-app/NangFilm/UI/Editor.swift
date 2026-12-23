@@ -47,7 +47,7 @@ enum Tab: String, CaseIterable, Identifiable {
 final class Editor {
     @ObservationIgnored var p = Params()
     @ObservationIgnored private var last = Params()
-    @ObservationIgnored private var past: [Params] = []
+    @ObservationIgnored private var past: [Params] = [], ahead: [Params] = []
     @ObservationIgnored weak var stage: StageView?
     @ObservationIgnored private(set) var source: Source?
     @ObservationIgnored private var loadID = 0
@@ -55,7 +55,7 @@ final class Editor {
     private(set) var cam = "nang"
     private(set) var look = "amban"
     private(set) var rev = 0                          // tăng khi một chỉnh sửa đã chốt
-    private(set) var canUndo = false
+    private(set) var canUndo = false, canRedo = false
     var tab: Tab = .cam { didSet { if tab != oldValue { stage?.tabChanged(); if tab == .blur { findSubject() } } } }
     var toolID: [Tab: String] = [:]
     var hue = 0
@@ -110,16 +110,37 @@ final class Editor {
     // MARK: chốt và hoàn tác
 
     func commit(fade: Bool = false) {
-        if p != last { past.append(last); if past.count > 60 { past.removeFirst() }; last = p; persist() }
+        if p != last { ahead = []; past.append(last); if past.count > 60 { past.removeFirst() }; last = p; persist() }
         publish(); if fade { stage?.crossfade() }; stage?.changed(final: true)
     }
     private func publish() {
         if cam != p.cam { cam = p.cam }; if look != p.look { look = p.look }
-        if canUndo == past.isEmpty { canUndo.toggle() }; rev += 1; syncLive()
+        if canUndo == past.isEmpty { canUndo.toggle() }; if canRedo == ahead.isEmpty { canRedo.toggle() }; rev += 1; syncLive()
     }
     func undo() {
         guard let q = past.popLast() else { return }
-        p = q; last = q; Haptic.tap(); persist(); publish(); stage?.crossfade(); stage?.changed(final: true); flash("Đã hoàn tác")
+        ahead.append(p); p = q; last = q; Haptic.tap(); persist(); publish(); stage?.crossfade(); stage?.changed(final: true); flash("Đã hoàn tác")
+    }
+    func redo() {
+        guard let q = ahead.popLast() else { return }
+        past.append(p); p = q; last = q; Haptic.tap(); persist(); publish(); stage?.crossfade(); stage?.changed(final: true)
+    }
+
+    // MARK: dùng lại kiểu của ảnh trước
+
+    private(set) var hasStyle = UserDefaults.standard.data(forKey: "kieu") != nil
+    /// Nhớ kiểu màu của ảnh vừa lưu.
+    private func keepStyle(_ q: Params) { if let d = try? JSONEncoder().encode(q) { UserDefaults.standard.set(d, forKey: "kieu"); hasStyle = true } }
+    /// Lấy màu, hạt, hiệu ứng, khung và độ xóa phông của ảnh trước. Phần cân sáng và cắt cúp vẫn theo ảnh này.
+    func reuseStyle() {
+        guard let d = UserDefaults.standard.data(forKey: "kieu"), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let s = Params.restore(o) else { return }
+        edit { q in
+            q.cam = s.cam; q.look = s.look; q.amt = s.amt; q.neg = s.neg; q.ana = s.ana; q.deep = s.deep; q.shp = s.shp; q.depth = s.depth; q.grain = s.grain; q.vig = s.vig; q.hal = s.hal
+            q.push = s.push; q.bm = s.bm; q.fd = s.fd; q.gz = s.gz; q.leak = s.leak; q.dust = s.dust; q.fringe = s.fringe; q.flash = s.flash; q.lks = s.lks; q.fe = s.fe; q.pr = s.pr
+            q.date = s.date; q.ds = s.ds; q.frame = s.frame; q.qs = s.qs; q.qk = s.qk; q.ql = s.ql; q.cvs = s.cvs; q.sc = s.sc; q.sa = s.sa; q.hc = s.hc; q.ha2 = s.ha2; q.pw = s.pw
+            q.smooth = s.smooth; q.bright = s.bright; q.rosy = s.rosy; q.even = s.even; q.heal = s.heal; q.bo = s.bo; q.boh = s.boh; q.bl = s.bl
+        }
+        Haptic.done(); flash("Đã dùng kiểu của ảnh trước")
     }
     private(set) var spotRev = 0
     func spotMoved() { spotRev += 1 }
@@ -193,7 +214,7 @@ final class Editor {
                     return q
                 }.value
                 guard id == loadID else { return }
-                p = r; last = r; past = []; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); busy = nil
+                p = r; last = r; past = []; ahead = []; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); busy = nil
                 publish(); stage?.ready(); persist(); makeThumbs(s, r, id)
                 // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
                 Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { await Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) }.value } }
@@ -277,7 +298,7 @@ final class Editor {
         Task {
             do {
                 let r = try await Task.detached(priority: .userInitiated) { try Photo.export(s, q, f) }.value
-                saved = r.url
+                saved = r.url; keepStyle(q)
                 let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
                 guard ok == .authorized || ok == .limited else { busy = nil; flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
                 try await Self.toLibrary(r.url)

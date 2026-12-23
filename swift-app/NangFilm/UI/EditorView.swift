@@ -24,7 +24,7 @@ struct EditorView: View {
             let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
             if let k = try? Editor.keep(u) { m.open(k) } else { m.flash("Không đọc được file này.") }
         }
-        .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam in shoot = false; if let url { m.open(url, camera: cam) } } }
+        .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam in shoot = false; if let url { m.open(url, camera: cam) } } library: { shoot = false; Task { try? await Task.sleep(for: .seconds(0.55)); library = true } } }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
         .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onAppear {
@@ -45,6 +45,7 @@ struct EditorView: View {
                 .accessibilityLabel("Mở ảnh")
             Button { shoot = true } label: { Image(systemName: "camera.fill").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) }.accessibilityLabel("Chụp ảnh")
             Button { m.undo() } label: { Image(systemName: "arrow.uturn.backward").font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 44) }.disabled(!m.canUndo).opacity(m.canUndo ? 1 : 0.3).accessibilityLabel("Hoàn tác")
+            if m.canRedo { Button { m.redo() } label: { Image(systemName: "arrow.uturn.forward").font(.system(size: 17, weight: .semibold)).frame(width: 36, height: 44) }.accessibilityLabel("Làm lại") }
             Spacer(minLength: 0)
             if m.isRaw && m.saved == nil { Text("RAW").font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 5).stroke(Theme.sun, lineWidth: 1) }.foregroundStyle(Theme.sun) }
             if m.saved != nil { Button { share = true } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 44) }.accessibilityLabel("Chia sẻ ảnh vừa lưu") }
