@@ -274,15 +274,15 @@ enum Auto {
     /// Những kiểu film hợp với từng loại ảnh, hợp nhất đứng đầu: (film, độ đậm, chất âm bản).
     static func recipes(_ m: Mood, warm: Bool = false) -> [(look: String, amt: Float, neg: Float)] {
         switch m {
-        case .night: [("dem800", 0.7, 0.4), ("dienanh50", 0.8, 0.35), ("chieu", 0.75, 0.35)]
-        case .golden: [("chieu", 0.95, 0.4), ("hophach", 0.7, 0.4), ("vang200", 0.8, 0.35)]
-        case .person where warm: [("chandung", 0.9, 0.25), ("dienanh50", 0.85, 0.3), ("chieu", 0.6, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
+        case .night: [("dem800", 0.7, 0.4), ("nangtat", 0.8, 0.35), ("chieu", 0.75, 0.35), ("lamchieu", 0.75, 0.3)]
+        case .golden: [("chieu", 0.95, 0.4), ("nangtat", 0.85, 0.35), ("hophach", 0.7, 0.4), ("vang200", 0.8, 0.35)]
+        case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.7, 0.3), ("dienanh50", 0.85, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
         case .person: [("chieu", 0.7, 0.3), ("chandung", 0.9, 0.25), ("dienanh50", 0.85, 0.3)]
-        case .sky: [("chieu", 0.9, 0.4), ("he98", 0.65, 0.3), ("duongban", 0.6, 0.3)]
-        case .green: [("chieu", 0.8, 0.4), ("xanh400", 0.8, 0.35), ("thiennhien", 0.7, 0.3)]
+        case .sky: [("chieu", 0.9, 0.4), ("nangtat", 0.75, 0.35), ("he98", 0.65, 0.3), ("duongban", 0.6, 0.3)]
+        case .green: [("chieu", 0.8, 0.4), ("rungngoc", 0.85, 0.35), ("thiennhien", 0.7, 0.3)]
         case .indoor where warm: [("dienanh50", 0.85, 0.3), ("nauam", 0.75, 0.35), ("chieu", 0.65, 0.35)]
         case .indoor: [("chieu", 0.75, 0.35), ("nauam", 0.75, 0.35), ("dienanh50", 0.85, 0.3)]
-        case .grey: [("dienanh50", 0.9, 0.4), ("chieu", 0.8, 0.4), ("pho", 0.8, 0.4)]
+        case .grey: [("dienanh50", 0.9, 0.4), ("chieu", 0.8, 0.4), ("lamchieu", 0.75, 0.35), ("pho", 0.8, 0.4)]
         case .day: [("chieu", 0.85, 0.4), ("amban", 0.85, 0.4), ("vang200", 0.75, 0.35)]
         }
     }

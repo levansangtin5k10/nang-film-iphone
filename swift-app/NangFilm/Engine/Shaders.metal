@@ -371,6 +371,7 @@ struct FocusU {
     float fx, fy, point, headroom;       // điểm nét đặt bằng tay
     float count, eye;                    // số điểm lấy mẫu của ống kính, độ dẹt của đốm ở góc ảnh
     float front, soft;                   // độ mờ của vật gần nhất phía trước, 1 = ép vùng chói cho đốm sáng còn thấy viền
+    float fall;                          // phông tối dần ra góc khi mở khẩu lớn
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
@@ -490,6 +491,8 @@ fragment float4 focusFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], 
     if (u.soft > .5 && m0 > kn) l *= (kn + .3 * (1. - exp(-(m0 - kn) / .3))) / m0;
     float m = max(l.r, max(l.g, l.b)), top = max(1., u.headroom);
     if (m > top) l = mix(l * top / m, float3(top), .3 * smoothstep(1., 6., m / top));
+    float2 c = (in.uv - .5) * 2.; float edge = dot(c, c) * .5;
+    l *= 1. - u.fall * edge * (1.5 - .5 * edge);
     float3 B = pow(l, float3(1. / 2.2)), near = o;
     if (a > .001) {
         float4 s = back.sample(linM, in.uv, level(3.)); s += back.sample(linM, in.uv, level(5.)) * .05;
