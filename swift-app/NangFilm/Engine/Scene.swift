@@ -315,7 +315,7 @@ enum Auto {
         if m == .night {
             // đêm dịu: vùng tối còn thấy người và mái nhà, đèn đường vàng gắt bớt cam, trời đêm xanh sâu chứ không tím điện
             p.con = min(0.1, p.con); p.sh = max(0.35, p.sh); p.bk = max(0.15, p.bk); p.warm -= Float(max(0, min(0.25, (cast(s) - 0.15) * 1.5)))
-            if r.look != "demngoc" && r.look != "nangtat" && p.qk[6] == 0 && p.qs[6] == 0 { p.qk[6] = -0.3; p.qs[6] = -0.35 }
+            if r.look != "demngoc" && r.look != "nangtat" && p.qk[6] == 0 && p.qs[6] == 0 { p.qk[6] = -0.5; p.qs[6] = -0.45 }
         }
         // thân máy sạch: chỉ giữ quầng sáng và hạt mịn, bỏ bụi, viền màu, đèn chớp
         p.ana = 0.35; p.dust = 0; p.fringe = 0; p.flash = 0; p.fe = 0; p.pr = 0; p.fd = 0; p.push = 0; p.deep = 0; p.leak = 0; p.lks = 0
