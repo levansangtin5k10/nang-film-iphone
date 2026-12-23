@@ -274,7 +274,7 @@ enum Auto {
     /// Những kiểu film hợp với từng loại ảnh, hợp nhất đứng đầu: (film, độ đậm, chất âm bản).
     static func recipes(_ m: Mood, warm: Bool = false) -> [(look: String, amt: Float, neg: Float)] {
         switch m {
-        case .night: [("dem800", 0.7, 0.4), ("nangtat", 0.8, 0.35), ("chieu", 0.75, 0.35), ("lamchieu", 0.75, 0.3)]
+        case .night: [("dem800", 0.7, 0.4), ("demngoc", 0.85, 0.35), ("nangtat", 0.8, 0.35), ("chieu", 0.75, 0.35), ("lamchieu", 0.75, 0.3)]
         case .golden: [("chieu", 0.95, 0.4), ("nangtat", 0.85, 0.35), ("hophach", 0.7, 0.4), ("vang200", 0.8, 0.35)]
         case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.7, 0.3), ("dienanh50", 0.85, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
         case .person: [("chieu", 0.7, 0.3), ("chandung", 0.9, 0.25), ("dienanh50", 0.85, 0.3)]
@@ -301,7 +301,7 @@ enum Auto {
         if m == .golden && p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 }
         // thân máy sạch: chỉ giữ quầng sáng và hạt mịn, bỏ bụi, viền màu, đèn chớp
         p.ana = 0.35; p.dust = 0; p.fringe = 0; p.flash = 0; p.fe = 0; p.pr = 0; p.fd = 0; p.push = 0; p.deep = 0; p.leak = 0; p.lks = 0
-        p.grain = min(0.2, p.grain); p.gz = 0.22; p.vig = min(0.24, p.vig); p.hal = max(0.12, min(0.35, p.hal)); p.bm = m == .golden ? 0.22 : m == .night ? 0.16 : 0.1
+        p.grain = min(0.2, p.grain); p.gz = 0.22; p.vig = min(0.24, p.vig); p.hal = max(0.12, min(0.35, p.hal)); p.bm = m == .golden ? 0.32 : m == .night ? 0.16 : 0.1
         p.shp = 0.26; p.dh = 0; p.rex = 0; p.rwm = 0; p.rsat = 0; p.rr = 0
         let y = s.square.isEmpty ? [] : stride(from: 0, to: s.square.count, by: 4).map { 0.2126 * Double(s.square[$0]) + 0.7152 * Double(s.square[$0 + 1]) + 0.0722 * Double(s.square[$0 + 2]) }.sorted()
         if !y.isEmpty { let range = (y[y.count * 97 / 100] - y[y.count * 3 / 100]) / 255; if range < 0.62 { p.dh = Float(min(0.3, (0.62 - range) * 0.9)) } }     // ảnh bệt, có sương thì làm trong

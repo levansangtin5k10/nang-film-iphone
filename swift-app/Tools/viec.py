@@ -53,11 +53,15 @@ for f in sorted(os.listdir(a)):
     if e == '.jpg' and n.startswith(('munthat', 'chandung', 'caphe0', 'danglong1', 'selfie')):
         for k in (0, 1): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mun{k}.png', 'look': 'goc', 'scene': True, 'side': 2400, 'mat': True, 'p': dict(goc, heal=k)})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_muntd.png', 'scene': True, 'beauty': 0, 'side': 2400, 'mat': True, 'p': {'date': False}})
+# phố đêm: màu Đêm Ngọc
+for f in sorted(os.listdir(a)):
+    n, e = os.path.splitext(f)
+    if e == '.jpg' and n.startswith(('pho', 'neon', 'dem')): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_moL3.png', 'look': 'demngoc', 'auto': True, 'scene': True, 'side': 1000, 'p': {'date': False, 'dust': 0, 'lks': 0, 'amt': .85, 'neg': .35, 'bo': .6}})
 # Tự động kèm xóa phông, và ba màu film mới
 for f in sorted(os.listdir(a)):
     n, e = os.path.splitext(f)
     if e == '.jpg' and n.startswith(('chandung', 'caphe', 'danglong1', 'treem', 'selfie', 'cho0', 'hoa')):
-        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .55}, **({'matte': f'{o}/{n}_matte.png'} if n.startswith('hoanghon') else {})})
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .66}, **({'matte': f'{o}/{n}_matte.png'} if n.startswith('hoanghon') else {})})
         for i, l in enumerate(('nangtat', 'rungngoc', 'lamchieu')): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_moL{i}.png', 'look': l, 'auto': True, 'scene': True, 'side': 800, 'p': {'date': False, 'dust': 0, 'lks': 0, 'bo': .7}})
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = [j for j in J if mo(j) == (sys.argv[3] == 'mo')]     # phần xóa phông dựng trước để xem sớm

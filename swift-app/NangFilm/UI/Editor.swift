@@ -246,7 +246,7 @@ final class Editor {
                 // chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người và ảnh đã xóa phông thì để nguyên.
                 if n == 0, old.bo < 0.005, s.scene.faces.count <= 3 {
                     let k = s.focusSubject(), portrait = s.scene.hasPerson && big > 0.1 && k.hasSubject; found = k
-                    if portrait || k.isCloseUp { r.bo = 0.55; _ = k.matte([]) }
+                    if portrait || k.isCloseUp { r.bo = 0.66; _ = k.matte([]) }
                 }
                 Auto.beauty(&r, s, Renderer(), turn: n); return (r, found)
             }.value
