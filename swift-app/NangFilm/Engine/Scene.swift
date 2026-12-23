@@ -279,16 +279,17 @@ enum Auto {
     /// Những kiểu film hợp với từng loại ảnh, hợp nhất đứng đầu: (film, độ đậm, chất âm bản).
     static func recipes(_ m: Mood, warm: Bool = false) -> [(look: String, amt: Float, neg: Float)] {
         switch m {
-        case .night: [("demngoc", 0.85, 0.3), ("nangtat", 0.8, 0.3), ("dem800", 0.7, 0.3), ("chieu", 0.75, 0.3), ("lamchieu", 0.75, 0.3)]
-        case .golden: [("chieu", 0.95, 0.4), ("nangtat", 0.85, 0.35), ("hophach", 0.7, 0.4), ("vang200", 0.8, 0.35)]
-        case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.7, 0.3), ("dienanh50", 0.85, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
-        case .person: [("chieu", 0.7, 0.3), ("chandung", 0.9, 0.25), ("dienanh50", 0.85, 0.3)]
-        case .sky: [("vang200", 0.85, 0.35), ("thiennhien", 0.75, 0.3), ("chieu", 0.8, 0.4), ("nangtat", 0.75, 0.35)]     // trời xanh vẫn phải là xanh thật
-        case .green: [("rungngoc", 0.7, 0.35), ("chieu", 0.8, 0.4), ("vang200", 0.8, 0.35)]
-        case .indoor where warm: [("dienanh50", 0.85, 0.3), ("nauam", 0.75, 0.35), ("chieu", 0.65, 0.35)]
-        case .indoor: [("chieu", 0.75, 0.35), ("nauam", 0.75, 0.35), ("dienanh50", 0.85, 0.3)]
-        case .grey: [("dienanh50", 0.9, 0.4), ("chieu", 0.8, 0.4), ("lamchieu", 0.75, 0.35), ("pho", 0.8, 0.4)]
-        case .day: [("chieu", 0.85, 0.4), ("amban", 0.85, 0.4), ("vang200", 0.75, 0.35)]
+        // mỗi kiểu một tính cách khác hẳn nhau, để bấm lần nữa là thấy ảnh đổi thật: nắng ấm, xanh két và cam, dịu kiểu phim, đen trắng
+        case .night: [("demngoc", 0.85, 0.3), ("nangtat", 0.8, 0.3), ("dem800", 0.7, 0.3), ("bac", 0.9, 0.3)]
+        case .golden: [("chieu", 0.95, 0.4), ("nangtat", 0.85, 0.35), ("hophach", 0.7, 0.4), ("bac", 0.9, 0.35)]
+        case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.65, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
+        case .person: [("chieu", 0.7, 0.3), ("nangtat", 0.6, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]
+        case .sky: [("vang200", 0.85, 0.35), ("nangtat", 0.75, 0.35), ("chieu", 0.8, 0.4), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
+        case .green: [("rungngoc", 0.7, 0.35), ("chieu", 0.8, 0.4), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
+        case .indoor where warm: [("dienanh50", 0.85, 0.3), ("nangtat", 0.65, 0.3), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
+        case .indoor: [("chieu", 0.75, 0.35), ("nangtat", 0.65, 0.3), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
+        case .grey: [("dienanh50", 0.9, 0.4), ("lamchieu", 0.6, 0.3), ("chieu", 0.8, 0.4), ("bac", 0.9, 0.35)]
+        case .day: [("chieu", 0.85, 0.4), ("rungngoc", 0.65, 0.35), ("nangtat", 0.75, 0.35), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
         }
     }
 
@@ -323,7 +324,7 @@ enum Auto {
         let y = s.square.isEmpty ? [] : stride(from: 0, to: s.square.count, by: 4).map { 0.2126 * Double(s.square[$0]) + 0.7152 * Double(s.square[$0 + 1]) + 0.0722 * Double(s.square[$0 + 2]) }.sorted()
         if !y.isEmpty { let range = (y[y.count * 97 / 100] - y[y.count * 3 / 100]) / 255; if range < 0.62 { p.dh = Float(min(0.3, (0.62 - range) * 0.9)) } }     // ảnh bệt, có sương thì làm trong
         // hai tông: vùng sáng ngả vàng nắng, vùng tối ngả nâu. Ảnh vốn đã rực thì không thêm, film xanh lam cũng không vì nâu chồng lên xanh thành tím.
-        let tone = r.look == "lamchieu" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.6 * tone
+        let tone = r.look == "lamchieu" || r.look == "bac" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.6 * tone
         p.pw = m == .night ? 0.95 : m == .golden || m == .sky ? 0.97 : 0.985
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0
         if s.hasPerson && big > 0.05 { p.smooth = big > 0.12 ? 0.32 : 0.22; p.bright = 0.08; p.rosy = 0.1; p.even = 0.22 } else { p.smooth = 0; p.bright = 0; p.rosy = 0; p.even = 0 }
