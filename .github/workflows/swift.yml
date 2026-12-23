@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Chọn Xcode
         run: test -d "$DEVELOPER_DIR" || echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | head -1)/Contents/Developer" >> $GITHUB_ENV
+      - uses: actions/cache@v4      # giữ sẵn mô hình, khỏi phụ thuộc trang tải về lúc nào cũng thông
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
       - name: Lấy mô hình đo xa gần
         run: bash Tools/lay_mo_hinh.sh
       - name: Biên dịch lõi ảnh
@@ -54,6 +56,8 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4      # giữ sẵn mô hình, khỏi phụ thuộc trang tải về lúc nào cũng thông
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
       - name: Lấy mô hình đo xa gần
         run: bash Tools/lay_mo_hinh.sh
       - uses: actions/cache@v4
@@ -69,6 +73,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache@v4      # giữ sẵn mô hình, khỏi phụ thuộc trang tải về lúc nào cũng thông
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
       - name: Lấy mô hình đo xa gần
         run: bash Tools/lay_mo_hinh.sh
       - name: Đóng gói .ipa chưa ký
