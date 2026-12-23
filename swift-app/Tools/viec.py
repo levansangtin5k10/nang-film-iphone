@@ -50,7 +50,7 @@ for r, q in ((1, [.25, .5]), (6, [.5, .25])):
 # xóa mụn: trước và sau, cắt sát mặt
 for f in sorted(os.listdir(a)):
     n, e = os.path.splitext(f)
-    if e == '.jpg' and n.startswith(('mun', 'chandung', 'caphe0', 'danglong1', 'selfie')):
+    if e == '.jpg' and n.startswith(('munthat', 'chandung', 'caphe0', 'danglong1', 'selfie')):
         for k in (0, 1): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mun{k}.png', 'look': 'goc', 'scene': True, 'side': 2400, 'mat': True, 'p': dict(goc, heal=k)})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_muntd.png', 'scene': True, 'beauty': 0, 'side': 2400, 'mat': True, 'p': {'date': False}})
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))

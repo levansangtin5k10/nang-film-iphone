@@ -89,7 +89,7 @@ final class Tay: XCTestCase {
 
     /// Ảnh có mụn: xem trước và sau khi bấm Tự động, phóng to để soi da.
     func test6Da() {
-        for (n, f) in [("5mun", "/tmp/anh/mun0.jpg"), ("6mun", "/tmp/anh/mun1.jpg"), ("7mat", "/tmp/anh/chandung20.jpg")] where FileManager.default.fileExists(atPath: f) {
+        for (n, f) in [("5mun", "/tmp/anh/selfie0.jpg"), ("6mun", "/tmp/anh/munthat0.jpg"), ("7mat", "/tmp/anh/chandung20.jpg")] where FileManager.default.fileExists(atPath: f) {
             bai = n; step = 0; start(f); shot("mo"); press("Tự động"); usleep(400_000); idle(); sleep(3); shot("tudong")
             press("Da"); sleep(1); shot("da"); press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
             if ok.waitForExistence(timeout: 90) { note(ok.label) } else { note("LOI: không thấy báo đã lưu") }

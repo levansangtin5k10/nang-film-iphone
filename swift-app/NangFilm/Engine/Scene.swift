@@ -152,7 +152,7 @@ enum Auto {
         R.pop = s.hasPerson && Double(pp.count) < T * 0.72 ? 0.35 : 0
     }
 
-    private struct M { var L, s, rg: Double }
+    private struct M { var L, s, rg: Double; var top = 0.0 }      // top: phần sáng nhất của mặt
     private static func lin(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
     private static func LS(_ y: Double) -> Double { y > 0.008856 ? 116 * cbrt(y) - 16 : 903.3 * y }
     private static func YL(_ l: Double) -> Double { l > 8 ? pow((l + 16) / 116, 3) : l / 903.3 }
@@ -165,19 +165,19 @@ enum Auto {
             let (r, g, b) = px(y * W + x), M = max(r, g, b); a.append(LS(0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)))
             sa.append(M > 0 ? (M - min(r, g, b)) / M : 0); rg.append(r > 0.031 ? (r - g) / r : 0)
         } }
-        return a.count < 4 ? nil : M(L: a.reduce(0, +) / Double(a.count), s: med(sa, 0.5), rg: med(rg, 0.5))
+        return a.count < 4 ? nil : M(L: a.reduce(0, +) / Double(a.count), s: med(sa, 0.5), rg: med(rg, 0.5), top: med(a, 0.95))
     }
 
     /// Dựng thử ảnh, đo độ sáng từng khuôn mặt rồi bù cho tới khi đẹp. Da ngăm được giữ đúng màu da.
     static func faces(_ R: inout Params, _ src: Source, _ rd: Renderer) {
         R.fcg = []; let s = src.scene; if s.faces.isEmpty || !s.hasPerson { return }
-        struct I { var f: Scene.Face, L0, lo, hi: Double, dk: Bool }
+        struct I { var f: Scene.Face, L0, lo, hi: Double, dk: Bool, top: Double }
         let O = s.thumb; func t8(_ i: Int) -> (Double, Double, Double) { (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }
         let F = s.faces.compactMap { f in face(f.box, s.tw, s.th, t8).map { (f, $0) } }; if F.isEmpty { return }
         let mr = F.map { $0.1.rg }.min()!
         let L = F.map { f, m -> I in
             let dk = (m.rg >= 0.36 && m.s >= 0.5 && m.L < 64) || (F.count > 1 && m.rg - mr >= 0.05 && m.s >= 0.4 && m.L < 62)
-            return I(f: f, L0: m.L, lo: dk ? max(m.L - 1, min(44, m.L + 7)) : min(57, m.L + 13), hi: dk ? max(m.L + 5, min(46, m.L + 9)) : 67.5, dk: dk)   // da ngăm bị khuất sáng thì nâng nhẹ
+            return I(f: f, L0: m.L, lo: dk ? max(m.L - 1, min(44, m.L + 7)) : min(57, m.L + 13), hi: dk ? max(m.L + 5, min(46, m.L + 9)) : 67.5, dk: dk, top: max(84, min(92, m.top + 6)))   // da ngăm bị khuất sáng thì nâng nhẹ
         }
         if L.contains(where: { $0.dk }) && R.sh > 0.3 { R.sh = 0.3 }
         R.fcg = L.map { o in
@@ -195,7 +195,8 @@ enum Auto {
             let px = t.floats(); var A: [Double] = [], B: [Double] = [], ok = true
             for o in L {
                 let m = face(o.f.box, px.w, px.h) { i in (Double(px.px[i * 4]), Double(px.px[i * 4 + 1]), Double(px.px[i * 4 + 2])) }, v = m?.L ?? o.L0
-                let up = log2(YL(o.lo) / YL(max(1, v))), dn = log2(YL(o.hi) / YL(max(1, v)))
+                var up = log2(YL(o.lo) / YL(max(1, v))), dn = log2(YL(o.hi) / YL(max(1, v)))
+                if let t = m?.top, t > 1 { let room = log2(YL(o.top) / YL(t)); up = min(up, room); dn = min(dn, room); if room < -0.05 { ok = false } }     // trán, gò má không được cháy trắng
                 A.append(up > 0 ? up : dn < 0 ? dn : min(0, up)); B.append(dn < 0 ? dn : max(0, dn)); if v < o.lo - 0.5 || v > o.hi + 0.5 { ok = false }
             }
             if ok { break }
