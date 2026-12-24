@@ -206,7 +206,7 @@ final class Renderer {
     private var work: Defocus?, spots: [SIMD4<Float>] = [], spotsOf = 0
     /// Làm mờ phông. Trả về ảnh cùng cỡ với `raw`.
     private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?) -> MTLTexture? {
-        let sub = s.focusSubject(), lens = Lens.at(f.bl), point = f.bx >= 0, own = point ? nil : sub.matte(f.bs), m = lens.kind == .band ? nil : own
+        let sub = s.focusSubject(), lens = Lens.at(f.bl), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
         let k = min(1, 2400 / Double(max(g.width, g.height))), w = max(8, Int(Double(g.width) * k)), h = max(8, Int(Double(g.height) * k))
         if work == nil || work!.w != w || work!.h != h || work!.rough != rough {
             let n = rough ? 2 : 1
@@ -216,14 +216,14 @@ final class Renderer {
         guard let t = work, let out = spare ?? gpu.texture(g.width, g.height) else { return nil }
         // chưa thấy chủ thể thì lấy nét ở giữa ảnh
         var at = point ? g.fromSource(CGFloat(f.bx), CGFloat(f.by)) : CGPoint(x: 0.5, y: 0.5)
-        if lens.kind == .band, let o = own, o.foot < 1.5 { at.y = max(0.3, min(0.8, g.fromSource(0.5, CGFloat(o.foot)).y - 0.08)) }
+        if lens.kind == .band, let o = m, o.foot < 1.5 { at.y = max(0.3, min(0.8, g.fromSource(0.5, CGFloat(o.foot)).y - 0.08)) }
         let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? sub.middle
         if spots.isEmpty || spotsOf != f.bl { spots = lens.samples(); spotsOf = f.bl }
         let lead: Float = m?.lead ?? 0, flat = lens.kind == .band || (lens.kind == .pan && m != nil), ahead: Float = flat ? 0 : sub.front(d0 + lead)
         // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
         let zoom = Double(max(1, min(3, 1 / max(g.span.width, g.span.height))))
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
-        let R: Float = Float(Double(min(w, h)) * 0.085 * zoom) * f.bo * f.bo * lens.size * (m?.open ?? 1), hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil || flat ? 0 : 1, foot: Float = lens.kind == .pan ? 2 : m?.foot ?? 2
+        let R: Float = Float(Double(min(w, h)) * 0.085 * zoom) * f.bo * f.bo * lens.size * (lens.kind == .lens ? m?.open ?? 1 : 1), hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil || flat ? 0 : 1, foot: Float = lens.kind == .pan ? 2 : m?.foot ?? 2
         u += [Float(w), Float(h), R, f.boh * lens.glow, hasM, hasD, d0, foot]
         u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, !sub.bulbs.isEmpty && f.boh > 0.01 ? 1 : 0, min(0.7, 0.42 * lens.fall * f.bo * f.bo), lead]
         u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count)]

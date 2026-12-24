@@ -393,14 +393,15 @@ static float lensCoc(float d0, float d, float lead) {
 fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
                       texture2d<float> matte [[texture(1)]], texture2d<float> depth [[texture(2)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv, s = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty); float mn = min(z.x, z.y), m = 0., k, d = u.hasDepth > .5 ? depth.sample(lin, s).r : 0.;
-    if (u.mode > .5 && u.mode < 1.5) k = smoothstep(.09, .46, abs(p.y - u.fy));
-    else if (u.point > .5) {
+    bool band = u.mode > .5 && u.mode < 1.5;
+    if (!band && u.point > .5) {
         if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead);
         else k = smoothstep(.17, .62, length((p - float2(u.fx, u.fy)) * z) / mn);
     } else {
         if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead);
         else if (u.foot < 1.5) k = clamp(abs(s.y - u.foot) / (s.y > u.foot ? .3 : .42), .1, 1.);
         else k = 1.;
+        if (band) k = smoothstep(.09, .46, abs(p.y - u.fy));
         if (u.hasMatte > .5) {
             float4 q = matte.sample(lin, s); m = smoothstep(.05, .95, dot(q.rgb, saturate(t.sample(lin, p).rgb)) + q.a);
         }
