@@ -25,7 +25,7 @@ for n, c, k in (('raw0', 'nang', [.3, .15]), ('raw3', 'he98', [.4, .6]), ('neon1
 for f in sorted(os.listdir(a)):
     # xóa phông
     n, e = os.path.splitext(f)
-    if n.startswith(('treem', 'selfie', 'danglong', 'chandung', 'pho', 'neon0', 'cho', 'caphe')) and e == '.jpg':
+    if n.startswith(('xe', 'cuoi', 'treem', 'selfie', 'danglong', 'chandung', 'pho', 'neon0', 'cho', 'caphe')) and e == '.jpg':
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6)})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo1.png', 'cam': 'nang', 'auto': True, 'p': {'dust': 0, 'bo': .6, 'date': False}, 'matte': f'{o}/{n}_matte.png'})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})

@@ -91,7 +91,7 @@ final class Subject: @unchecked Sendable {
         }
         // ảnh ban ngày: chỉ những điểm lóe gần cháy trắng mới nở thành đốm. Khuôn mặt, áo sáng màu trong đám đông thì không.
         let open = Float(sky.filter { $0 }.count) / Float(n), half = lum.sorted()[n / 2]
-        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.3, 0.42, half)), lo = 0.6 + 0.27 * day, hi = 0.95 + 0.04 * day
+        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.27 * day, hi = 0.95 + 0.04 * day
         // đèn thật thì sáng hơn hầu hết các điểm quanh nó; mép áo hay nền cát chỉ sáng hơn một phía
         let rings: [[Int]] = [62, 34].map { (d: Int) -> [Int] in
             let r = Float(long) / Float(d)
@@ -102,6 +102,19 @@ final class Subject: @unchecked Sendable {
             for o in rings { let v = o.map { soft[i + $0] }.sorted(); best = max(best, Subject.ramp(0.1, 0.34, soft[i] - v[9])) }
             return best
         }
+        // nẹp mái xe, gờ tường, vạch sơn: sáng kéo dài một chiều nên không phải đèn. Ban ngày thì mép của mảng sáng cũng bị loại.
+        let near: [[Int]] = [100, 62].map { (d: Int) -> [Int] in
+            let r = Float(long) / Float(d)
+            return (0..<12).map { (a: Int) -> Int in let t = Float(a) * Float.pi / 6; return Int((r * sin(t)).rounded()) * w + Int((r * cos(t)).rounded()) }
+        }
+        func line(_ i: Int) -> Float {
+            var best: Float = 0
+            for o in near { for a in 0..<6 {
+                let along = min(soft[i + o[a]], soft[i + o[a + 6]]), s = soft[i + o[a + 3]], t = soft[i + o[(a + 9) % 12]], side = max(s, t) * (1 - day) + (s + t) / 2 * day
+                best = max(best, Subject.ramp(0.12, 0.3, along - side) * (1 - Subject.ramp(0.1, 0.25, soft[i] - along)))
+            } }
+            return best
+        }
         // màu lấy theo quầng quanh đèn, vì lõi đèn thường cháy trắng
         let K = Near.box(top.map { Subject.ramp(0.62, 0.95, $0) }, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
         var pick: [(i: Int, p: Float)] = []
@@ -109,7 +122,8 @@ final class Subject: @unchecked Sendable {
             let i = y * w + x; if sky[i] { continue }
             let bright = Subject.ramp(lo, hi, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
             if bright * dark < 0.05 { continue }
-            let p = bright * dark * pop(i); if p > 0.05 { pick.append((i, p)) }
+            var p = bright * dark * pop(i); if p <= 0.05 { continue }
+            p *= (1 - line(i) * (0.6 + 0.4 * day)) * (1 - 0.4 * day); if p > 0.05 + 0.07 * day { pick.append((i, p)) }
         } } }
         pick.sort { $0.p > $1.p }
         // mỗi vùng nhỏ chỉ giữ một đèn sáng nhất
