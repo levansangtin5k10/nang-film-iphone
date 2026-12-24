@@ -130,4 +130,16 @@ final class Tay: XCTestCase {
         press("Hè 98"); sleep(2); press("Kiểu 1"); sleep(2); shot("laylai")
         press("Chụp ảnh"); sleep(4); shot("chup")
     }
+
+    /// Chụp liên tiếp: tráng xong thì ô ảnh nhỏ bấm được, chạm vào là mở đúng tấm đó để chỉnh.
+    func test8LienTiep() {
+        bai = "9lientiep"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_BURST": "1"]; app.launch()
+        let last = app.buttons["Mở ảnh vừa chụp"].firstMatch; XCTAssertTrue(last.waitForExistence(timeout: 120))
+        let end = Date().addingTimeInterval(240); while Date() < end && !last.isEnabled { sleep(1) }
+        XCTAssertTrue(last.isEnabled, "chưa tráng xong tấm nào"); sleep(2); shot("mayanh"); last.tap()
+        XCTAssertTrue(app.buttons["Lưu"].waitForExistence(timeout: 60)); idle(); let go = app.buttons["Bắt đầu"]; if go.waitForExistence(timeout: 10) { go.tap(); sleep(1) }; shot("mora")
+        let ky = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kỷ Niệm'")).firstMatch      // hai tấm thử chụp bằng máy Kỷ Niệm
+        XCTAssertTrue(ky.waitForExistence(timeout: 15)); XCTAssertTrue(ky.isSelected, "mở ra không đúng máy ảnh đã chụp")
+        press("Chụp ảnh"); sleep(3); shot("chuptiep"); XCTAssertTrue(app.buttons["Chụp"].waitForExistence(timeout: 15))
+    }
 }
