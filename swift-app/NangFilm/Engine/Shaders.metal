@@ -341,9 +341,11 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float keep = u.hasProt > .5 ? 1. - prot.sample(lin, p0).r : 1.; float3 s = float3(0.);
         for (int i = 0; i < int(u.leakN); i++) {
             constant float *K = u.lk + i * 8; float d = length(x - float2(K[0], K[1]) * W) / (K[2] * mn);
-            float a = d < .5 ? mix(1., .6, d * 2.) : mix(.6, 0., min(1., d * 2. - 1.));
+            // sáng gắt ngay mép film rồi tắt nhanh, càng xa càng ngả đỏ, để không phủ màu cam lên cả góc ảnh
+            float h = clamp(1. - d, 0., 1.), a = pow(h, 1.7);
             a *= 1. + .10 * (vn(x / mn * 3. + K[2] * 90.) - .5) * 2.;
-            s = screen3(s, float3(K[4], K[5], K[6]) * clamp(a * K[3], 0., 1.));
+            float3 hue = mix(mix(float3(.95, .6, .55), float3(1.05, 1.3, 1.6), h), float3(1.), bwk);
+            s = screen3(s, clamp(float3(K[4], K[5], K[6]) * hue, 0., 1.) * clamp(a * K[3], 0., 1.));
         }
         q = screen3(q, s * keep);
     }
