@@ -1,0 +1,41 @@
+# Nhánh màu film: chỉ dựng ảnh màu, kết quả vào bản nháp riêng ban-thu-swift-phim. Thêm [thu] vào lời ghi commit để chạy cả app trên iPhone giả lập.
+name: Mau film
+on:
+  push:
+    branches: [mau-film]
+    paths: ['swift-app/**', '.github/workflows/mau.yml']
+concurrency: { group: mau-film, cancel-in-progress: true }
+defaults: { run: { working-directory: swift-app } }
+env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
+permissions: { contents: write }
+jobs:
+  mau:
+    runs-on: macos-15-intel      # hàng chờ máy Intel có máy ngay, máy thường phải chờ hàng chục phút
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chọn Xcode
+        run: test -d "$DEVELOPER_DIR" || echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | head -1)/Contents/Developer" >> $GITHUB_ENV
+      - name: Biên dịch lõi ảnh
+        run: |
+          python3 Tools/ngon_ngu.py
+          echo 'import Metal; let d = MTLCreateSystemDefaultDevice(); print("GPU", d?.name ?? "khong co")' > /tmp/g.swift && swift /tmp/g.swift || true
+          swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
+          test -x /tmp/render
+      - uses: actions/cache@v4
+        with: { path: /tmp/anh, key: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-${{ github.run_id }}", restore-keys: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-" }
+      - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
+        run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_mau.json
+      - name: Dựng ảnh
+        run: mkdir -p /tmp/phim && python3 Tools/viec_mau.py /tmp/anh /tmp/phim > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json | tee /tmp/phim/log.txt | tail -5; cp /tmp/anh/nguon.json /tmp/phim/
+      - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
+        if: ${{ !cancelled() }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash Tools/gui.sh phim /tmp/phim
+      - uses: actions/cache@v4
+        if: contains(github.event.head_commit.message, '[thu]')
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
+      - name: Chạy trên iPhone giả lập
+        if: contains(github.event.head_commit.message, '[thu]')
+        env: { GH_TOKEN: '${{ github.token }}', DUOI: '-phim' }
+        run: bash Tools/lay_mo_hinh.sh && bash Tools/gia_lap.sh

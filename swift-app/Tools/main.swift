@@ -25,6 +25,7 @@ func withDepth(_ u: URL, _ turn: Int) throws -> URL {
     var type: NSString?; if let info = depth.dictionaryRepresentation(forAuxiliaryDataType: &type), let type { CGImageDestinationAddAuxiliaryDataInfo(o, type, info as CFDictionary) }
     CGImageDestinationFinalize(o); return out
 }
+func ten(_ j: [String: Any]) -> String { ((j["out"] as! String) as NSString).lastPathComponent }
 for j in list {
     autoreleasepool {
         let srgb = j["space"] as? String == "srgb"
@@ -39,6 +40,11 @@ for j in list {
             if let n = j["beauty"] as? Int { let t = sw.measure { Auto.beauty(&p, s, Renderer(), turn: n) }; print("  tự động", Auto.mood(s.scene), p.look, t) }
             var d = try JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]; for (k, v) in j["p"] as? [String: Any] ?? [:] where d[k] != nil { d[k] = v }
             p = try JSONDecoder().decode(Params.self, from: JSONSerialization.data(withJSONObject: d))
+            if let u = j["nhin"] as? String {     // mặt nạ người và chỗ các khuôn mặt, để tính thử màu trên máy không có GPU
+                if !s.scene.mask.isEmpty, let g = GPU.shared.r8(s.scene.mask.map { UInt8(max(0, min(1, $0)) * 255) }, 256, 256).flatMap({ Photo.cgImage($0, maxSide: 256) }), let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: u) as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
+                print("  mat", s.scene.faces.map { f in [f.box.minX, f.box.minY, f.box.width, f.box.height].map(Double.init) }, "loai", Auto.mood(s.scene), "canh", s.scene.tags.sorted { $0.value > $1.value }.map { "\($0.key)=\(($0.value * 100).rounded() / 100)" }.joined(separator: " "))
+            }
+            if j["scene"] != nil || auto, let d = try? JSONEncoder().encode(p) { print("  thongso", ten(j), String(data: d, encoding: .utf8)!) }
             if p.focus != nil { let t = sw.measure { _ = s.focusSubject().matte(p.bs) }, q = s.focusSubject(); print("  chủ thể", q.auto, "phần người", q.share, "mặt", s.scene.faces.count, "độ gần", q.depth != nil, "chân", q.matte([])?.foot ?? -1, "dải trước", q.matte([])?.lead ?? -1, t) }
             if j["matte"] != nil { print("  chụp gần", s.focusSubject().isCloseUp) }
             if let u = j["matte"] as? String, let m = s.focusSubject().matte([]), let g = Photo.cgImage(m.alpha, maxSide: 1200), let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: u) as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
