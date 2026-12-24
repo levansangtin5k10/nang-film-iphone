@@ -224,7 +224,7 @@ final class Renderer {
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
         let R: Float = Float(Double(min(w, h)) * 0.085 * zoom) * f.bo * f.bo * lens.size, hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil ? 0 : 1, foot: Float = m?.foot ?? 2
         u += [Float(w), Float(h), R, f.boh * lens.glow, hasM, hasD, d0, foot]
-        u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, !sub.bulbs.isEmpty && f.boh > 0.01 ? 1 : 0, 0.42 * f.bo * f.bo, lead]
+        u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, !sub.bulbs.isEmpty && f.boh > 0.01 ? 1 : 0, min(0.7, 0.42 * lens.fall * f.bo * f.bo), lead, lens.haze * min(1, f.bo * 1.3), lens.bend]
         func go(_ p: MTLRenderPipelineState, _ to: MTLTexture, _ T: [MTLTexture]) {
             gpu.pass(cb, p, to: to) { e in
                 e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentBytes(spots, length: spots.count * 16, index: 1); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }
@@ -268,7 +268,7 @@ final class Renderer {
             go(gpu.frontSrc, a, [raw, t.coc]); if let e = cb.makeBlitCommandEncoder() { e.generateMipmaps(for: a); e.endEncoding() }
             go(gpu.front, b, [a, t.coc, sub.depth ?? white]); go(gpu.frontFill, c, [b]); fore = c
         }
-        go(gpu.focus, out, [raw, t.coc, t.back, t.fill, fore])
+        go(gpu.focus, out, [raw, t.coc, t.back, t.fill, fore, thumb])
         return out
     }
 
