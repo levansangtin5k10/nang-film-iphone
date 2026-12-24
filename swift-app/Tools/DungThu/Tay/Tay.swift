@@ -111,6 +111,10 @@ final class Tay: XCTestCase {
             sleep(1); shot(t.folding(options: .diacriticInsensitive, locale: nil).replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "D"))
         }
         press("Hoàn tác"); sleep(1); shot("hoantac")
+        // ghim một màu film lên đầu dải
+        press("Film"); sleep(1); let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lấy Liền'")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 20)); cell.press(forDuration: 1.2); sleep(1); shot("menughim")
+        let pin = app.buttons["Ghim lên đầu"].firstMatch; XCTAssertTrue(pin.waitForExistence(timeout: 15)); pin.tap(); sleep(2); shot("daghim")
         press("Chụp ảnh"); sleep(4); shot("chup")
     }
 }
