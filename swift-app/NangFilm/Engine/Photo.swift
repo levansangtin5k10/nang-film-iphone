@@ -108,7 +108,11 @@ enum Photo {
     }
     static func cgImage(_ t: MTLTexture, maxSide: CGFloat? = nil) -> CGImage? {
         guard var i = ciImage(t) else { return nil }
-        if let m = maxSide, max(i.extent.width, i.extent.height) > m { let k = m / max(i.extent.width, i.extent.height); i = i.samplingLinear().transformed(by: CGAffineTransform(scaleX: k, y: k)) }
+        if let m = maxSide, max(i.extent.width, i.extent.height) > m { let k = m / max(i.extent.width, i.extent.height); 
+            // thu rất nhỏ mà chỉ lấy mẫu thẳng thì ảnh bị răng cưa
+            i = k < 0.4 ? i.clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: ["inputScale": k, "inputAspectRatio": 1]).cropped(to: CGRect(x: 0, y: 0, width: (i.extent.width * k).rounded(), height: (i.extent.height * k).rounded()))
+                : i.samplingLinear().transformed(by: CGAffineTransform(scaleX: k, y: k))
+        }
         return ci.createCGImage(i, from: i.extent.integral, format: .RGBA8, colorSpace: p3)
     }
 

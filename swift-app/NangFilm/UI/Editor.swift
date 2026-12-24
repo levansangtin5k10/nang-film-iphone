@@ -286,16 +286,26 @@ final class Editor {
         }
     }
 
+    /// Ảnh thu nhỏ cho hai dải máy ảnh và film. Những ô đang nằm trên màn hình làm trước, gấp; phần còn lại làm lúc rảnh.
     private func makeThumbs(_ s: Source, _ base: Params, _ id: Int) {
-        thumbs = [:]; plain = nil; let order = films
-        Task.detached(priority: .utility) {
+        thumbs = [:]; plain = nil; let film = tab == .film, cams = cameras, looks = films, near = 6
+        Task.detached(priority: .userInitiated) {
             if let g = Photo.cgImage(s.texture, maxSide: 180) { let u = UIImage(cgImage: g); await MainActor.run { if id == self.loadID { self.plain = u } } }
-            let r = Renderer(); r.plainFX = true; var batch: [String: UIImage] = [:]
-            let jobs: [(String, Params)] = Catalog.cams.map { c in var q = base; q.use(camera: c); return ("c" + c.id, q) } + order.map { Catalog.look($0) }.map { l in var q = base; q.use(look: l); return ("l" + l.id, q) }
-            for (i, j) in jobs.enumerated() {
-                var q = j.1; q.ratio = 1; q.turn = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0
-                autoreleasepool { if let t = r.still(s, q, maxSide: 180, flat: true), let g = Photo.cgImage(t) { batch[j.0] = UIImage(cgImage: g) } }
-                if i % 5 == 4 || i == jobs.count - 1 { let b = batch; batch = [:]; await MainActor.run { if id == self.loadID { self.thumbs.merge(b) { $1 } } } }
+            let C: [(String, Params)] = cams.compactMap { Catalog.cam($0) }.map { c in var q = base; q.use(camera: c); return ("c" + c.id, q) }
+            let L: [(String, Params)] = looks.map { Catalog.look($0) }.map { l in var q = base; q.use(look: l); return ("l" + l.id, q) }
+            let a = film ? L : C, b = film ? C : L, soon = Array(a.prefix(near)) + Array(b.prefix(near)), later = Array(a.dropFirst(near)) + Array(b.dropFirst(near))
+            await self.draw(soon, s, id)
+            Task.detached(priority: .utility) { await self.draw(later, s, id) }
+        }
+    }
+    nonisolated private func draw(_ jobs: [(String, Params)], _ s: Source, _ id: Int) async {
+        let r = Renderer(); r.plainFX = true; var batch: [String: UIImage] = [:]
+        for (i, j) in jobs.enumerated() {
+            var q = j.1; q.ratio = 1; q.turn = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0; q.bo = 0     // ô nhỏ không cần xóa phông, khỏi phải chờ tách chủ thể
+            autoreleasepool { if let t = r.still(s, q, maxSide: 180, flat: true), let g = Photo.cgImage(t) { batch[j.0] = UIImage(cgImage: g) } }
+            if i % 3 == 2 || i == jobs.count - 1 {
+                let b = batch; batch = [:]
+                if !(await MainActor.run { () -> Bool in if id != self.loadID { return false }; self.thumbs.merge(b) { $1 }; return true }) { return }     // đã mở ảnh khác
             }
         }
     }
