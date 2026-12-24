@@ -27,9 +27,9 @@ struct TabStrip: View {
             ForEach(Shelf.allCases) { t in
                 let on = t == m.shelf
                 Button { m.open(shelf: t) } label: {
-                    VStack(spacing: 4) { Image(systemName: t.icon).font(.system(size: 18, weight: on ? .semibold : .regular)).frame(height: 22); Text(t.rawValue).font(.system(size: 11, weight: on ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.8) }
+                    VStack(spacing: 4) { Image(systemName: t.icon).font(.system(size: 18, weight: on ? .semibold : .regular)).frame(height: 22); Text(tr(t.rawValue)).font(.system(size: 11, weight: on ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.8) }
                         .foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.62)).frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel(t.rawValue).accessibilityAddTraits(on ? .isSelected : [])
+                }.buttonStyle(.plain).accessibilityLabel(tr(t.rawValue)).accessibilityAddTraits(on ? .isSelected : [])
             }
         }.padding(.horizontal, 6).frame(height: 56)
     }
@@ -43,7 +43,7 @@ struct PartStrip: View {
             ForEach(m.shelf.tabs) { t in
                 let on = t == m.tab
                 Button { m.go(t) } label: {
-                    Text(t.rawValue).font(.system(size: 14, weight: on ? .semibold : .regular)).foregroundStyle(Theme.ink.opacity(on ? 1 : 0.6)).frame(maxWidth: .infinity, minHeight: 34)
+                    Text(tr(t.rawValue)).font(.system(size: 14, weight: on ? .semibold : .regular)).foregroundStyle(Theme.ink.opacity(on ? 1 : 0.6)).frame(maxWidth: .infinity, minHeight: 34)
                         .overlay(alignment: .bottom) { Capsule().fill(on ? Theme.sun : .clear).frame(width: 22, height: 2.5).offset(y: -2) }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
             }
@@ -65,7 +65,7 @@ struct LookPanel: View {
                             if !film && m.hasStyle && !m.isSample { Button { m.reuseStyle() } label: { StyleCell() }.buttonStyle(.plain) }
                             ForEach(ids, id: \.self) { id in
                                 Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], wait: m.plain, on: id == sel, hint: film ? m.suits.contains(id) : id == m.suggested, pinned: m.pinned(id)) }.buttonStyle(.plain).id(id)
-                                    .contextMenu { Button { withAnimation(.snappy) { m.pin(id) } } label: { Label(m.pinned(id) ? "Bỏ ghim" : "Ghim lên đầu", systemImage: m.pinned(id) ? "pin.slash" : "pin") } }
+                                    .contextMenu { Button { withAnimation(.snappy) { m.pin(id) } } label: { Label(tr(m.pinned(id) ? "Bỏ ghim" : "Ghim lên đầu"), systemImage: m.pinned(id) ? "pin.slash" : "pin") } }
                             }
                         }.padding(.horizontal, 14)
                     }.frame(height: 88)
@@ -78,7 +78,7 @@ struct LookPanel: View {
                 ToolSlider()
                 Button { Haptic.tick(); if fine { close() } else { withAnimation(.snappy(duration: 0.2)) { fine = true } } } label: {
                     Image(systemName: fine ? "checkmark" : "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(fine ? Theme.bg : Theme.ink).frame(width: 38, height: 34).background(fine ? Theme.sun : Theme.up.opacity(0.6), in: Capsule()).frame(width: 46, height: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain).padding(.trailing, 10).accessibilityLabel(fine ? "Xong tinh chỉnh" : "Tinh chỉnh")
+                }.buttonStyle(.plain).padding(.trailing, 10).accessibilityLabel(tr(fine ? "Xong tinh chỉnh" : "Tinh chỉnh"))
             }
         }.onChange(of: m.tab) { _, _ in fine = false }
     }
@@ -113,7 +113,7 @@ struct LookCell: View {
 struct Chip: View {
     let t: String, on: Bool; var dot = false, icon: String?
     var body: some View {
-        HStack(spacing: 6) { if dot { Circle().fill(Theme.sun).frame(width: 5, height: 5) }; if let icon { Image(systemName: icon).font(.system(size: 13, weight: .medium)) }; Text(t) }
+        HStack(spacing: 6) { if dot { Circle().fill(Theme.sun).frame(width: 5, height: 5) }; if let icon { Image(systemName: icon).font(.system(size: 13, weight: .medium)) }; Text(tr(t)).lineLimit(1) }
             .font(.system(size: 13.5, weight: on ? .semibold : .regular)).padding(.horizontal, 13).frame(height: 34)
             .background(on ? Theme.up : Theme.up.opacity(0.28), in: Capsule()).contentShape(Rectangle())
     }
@@ -164,7 +164,7 @@ struct ToolSlider: View {
                 }
                 Text(Editor.text(v, t.lo)).font(.system(size: 14, weight: .medium)).monospacedDigit().frame(width: 40, alignment: .trailing)
             }.padding(.horizontal, 18).frame(height: 42)
-            .accessibilityElement().accessibilityLabel(t.name).accessibilityValue(Editor.text(v, t.lo))
+            .accessibilityElement().accessibilityLabel(tr(t.name)).accessibilityValue(Editor.text(v, t.lo))
             .accessibilityAdjustableAction { d in m.drag(m.p[keyPath: t.key] + (d == .increment ? 0.05 : -0.05)); m.commit() }
         }
     }
@@ -176,7 +176,7 @@ struct ToolPanel: View {
         VStack(spacing: m.shelf == .tone ? 2 : 10) {
             Group { ToolChips(); ToolSlider() }.disabled(noSkin).opacity(noSkin ? 0.35 : 1)
             HStack {
-                Text(hint).font(.system(size: 12.5)).opacity(0.6).lineLimit(m.tab == .spot ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                Text(tr(hint)).font(.system(size: 12.5)).opacity(0.6).lineLimit(m.tab == .spot ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
                 if m.tab == .spot, m.now.rex != 0 || m.now.rwm != 0 || m.now.rsat != 0 {
                     Button { m.edit { $0.rinv.toggle() } } label: { Chip(t: "Bên ngoài", on: m.now.rinv) }.buttonStyle(.plain)
                     Button { m.edit { $0.rex = 0; $0.rwm = 0; $0.rsat = 0; $0.rinv = false } } label: { Chip(t: "Bỏ", on: false) }.buttonStyle(.plain)
@@ -206,7 +206,7 @@ struct ColorPanel: View {
                     Button { m.hue = i; m.syncLive(); Haptic.tick() } label: {
                         Circle().fill(Color(hue: hues[i].1 / 360, saturation: 0.72, brightness: 0.92)).frame(width: 25, height: 25).padding(3).overlay { Circle().strokeBorder(m.hue == i ? Theme.ink : .clear, lineWidth: 2) }
                             .overlay(alignment: .bottom) { if m.now.qk[i] != 0 || m.now.qs[i] != 0 || m.now.ql[i] != 0 { Circle().fill(Theme.sun).frame(width: 5, height: 5).offset(y: 5) } }.frame(maxWidth: .infinity, minHeight: 36)
-                    }.buttonStyle(.plain).accessibilityLabel(hues[i].0).accessibilityAddTraits(m.hue == i ? .isSelected : [])
+                    }.buttonStyle(.plain).accessibilityLabel(tr(hues[i].0)).accessibilityAddTraits(m.hue == i ? .isSelected : [])
                 }
             }.padding(.horizontal, 12).frame(height: 37)
             ToolChips(); ToolSlider().frame(height: 40)
@@ -266,7 +266,7 @@ struct FramePanel: View {
         let _ = m.rev
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 9) {
-                ForEach(Overlay.frames.indices, id: \.self) { i in Button { m.edit { $0.frame = i } } label: { FrameCell(kind: i, name: Overlay.frames[i], image: m.thumbs["l" + m.look] ?? m.plain, on: m.now.frame == i) } }
+                ForEach(Overlay.frames.indices, id: \.self) { i in Button { m.edit { $0.frame = i } } label: { FrameCell(kind: i, name: tr(Overlay.frames[i]), image: m.thumbs["l" + m.look] ?? m.plain, on: m.now.frame == i) } }
             }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 78)
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
                 if m.now.frame == 2 {

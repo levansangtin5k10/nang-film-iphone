@@ -15,7 +15,9 @@ for t in test1ThuVien test7DiHet test2CaPhe test4BeGai test5QuyOng test6Da; do
 done
 bash Tools/gui.sh tay$DUOI /tmp/tay || true
 [ -z "$DUOI" ] || exit 0
-shot() { n=$1; shift; xcrun simctl terminate $D com.nangfilm.swift 2>/dev/null || true; env "$@" xcrun simctl launch --console-pty $D com.nangfilm.swift > /tmp/man/$n.log 2>&1 & sleep 16; xcrun simctl io $D screenshot /tmp/man/$n.png; }
+shot() { n=$1; shift; xcrun simctl terminate $D com.nangfilm.swift 2>/dev/null || true; env "$@" xcrun simctl launch --console-pty $D com.nangfilm.swift -AppleLanguages "(${NN:-vi})" -AppleLocale ${NN:-vi} > /tmp/man/$n.log 2>&1 & sleep 16; xcrun simctl io $D screenshot /tmp/man/$n.png; }
+# bản tiếng Anh: soi chữ dài có bị cắt không
+NN=en; for i in 0 1 2 3 4 5 6 8 9; do shot en$i SIMCTL_CHILD_NF_TAB=$i; done; shot en10 SIMCTL_CHILD_NF_SHOOT=1; NN=vi
 shot 0cam A=1; shot 1film SIMCTL_CHILD_NF_TAB=1; shot 0tudong SIMCTL_CHILD_NF_BEAUTY=1; shot 2sang SIMCTL_CHILD_NF_TAB=2 SIMCTL_CHILD_NF_MENU=1; shot 4phong SIMCTL_CHILD_NF_TAB=4; shot 5mau SIMCTL_CHILD_NF_TAB=5; shot 7diem SIMCTL_CHILD_NF_TAB=7; shot 7cat SIMCTL_CHILD_NF_TAB=8; shot 8khung SIMCTL_CHILD_NF_TAB=9 SIMCTL_CHILD_NF_CAM=ky SIMCTL_CHILD_NF_SAVE=1; shot 8ngay SIMCTL_CHILD_NF_TAB=9 SIMCTL_CHILD_NF_DAY=1; shot 9chup SIMCTL_CHILD_NF_SHOOT=1
 cat /tmp/man/*.log | grep -v '^$' | tail -30; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | head
 cp ~/Library/Logs/DiagnosticReports/NangFilm* /tmp/man/ 2>/dev/null || true

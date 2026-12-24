@@ -209,7 +209,7 @@ enum Overlay {
                 c.addPath(CGPath(roundedRect: r, cornerWidth: s * 0.2, cornerHeight: s * 0.2, transform: nil))
             } }
             c.fillPath()
-            let fs = m * 0.024, fn = p.lk % 36 + 1, nm = Catalog.look(p.look).n.folding(options: .diacriticInsensitive, locale: Locale(identifier: "vi")).replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "D").uppercased()
+            let fs = m * 0.024, fn = p.lk % 36 + 1, nm = Catalog.look(p.look).title.folding(options: .diacriticInsensitive, locale: Locale(identifier: "vi")).replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "D").uppercased()
             let f = mono(fs, bold: true), col = rgb(255, 160, 64, 0.85)
             if wide {
                 let y = rect.minY - m * 0.012

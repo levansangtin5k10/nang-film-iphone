@@ -26,6 +26,7 @@ jobs:
         run: bash Tools/lay_mo_hinh.sh
       - name: Biên dịch lõi ảnh
         run: |
+          python3 Tools/ngon_ngu.py
           swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
           test -x /tmp/render
           xcrun coremlcompiler compile NangFilm/Resources/XaGan.mlpackage /tmp && xcrun coremlcompiler metadata /tmp/XaGan.mlmodelc | grep -A40 -i 'schema' | head -60 || true

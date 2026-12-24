@@ -224,13 +224,13 @@ final class Editor {
     func pinned(_ id: String) -> Bool { pins[pinKey]?.contains(id) == true }
     func pin(_ id: String) {
         var L = pins[pinKey] ?? []; let had = L.contains(id); if had { L.removeAll { $0 == id } } else { L.append(id) }
-        pins[pinKey] = L; UserDefaults.standard.set(pins, forKey: "ghim"); Haptic.tap(); flash(had ? "Đã bỏ ghim \(name(id))" : "Đã ghim \(name(id)) lên đầu")
+        pins[pinKey] = L; UserDefaults.standard.set(pins, forKey: "ghim"); Haptic.tap(); flash(tr(had ? "Đã bỏ ghim %@" : "Đã ghim %@ lên đầu", name(id)))
     }
     var strip: [String] { tab == .film ? films : cameras }
     private var cameras: [String] { let all = Catalog.cams.map(\.id), first = (pins["may"] ?? []).filter { all.contains($0) }; return first + all.filter { !first.contains($0) } }
     private var films: [String] { var first = [Catalog.looks[0].id]; for id in (pins["film"] ?? []) + suits where !first.contains(id) && Catalog.looks.contains(where: { $0.id == id }) { first.append(id) }; return first + Catalog.looks.map(\.id).filter { !first.contains($0) } }
     var stripIndex: Int { strip.firstIndex(of: tab == .film ? look : cam) ?? 0 }
-    func name(_ id: String) -> String { tab == .film ? Catalog.look(id).n : Catalog.cam(id)?.n ?? "" }
+    func name(_ id: String) -> String { tab == .film ? Catalog.look(id).title : Catalog.cam(id)?.title ?? "" }
     func params(for id: String, reroll: Bool = false) -> Params {
         var q = p
         if tab == .film { q.use(look: Catalog.look(id)) } else if let c = Catalog.cam(id) { q.use(camera: c, reroll: reroll) }
@@ -299,7 +299,7 @@ final class Editor {
             }.value
             busy = nil; guard s === source else { return }
             let q = made.0, blurred = q.bo > old.bo; if let k = made.1, subject == nil { subject = k }
-            p = q; if tab == .cam { tab = .film }; Haptic.done(); commit(fade: true); flash("Màu \(Catalog.look(q.look).n)\(blurred ? ", đã xóa phông" : ""). Chạm lần nữa để đổi màu.")
+            p = q; if tab == .cam { tab = .film }; Haptic.done(); commit(fade: true); flash(tr(blurred ? "Màu %@, đã xóa phông. Chạm lần nữa để đổi màu." : "Màu %@. Chạm lần nữa để đổi màu.", Catalog.look(q.look).title))
         }
     }
 
@@ -373,14 +373,14 @@ final class Editor {
                 let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
                 guard ok == .authorized || ok == .limited else { busy = nil; flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
                 try await Self.toLibrary(r.url)
-                busy = nil; Haptic.done(); flash("Đã lưu vào Ảnh, \(r.w) × \(r.h)")
+                busy = nil; Haptic.done(); flash(tr("Đã lưu vào Ảnh, %@ × %@", "\(r.w)", "\(r.h)"))
             } catch { busy = nil; flash((error as? PhotoError)?.errorDescription ?? PhotoError.save.errorDescription!) }
         }
     }
 
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     func flash(_ t: String) {
-        toast = t; toastTask?.cancel()
+        toast = tr(t); toastTask?.cancel()
         toastTask = Task { try? await Task.sleep(for: .seconds(2.6)); if !Task.isCancelled { toast = nil } }
     }
 }

@@ -201,14 +201,14 @@ struct CameraScreen: View {
             HStack {
                 round("xmark", "Đóng") { waiting?.cancel(); shooter.stop(); done(nil, cam, false) }
                 if canDepth {
-                    round("person.and.background.dotted", "Chân dung") { portrait.toggle(); shooter.setPortrait(portrait); note = portrait ? "Chân dung: xóa phông" : "Tắt chân dung"; fade() }
-                        .foregroundStyle(portrait ? Theme.sun : Theme.ink).accessibilityValue(portrait ? "Bật" : "Tắt")
+                    round("person.and.background.dotted", "Chân dung") { portrait.toggle(); shooter.setPortrait(portrait); note = tr(portrait ? "Chân dung: xóa phông" : "Tắt chân dung"); fade() }
+                        .foregroundStyle(portrait ? Theme.sun : Theme.ink).accessibilityValue(tr(portrait ? "Bật" : "Tắt"))
                 } else { Color.clear.frame(width: 46, height: 46) }
-                Spacer(); Text(Catalog.cam(cam)?.n ?? "").font(.system(size: 17, weight: .semibold)); Spacer()
-                Button { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0; Haptic.tick(); note = delay == 0 ? "Tắt hẹn giờ" : "Hẹn giờ \(delay) giây"; fade() } label: {
+                Spacer(); Text(Catalog.cam(cam)?.title ?? "").font(.system(size: 17, weight: .semibold)); Spacer()
+                Button { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0; Haptic.tick(); note = delay == 0 ? tr("Tắt hẹn giờ") : tr("Hẹn giờ %ld giây", delay); fade() } label: {
                     HStack(spacing: 2) { Image(systemName: "timer").font(.system(size: delay == 0 ? 18 : 15, weight: .medium)); if delay > 0 { Text("\(delay)").font(.system(size: 14, weight: .semibold)) } }
                         .frame(width: 46, height: 46).background(Theme.up.opacity(0.6), in: Circle()).foregroundStyle(delay == 0 ? Theme.ink : Theme.sun)
-                }.accessibilityLabel("Hẹn giờ").accessibilityValue(delay == 0 ? "Tắt" : "\(delay) giây")
+                }.accessibilityLabel("Hẹn giờ").accessibilityValue(delay == 0 ? tr("Tắt") : tr("%ld giây", delay))
                 round(flash ? "bolt.fill" : "bolt.slash", flash ? "Tắt đèn flash" : "Bật đèn flash") { flash.toggle() }.foregroundStyle(flash ? Theme.sun : Theme.ink)
             }.padding(.horizontal, 14).padding(.vertical, 6)
             GeometryReader { g in
@@ -225,7 +225,7 @@ struct CameraScreen: View {
                     if pinching { return }
                     if abs(d.translation.height) > abs(d.translation.width) || bias0 != nil {
                         if bias0 == nil { bias0 = bias }; bias = min(2, max(-2, bias0! - Float(d.translation.height / 150))); if abs(bias) < 0.08 { bias = 0 }
-                        shooter.bias(bias); note = String(format: "Phơi sáng %+.1f", bias)
+                        shooter.bias(bias); note = tr("Phơi sáng %+.1f", Double(bias))
                     }
                 }.onEnded { d in if bias0 != nil { bias0 = nil; fade() } else if !pinching && abs(d.translation.width) > 40 { step(d.translation.width < 0 ? 1 : -1) } })
                 .simultaneousGesture(MagnifyGesture().onChanged { v in if !pinching { pinching = true; shooter.zoomBegan() }; shooter.zoom(v.magnification) }.onEnded { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { pinching = false; note = nil } })
@@ -260,11 +260,11 @@ struct CameraScreen: View {
     private struct Frame: @unchecked Sendable { let s: Source, b: CVPixelBuffer }
 
     private func round(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View {
-        Button(action: { Haptic.tick(); f() }) { Image(systemName: i).font(.system(size: 18, weight: .medium)).frame(width: 46, height: 46).background(Theme.up.opacity(0.6), in: Circle()) }.accessibilityLabel(l)
+        Button(action: { Haptic.tick(); f() }) { Image(systemName: i).font(.system(size: 18, weight: .medium)).frame(width: 46, height: 46).background(Theme.up.opacity(0.6), in: Circle()) }.accessibilityLabel(tr(l))
     }
     private func pick(_ id: String) { cam = id; var p = Params(); p.use(camera: Catalog.cam(id) ?? Catalog.cams[0]); p.frame = 0; finder.params = p }
     private func step(_ d: Int) {
-        let L = Catalog.cams, i = L.firstIndex { $0.id == cam } ?? 0; pick(L[(i + d + L.count) % L.count].id); Haptic.tap(); note = Catalog.cam(cam)?.n; fade()
+        let L = Catalog.cams, i = L.firstIndex { $0.id == cam } ?? 0; pick(L[(i + d + L.count) % L.count].id); Haptic.tap(); note = Catalog.cam(cam)?.title; fade()
     }
     private func fade() { Task { try? await Task.sleep(for: .seconds(0.8)); note = nil } }
     private var zoomBar: some View {
@@ -275,7 +275,7 @@ struct CameraScreen: View {
                 Button { zoom = s; shooter.zoom(to: s); Haptic.tick() } label: {
                     Text((v * 10).rounded().truncatingRemainder(dividingBy: 10) == 0 ? String(format: "%.0f", v) : String(format: "%.1f", v)).font(.system(size: on ? 14 : 12.5, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(on ? Theme.sun : Theme.ink).frame(width: on ? 38 : 32, height: on ? 38 : 32).background(.black.opacity(on ? 0.6 : 0.4), in: Circle()).frame(width: 44, height: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("Thu phóng \(String(format: "%.1f", s)) lần")
+                }.buttonStyle(.plain).accessibilityLabel(tr("Thu phóng %.1f lần", Double(s)))
             }
         }.padding(.horizontal, 4).background(.black.opacity(0.22), in: Capsule()).animation(.snappy(duration: 0.2), value: near)
     }
@@ -291,6 +291,6 @@ struct CameraScreen: View {
     }
     private func snap() {
         busy = true; Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false }
-        shooter.shoot(flash: flash) { u in DispatchQueue.main.async { busy = false; if let u { shooter.stop(); done(u, cam, portrait && canDepth) } else { note = "Chưa chụp được, thử lại nhé"; fade() } } }
+        shooter.shoot(flash: flash) { u in DispatchQueue.main.async { busy = false; if let u { shooter.stop(); done(u, cam, portrait && canDepth) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
     }
 }

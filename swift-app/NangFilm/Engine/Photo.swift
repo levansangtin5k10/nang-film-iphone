@@ -9,10 +9,10 @@ enum PhotoError: LocalizedError {
     case unreadable, raw, memory, save
     var errorDescription: String? {
         switch self {
-        case .unreadable: "Không đọc được ảnh này."
-        case .raw: "iPhone chưa hỗ trợ file RAW của máy ảnh này."
-        case .memory: "Ảnh quá lớn so với bộ nhớ còn trống."
-        case .save: "Chưa lưu được ảnh. Hãy thử lại."
+        case .unreadable: tr("Không đọc được ảnh này.")
+        case .raw: tr("iPhone chưa hỗ trợ file RAW của máy ảnh này.")
+        case .memory: tr("Ảnh quá lớn so với bộ nhớ còn trống.")
+        case .save: tr("Chưa lưu được ảnh. Hãy thử lại.")
         }
     }
 }

@@ -49,7 +49,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         delegate = self; colorPixelFormat = GPU.displayFormat; framebufferOnly = true; isPaused = true; enableSetNeedsDisplay = false
         preferredFramesPerSecond = 120; clearColor = MTLClearColor(red: 0.063, green: 0.049, blue: 0.043, alpha: 1)
         if let l = layer as? CAMetalLayer { l.colorspace = Photo.p3; l.maximumDrawableCount = 3 }
-        isMultipleTouchEnabled = true; isAccessibilityElement = true; accessibilityLabel = "Ảnh đang chỉnh"; accessibilityHint = "Giữ để xem ảnh gốc"
+        isMultipleTouchEnabled = true; isAccessibilityElement = true; accessibilityLabel = tr("Ảnh đang chỉnh"); accessibilityHint = tr("Giữ để xem ảnh gốc")
 
         let pg = UIPanGestureRecognizer(target: self, action: #selector(onPan)); pg.maximumNumberOfTouches = 1
         let pi = UIPinchGestureRecognizer(target: self, action: #selector(onPinch)), ro = UIRotationGestureRecognizer(target: self, action: #selector(onRotate))
@@ -221,10 +221,10 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             }
             flip?.x = abs(d.x) * contentScaleFactor * 1.15; wake()
         case .amount:
-            let v = min(1, max(0, v0 - Float(d.y / max(260, bounds.height) * 1.1))); if v != model.p.amt { if v == 0 || v == 1 { Haptic.tick() }; model.p.amt = v; model.syncLive(); model.hud = "Độ đậm film  \(Int((v * 100).rounded()))"; changed() }
+            let v = min(1, max(0, v0 - Float(d.y / max(260, bounds.height) * 1.1))); if v != model.p.amt { if v == 0 || v == 1 { Haptic.tick() }; model.p.amt = v; model.syncLive(); model.hud = tr("Độ đậm film") + "  \(Int((v * 100).rounded()))"; changed() }
         case .value:
             guard let t = model.tool else { return }
-            model.drag(v0 + Float(d.x / W) * (1 - t.lo) * 0.85); model.hud = "\(t.name)  \(Editor.text(model.p[keyPath: t.key], t.lo))"
+            model.drag(v0 + Float(d.x / W) * (1 - t.lo) * 0.85); model.hud = tr(t.name) + "  \(Editor.text(model.p[keyPath: t.key], t.lo))"
         case .menu:
             let n = model.tools.count, i = min(n - 1, max(0, i0 + Int((d.y / 34).rounded()))); if model.menu != i { if model.menu != nil { Haptic.tick() }; model.menu = i }
         case .pan:
@@ -274,7 +274,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         let at = g.location(in: self)
         if g.state == .began { start = model.p; pinchZoom = zoom; pinchPan = pan; pinchAt = at; zoomTo = nil; active = true; cancelFlip() }
         if model.tab == .spot { model.p.rr = min(1.2, max(0.08, (start.rr == 0 ? 0.45 : start.rr) * Float(g.scale))); model.spotMoved(); changed() }
-        else if model.tab == .crop { model.p.cz = min(6, max(1, start.cz * Float(g.scale))); model.hud = String(format: "Phóng %.1f×", model.p.cz); changed() }
+        else if model.tab == .crop { model.p.cz = min(6, max(1, start.cz * Float(g.scale))); model.hud = tr("Phóng %.1f×", Double(model.p.cz)); changed() }
         else if g.numberOfTouches >= 2 || g.state == .ended {
             // giữ đúng điểm ảnh nằm dưới hai ngón tay
             let z = min(8, max(0.8, pinchZoom * g.scale)), c = CGPoint(x: bounds.midX, y: bounds.midY), k = z / pinchZoom

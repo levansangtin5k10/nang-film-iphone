@@ -56,12 +56,18 @@ struct Params: Codable, Equatable {
     }
 }
 
+/// Chữ trên màn hình viết bằng tiếng Việt ngay trong code; máy đặt ngôn ngữ khác thì lấy bản tiếng Anh ở en.lproj.
+/// Tools/ngon_ngu.py kiểm tra không sót chữ nào. Text("chữ viết thẳng") thì SwiftUI tự tra, chữ đi qua biến mới cần gọi hàm này.
+func tr(_ s: String) -> String { Bundle.main.localizedString(forKey: s, value: s, table: nil) }
+func tr(_ s: String, _ a: CVarArg...) -> String { String(format: tr(s), arguments: a) }
+
 enum Ratio {
     static let all: [(name: String, value: Float)] = [("Gốc", 0), ("1:1", 1), ("4:5", 0.8), ("3:4", 0.75), ("2:3", 2.0 / 3), ("9:16", 0.5625), ("16:9", 16.0 / 9), ("3:2", 1.5)]
 }
 
 struct Look: Decodable, Identifiable {
     let id, n, d: String
+    var title: String { tr(n) }
     let p, c: Float
     let l, y, g: [Float]
     let s, m: Float
@@ -75,6 +81,7 @@ struct Look: Decodable, Identifiable {
 
 struct Camera: Decodable, Identifiable {
     let id, n, d: String
+    var title: String { tr(n) }
     let k: [String]
     let p: Int
     let s: Settings

@@ -74,7 +74,7 @@ struct StageOverlay: View {
             if let i = m.menu {
                 VStack(spacing: 0) {
                     ForEach(Array(m.tools.enumerated()), id: \.element.id) { n, t in
-                        HStack { Text(t.name); Spacer(); Text(Editor.text(m.p[keyPath: t.key], t.lo)).monospacedDigit().opacity(0.8) }
+                        HStack { Text(tr(t.name)); Spacer(); Text(Editor.text(m.p[keyPath: t.key], t.lo)).monospacedDigit().opacity(0.8) }
                             .font(.system(size: 15, weight: n == i ? .semibold : .regular)).foregroundStyle(n == i ? Theme.bg : Theme.ink).padding(.horizontal, 14).frame(height: 32)
                             .background(n == i ? Theme.sun : .clear, in: RoundedRectangle(cornerRadius: 9))
                     }
@@ -82,8 +82,8 @@ struct StageOverlay: View {
             }
             // mọi thông báo nằm ở mép trên, để không che dấu ngày và phần dưới của ảnh
             VStack {
-                if let b = m.busy { HStack(spacing: 9) { ProgressView().tint(Theme.ink); Text(b) }.font(.system(size: 14, weight: .medium)).padding(.horizontal, 16).frame(height: 40).background(.black.opacity(0.66), in: Capsule()) }
-                else if let h = m.hud ?? (m.comparing ? "Ảnh gốc" : nil) { Pill(h, big: m.hud != nil) }
+                if let b = m.busy { HStack(spacing: 9) { ProgressView().tint(Theme.ink); Text(tr(b)) }.font(.system(size: 14, weight: .medium)).padding(.horizontal, 16).frame(height: 40).background(.black.opacity(0.66), in: Capsule()) }
+                else if let h = m.hud ?? (m.comparing ? tr("Ảnh gốc") : nil) { Pill(h, big: m.hud != nil) }
                 else if let t = m.toast { Pill(t) }
                 Spacer()
             }.padding(.vertical, 12)
@@ -108,7 +108,7 @@ struct DaySheet: View {
                 Button { m.dating = false } label: { Text("Xong").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.sun).frame(height: 40) }
             }.buttonStyle(.plain)
             DatePicker("Ngày in trên ảnh", selection: Binding(get: { m.source.map { Overlay.stamp(p, $0) } ?? Date() }, set: { d in m.edit(fade: false) { $0.day = max(1, d.timeIntervalSince1970) } }), displayedComponents: .date)
-                .datePickerStyle(.graphical).labelsHidden().environment(\.locale, Locale(identifier: "vi"))
+                .datePickerStyle(.graphical).labelsHidden().environment(\.locale, Locale(identifier: tr("vi_VN")))
             Spacer(minLength: 0)
         }.padding(.horizontal, 18).padding(.top, 22).foregroundStyle(Theme.ink).tint(Theme.sun).presentationBackground(Theme.bg).preferredColorScheme(.dark)
     }
@@ -155,7 +155,7 @@ struct Coach: View {
     private let rows = [("hand.draw", "Vuốt ngang để đổi máy ảnh"), ("arrow.up.and.down", "Kéo lên xuống để film đậm, nhạt"), ("hand.tap", "Giữ tay để xem ảnh gốc"), ("arrow.up.left.and.arrow.down.right", "Chụm hai ngón để phóng to"), ("arrow.uturn.backward", "Chạm hai ngón để hoàn tác")]
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
-            ForEach(rows, id: \.1) { r in HStack(spacing: 13) { Image(systemName: r.0).font(.system(size: 18, weight: .medium)).frame(width: 28).foregroundStyle(Theme.sun); Text(r.1).font(.system(size: 15.5, weight: .medium)) } }
+            ForEach(rows, id: \.1) { r in HStack(spacing: 13) { Image(systemName: r.0).font(.system(size: 18, weight: .medium)).frame(width: 28).foregroundStyle(Theme.sun); Text(tr(r.1)).font(.system(size: 15.5, weight: .medium)) } }
             Button(action: done) { Text("Bắt đầu").font(.system(size: 16, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 44).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) }.padding(.top, 5)
         }.padding(20).frame(width: 306).background(Theme.bg.opacity(0.96), in: RoundedRectangle(cornerRadius: 22)).overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(Theme.ink.opacity(0.14), lineWidth: 1) }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.bg.opacity(0.6))

@@ -10,7 +10,7 @@ struct LensPanel: View {
                 ForEach(m.tools) { t in Button { m.pick(t); Haptic.tick() } label: { Chip(t: t.name, on: t == m.tool) }.buttonStyle(.plain) }
                 Spacer(minLength: 0)
                 if m.now.bx >= 0 || !m.now.bs.isEmpty { Button { m.focusAuto() } label: { Chip(t: "Tự chọn", on: false, icon: "viewfinder") }.buttonStyle(.plain) }
-                else { Text(hint).font(.system(size: 12)).opacity(0.6).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.85) }
+                else { Text(tr(hint)).font(.system(size: 12)).opacity(0.6).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.85) }
             }.padding(.horizontal, 14).frame(height: 34)
             Dial()
             ScrollViewReader { sv in
@@ -54,7 +54,7 @@ struct LensCell: View {
                 var shine = Path(); shine.addArc(center: mid, radius: glass * 0.86, startAngle: .degrees(205), endAngle: .degrees(275), clockwise: false)
                 c.stroke(shine, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
             }.frame(width: 45, height: 45).padding(2.5).overlay { Circle().strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
-            Text(lens.name).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
+            Text(tr(lens.name)).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
         }.frame(width: 70).contentShape(Rectangle()).accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -67,7 +67,7 @@ struct Dial: View {
     @State private var lastTap = Date.distantPast
     private let step: CGFloat = 9, count = 50
     /// Khẩu độ tương ứng để người quen máy ảnh dễ hình dung: f/16 xuống f/1.2.
-    static func aperture(_ v: Float) -> String { v < 0.005 ? "Tắt" : String(format: "f/%.1f", 16 * pow(1.2 / 16, Double(v))) }
+    static func aperture(_ v: Float) -> String { v < 0.005 ? tr("Tắt") : String(format: "f/%.1f", 16 * pow(1.2 / 16, Double(v))) }
     var body: some View {
         if let t = m.tool {
             let v = m.live, text = t.id == "bo" ? Self.aperture(v) : Editor.text(v, t.lo)
@@ -92,7 +92,7 @@ struct Dial: View {
                 let tap = abs(d.translation.width) < 4; v0 = nil
                 if tap && Date().timeIntervalSince(lastTap) < 0.35 { m.resetTool(); lastTap = .distantPast } else { if tap { lastTap = Date() }; m.commit() }
             })
-            .accessibilityElement().accessibilityLabel(t.name).accessibilityValue(text)
+            .accessibilityElement().accessibilityLabel(tr(t.name)).accessibilityValue(text)
             .accessibilityAdjustableAction { d in m.drag(m.p[keyPath: t.key] + (d == .increment ? 0.05 : -0.05)); m.commit() }
         }
     }

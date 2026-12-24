@@ -44,7 +44,7 @@ final class Tay: XCTestCase {
         if seen() { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { note("LOI: không vuốt tới được nút \(label)") }
     }
     private func start(_ photo: String?) {
-        app.terminate(); app.launchEnvironment = photo.map { ["NF_PHOTO": $0] } ?? [:]
+        app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = photo.map { ["NF_PHOTO": $0] } ?? [:]
         let t = Date(); app.launch(); note(String(format: "mở app %.1f giây", Date().timeIntervalSince(t))); idle(); note(String(format: "xong ảnh %.1f giây", Date().timeIntervalSince(t)))
         let c = app.buttons["Bắt đầu"]; if c.waitForExistence(timeout: 3) || !app.buttons["Lưu"].isEnabled && c.waitForExistence(timeout: 60) { shot("huongdan"); c.tap() }
     }
