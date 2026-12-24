@@ -15,7 +15,7 @@ struct Scene {
     var tags: [String: Float] = [:]        // cảnh trong ảnh theo bộ nhận dạng có sẵn của máy (trong nhà, hoàng hôn...), rỗng nếu máy không nhận được
     func has(_ t: String...) -> Float { t.map { tags[$0] ?? 0 }.max() ?? 0 }
     /// Trong nhà tới mức nào, 0 đến 1.
-    var indoor: Double { Double(max(0, min(1, (has("indoor", "interior_room", "interior_shop", "restaurant", "bar", "lamp", "candle") - max(has("sunset_sunrise"), has("outdoor", "sky", "night_sky") * 0.8)) * 2.5))) }
+    var indoor: Double { Double(max(0, min(1, (has("interior_room", "interior_shop", "restaurant", "bar", "chandelier", "candle", "lamp") - max(has("sunset_sunrise"), has("outdoor", "sky", "night_sky") * 0.8)) * 2.5))) }
 
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
         if mask.isEmpty || x < 0 || y < 0 || x > 1 || y > 1 { return 0 }
@@ -154,7 +154,7 @@ enum Auto {
         R.con = lim((0.8 - (hi - lo)) * 0.7 + 0.08, 0, 0.35)
         R.aw = lim(w + 0.05, face ? -0.3 : -0.08, face ? 0.3 : 0.1)
         // đèn vàng: gỡ bớt lớp cam cho tường và da về gần tự nhiên, vẫn chừa lại chút ấm của căn phòng
-        let glow = lamp(s); if glow > 0.55 { R.aw = max(-1, min(R.aw, 0) - Float((glow - 0.55) * 0.65)); ti = min(ti, 0.05) }
+        let glow = lamp(s); if glow > 0.55 { R.aw = max(-1, min(R.aw, 0) - Float((glow - 0.55) * 1.2)); ti = min(ti, 0.05) }
         R.warm = Catalog.cam(R.cam)?.s.warm.map { R.aw + $0 } ?? R.aw
         R.tint = lim(ti, -0.2, face ? 0.4 : 0.2); R.sat = lim(0.16 - cm * 0.75, -0.16, 0.12)
         R.pop = s.hasPerson && Double(pp.count) < T * 0.72 ? 0.35 : 0
@@ -276,6 +276,7 @@ enum Auto {
         }
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0, body = s.mask.isEmpty ? 0 : Double(s.mask.reduce(0) { $0 + ($1 > 0.6 ? 1 : 0) }) / Double(s.mask.count)
         if s.hasPerson && (big > 0.1 || body > 0.16) && Y > 0.16 { return .person }
+        if lamp(s) > 0.55 { return .indoor }      // phòng ánh đèn vàng, đừng nhầm với hoàng hôn
         high.sort(); let above = high[high.count / 2], open = Double(high.filter { $0 > 0.5 }.count) / Double(high.count)
         // đất tối đen nhưng trời còn sáng và nắng còn vàng: mặt trời sắp lặn, chưa phải đêm
         if Y < 0.27 && dark > 0.35 && lit < 0.13 { return above > 0.2 && warm / max(0.01, lit) > 0.13 ? .golden : .night }
@@ -368,7 +369,8 @@ enum Auto {
         if s.hasPerson && big > 0.05 { faces(&p, src, rd); skin(&p, src, rd) } else {
             // dựng thử, đo rồi chỉnh tiếp cho tới khi độ sáng và độ đậm màu vừa mắt
             let bright = y.map { $0 / 255 }, own = bright.isEmpty ? 0 : bright.reduce(0, +) / Double(bright.count)
-            let goal = m == .night ? 0.27 : m == .golden ? 0.42 : 0.46 + keyed(bright) * max(0, min(0.24, own * 0.94 - 0.46))      // nền trắng thì giữ trắng, không kéo về xám
+            let room = m == .indoor && lamp(s) > 0.55     // phòng ánh đèn vẫn phải là buổi tối, không kéo sáng như ban ngày
+            let goal = m == .night ? 0.27 : room ? 0.33 : m == .golden ? 0.42 : 0.46 + keyed(bright) * max(0, min(0.24, own * 0.94 - 0.46))      // nền trắng thì giữ trắng, không kéo về xám
             for _ in 0..<2 {
                 var q = p; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.bo = 0
                 guard let t = rd.still(src, q, maxSide: 360, flat: true) else { break }
@@ -376,7 +378,7 @@ enum Auto {
                 for i in stride(from: 0, to: f.w * f.h * 4, by: 12) { let r = Double(f.px[i]), g = Double(f.px[i + 1]), b = Double(f.px[i + 2]), l = 0.2126 * r + 0.7152 * g + 0.0722 * b; Y += l; C += max(r, g, b) - min(r, g, b); if l > 0.93 { W += 1 }; n += 1 }
                 Y /= n; C /= n; W /= n
                 let e = m == .golden && Y > goal ? min(0, st(0.56, Y)) : st(goal, Y);     // hoàng hôn rực thì giữ nguyên độ rực
-                p.exp = lim(Double(p.exp) + max(-0.22, min(0.25, e * 0.45)), -0.55, m == .night ? 0.4 : 0.6)
+                p.exp = lim(Double(p.exp) + max(-0.22, min(0.25, e * 0.45)), -0.55, m == .night ? 0.4 : room ? 0.3 : 0.6)
                 if W > 0.03 { p.hi = max(-0.6, p.hi - Float(min(0.2, W * 1.5))) }
                 let rich = m == .golden ? 0.46 : 0.3
                 if C > rich { p.sat = max(-0.3, p.sat - Float(C - rich)) } else if C < 0.12 && m != .grey { p.sat = min(0.2, p.sat + Float(0.12 - C)) }

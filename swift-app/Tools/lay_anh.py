@@ -13,7 +13,7 @@ def get(u, lan=4):
             if b'too-busy' not in b[:400]: return b
         except urllib.error.HTTPError as e:
             if e.code not in (429, 503) or i == lan - 1: raise
-        time.sleep(6 * (i + 1))
+        time.sleep(12 * (i + 1))
     return b
 
 info = []

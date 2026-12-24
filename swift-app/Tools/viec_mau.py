@@ -1,7 +1,7 @@
 # Danh sách ảnh cho nhánh màu film: ảnh gốc, bốn kiểu Tự động, và những màu film đang được sửa (viec_mau.py <ảnh> <kết quả>).
 import json, os, sys
 a, o = sys.argv[1:3]
-SOI = ['ngay200', 'xanh200', 'cangay400', 'buipho400', 'vang200', 'chandung']
+SOI = ['vang200', 'ngay200', 'amban', 'chieu', 'dienanh50', 'hn88']
 goc = dict(amt=0, neg=0, ana=0, shp=0, depth=0, grain=0, vig=0, hal=0, dust=0, lks=0, date=False)
 J = []
 for f in sorted(os.listdir(a)):
