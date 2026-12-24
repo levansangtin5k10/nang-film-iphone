@@ -139,6 +139,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh mau /tmp/ra
   cham:        # thử chạm trên iPhone giả lập
+    if: ${{ !contains(github.event.head_commit.message, '[mau]') && !contains(github.event.head_commit.message, '[anh]') }}
     name: Thử chạm ${{ matrix.v.ten }}
     runs-on: macos-15-intel
     timeout-minutes: 60

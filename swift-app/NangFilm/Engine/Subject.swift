@@ -144,7 +144,7 @@ final class Subject: @unchecked Sendable {
             let bright = Subject.ramp(lo, hi, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
             if bright * dark < 0.05 { continue }
             var p = bright * dark * pop(i); if p <= 0.05 { continue }
-            p *= (1 - line(i) * (0.6 + 0.4 * day)) * (1 - 0.4 * day); if p > 0.05 + 0.07 * day { pick.append((i, p)) }
+            p *= (1 - line(i) * (0.6 + 0.4 * day)) * (1 - 0.6 * day); if p > 0.05 + 0.07 * day { pick.append((i, p)) }
         } } }
         pick.sort { $0.p > $1.p }
         // đám đông xa dưới nắng có hàng trăm chấm lóe li ti sát nhau: càng dày thì càng dịu, để phông mờ ra là một mảng êm
