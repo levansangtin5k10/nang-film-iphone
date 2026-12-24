@@ -1,0 +1,64 @@
+#pragma once
+#include <cmath>
+#include <vector>
+#include <cstdint>
+typedef unsigned int uint;
+typedef float float2 __attribute__((ext_vector_type(2)));
+typedef float float3 __attribute__((ext_vector_type(3)));
+typedef float float4 __attribute__((ext_vector_type(4)));
+typedef int int2 __attribute__((ext_vector_type(2)));
+typedef int int3 __attribute__((ext_vector_type(3)));
+typedef uint uint2 __attribute__((ext_vector_type(2)));
+static inline float2 mk2(float a){return (float2){a,a};} static inline float2 mk2(float a,float b){return (float2){a,b};}
+static inline float3 mk3(float a){return (float3){a,a,a};} static inline float3 mk3(float a,float b,float c){return (float3){a,b,c};} static inline float3 mk3(float3 a){return a;}
+static inline float4 mk4(float a){return (float4){a,a,a,a};} static inline float4 mk4(float a,float b,float c,float d){return (float4){a,b,c,d};} static inline float4 mk4(float3 a,float d){return (float4){a.x,a.y,a.z,d};} static inline float4 mk4(float2 a,float c,float d){return (float4){a.x,a.y,c,d};}
+#define float2(...) mk2(__VA_ARGS__)
+#define float3(...) mk3(__VA_ARGS__)
+#define float4(...) mk4(__VA_ARGS__)
+#define constant const
+#define kernel
+#define vertex
+#define fragment
+namespace metal {
+struct coord{enum e{normalized};}; struct address{enum e{clamp_to_edge};}; struct filter{enum e{linear};}; struct mip_filter{enum e{none,linear,nearest};}; struct access{enum e{sample,write,read};};
+struct max_anisotropy{constexpr max_anisotropy(int){}};
+struct sampler{template<class...A>constexpr sampler(A...){}};
+struct level{float l;level(float x):l(x){}};
+#define V1(f,e) static inline float f(float a){return e(a);} \
+ static inline float2 f(float2 a){return mk2(e(a.x),e(a.y));} static inline float3 f(float3 a){return mk3(e(a.x),e(a.y),e(a.z));} static inline float4 f(float4 a){return mk4(e(a.x),e(a.y),e(a.z),e(a.w));}
+V1(exp,::expf) V1(exp2,::exp2f) V1(sin,::sinf) V1(cos,::cosf) V1(floor,::floorf) V1(ceil,::ceilf) V1(sqrt,::sqrtf) V1(abs,::fabsf)
+#define V2(f,e) static inline float f(float a,float b){return e(a,b);} static inline float2 f(float2 a,float2 b){return mk2(e(a.x,b.x),e(a.y,b.y));} \
+ static inline float3 f(float3 a,float3 b){return mk3(e(a.x,b.x),e(a.y,b.y),e(a.z,b.z));} static inline float4 f(float4 a,float4 b){return mk4(e(a.x,b.x),e(a.y,b.y),e(a.z,b.z),e(a.w,b.w));}
+static inline float _mn(float a,float b){return a<b?a:b;} static inline float _mx(float a,float b){return a>b?a:b;}
+V2(min,_mn) V2(max,_mx) V2(pow,::powf)
+static inline float2 min(float2 a,float b){return min(a,mk2(b));} static inline float3 min(float3 a,float b){return min(a,mk3(b));}
+static inline float2 max(float2 a,float b){return max(a,mk2(b));} static inline float3 max(float3 a,float b){return max(a,mk3(b));} static inline float4 max(float4 a,float b){return max(a,mk4(b));}
+static inline uint min(uint a,uint b){return a<b?a:b;}
+static inline float dot(float2 a,float2 b){return a.x*b.x+a.y*b.y;} static inline float dot(float3 a,float3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+static inline float length(float2 a){return ::sqrtf(dot(a,a));} static inline float length(float3 a){return ::sqrtf(dot(a,a));}
+static inline float3 normalize(float3 a){return a/length(a);} static inline float2 normalize(float2 a){return a/length(a);}
+static inline float fract(float a){return a-::floorf(a);} static inline float2 fract(float2 a){return a-floor(a);} static inline float3 fract(float3 a){return a-floor(a);}
+static inline float clamp(float a,float b,float c){return _mn(_mx(a,b),c);} static inline float2 clamp(float2 a,float b,float c){return mk2(clamp(a.x,b,c),clamp(a.y,b,c));} static inline float3 clamp(float3 a,float b,float c){return mk3(clamp(a.x,b,c),clamp(a.y,b,c),clamp(a.z,b,c));}
+static inline float mix(float a,float b,float t){return a+(b-a)*t;} static inline float2 mix(float2 a,float2 b,float t){return a+(b-a)*t;} static inline float3 mix(float3 a,float3 b,float t){return a+(b-a)*t;} static inline float4 mix(float4 a,float4 b,float t){return a+(b-a)*t;} static inline float3 mix(float3 a,float3 b,float3 t){return a+(b-a)*t;} static inline float3 mix(float a,float3 b,float t){return mix(mk3(a),b,t);} static inline float3 mix(float3 a,float b,float t){return mix(a,mk3(b),t);}
+static inline float step(float e,float x){return x<e?0.f:1.f;}
+static inline float smoothstep(float a,float b,float x){float t=clamp((x-a)/(b-a),0.f,1.f);return t*t*(3-2*t);}
+static inline bool all(int2 a){return a.x&&a.y;}
+static inline float3 select(float3 a,float3 b,int3 c){return mk3(c.x?b.x:a.x,c.y?b.y:a.y,c.z?b.z:a.z);}
+struct Img{const float*d;int w,h;};
+template<class T,int A=0> struct texture2d{
+  std::vector<Img> m; mutable float*wr=nullptr;
+  uint get_width(uint n=0)const{return m[n].w;} uint get_height(uint n=0)const{return m[n].h;} uint get_num_mip_levels()const{return m.size();}
+  float4 at(const Img&i,float2 uv)const{float X=uv.x*i.w-.5f,Y=uv.y*i.h-.5f;float fx=::floorf(X),fy=::floorf(Y);int x=fx,y=fy;fx=X-fx;fy=Y-fy;
+    auto g=[&](int a,int b){a=a<0?0:a>=i.w?i.w-1:a;b=b<0?0:b>=i.h?i.h-1:b;const float*p=i.d+4*(b*(size_t)i.w+a);return *(const float4*)p;};
+    return mix(mix(g(x,y),g(x+1,y),fx),mix(g(x,y+1),g(x+1,y+1),fx),fy);}
+  float4 sample(sampler,float2 uv)const{return at(m[0],uv);}
+  float4 sample(sampler,float2 uv,level l)const{return at(m[(int)(l.l+.5f)],uv);}
+  float calculate_unclamped_lod(sampler,float2)const{return 0;}
+  void write(float4 v,uint2 id)const{*(float4*)(wr+4*(id.y*(size_t)m[0].w+id.x))=v;}
+};
+template<class T> struct texture3d{const float*d; int n=33;
+  float4 g(int a,int b,int c)const{auto k=[&](int q){return q<0?0:q>=n?n-1:q;};return *(const float4*)(d+4*((k(c)*n+k(b))*n+k(a)));}
+  float4 sample(sampler,float3 u)const{float3 X=u*(float)n-.5f,F=floor(X),f=X-F;int x=F.x,y=F.y,z=F.z;
+   auto l=[&](int c){return mix(mix(g(x,y,c),g(x+1,y,c),f.x),mix(g(x,y+1,c),g(x+1,y+1,c),f.x),f.y);};return mix(l(z),l(z+1),f.z);}
+};
+}
