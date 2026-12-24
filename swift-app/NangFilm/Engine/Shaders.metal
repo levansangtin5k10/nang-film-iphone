@@ -101,7 +101,7 @@ struct ColorU {
     float rr, rcx, rcy, rex, rwm, rsat, rinv, headroom;
     float hasMask, hasFace, flash, leakN, hasDust, hasProt, seed, outScale;
     float lk[24];                                         // 3 vệt sáng: cx, cy, r, a, màu rgb, trống
-    float hx, hy, hw, hh, h4, h5, h6, h7;                 // chỗ của lớp xóa mụn trên ảnh gốc
+    float hx, hy, hw, hh, cool, h5, h6, h7;               // chỗ của lớp xóa mụn trên ảnh gốc; cool: gỡ ám tím của màu Lam Chiều
 };
 
 static float skin(float3 q) {
@@ -308,6 +308,11 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     float r = length((p - float2(1.04, .28)) * z) / (max(z.x, z.y) * .62);
     q = screen3(q, mix(float3(1., .45, .17), float3(.6), bwk) * pow(max(0., 1. - r), 1.3) * u.leak * .85);
     r = length((p - .5) * z) / (length(z) * .5); q *= 1. - u.vig * .5 * smoothstep(.45, 1.08, r);
+    // Lam Chiều: quầng đỏ cộng lên nền xanh lam hóa tím loang lổ ở mây. Kéo phần tím về lam, vật vốn có màu đậm thì để yên
+    if (u.cool > 0.) {
+        float ex = max(0., min(q.r, q.b) - q.g) * (1. - smoothstep(.12, .32, max(o.r, max(o.g, o.b)) - min(o.r, min(o.g, o.b)))) * u.cool, yb = dot(q, L);
+        q -= float3(ex, 0., ex * .25); q += yb - dot(q, L);
+    }
     // hạt film: ba cỡ hạt, đậm nhất ở vùng giữa, ảnh lớn có thêm hạt mịn để không thành đốm
     {
         float gs = mn / 850. * (.6 + u.gz * 1.6); float2 P = p * z / gs; v = clamp(dot(q, L), 0., 1.);

@@ -109,7 +109,7 @@ struct ColorU {
     var rr: Float = 0, rcx: Float = 0, rcy: Float = 0, rex: Float = 0, rwm: Float = 0, rsat: Float = 0, rinv: Float = 0, headroom: Float = 1
     var hasMask: Float = 0, hasFace: Float = 0, flash: Float = 0, leakN: Float = 0, hasDust: Float = 0, hasProt: Float = 0, seed: Float = 0, outScale: Float = 1
     var lk0 = SIMD8<Float>(), lk1 = SIMD8<Float>(), lk2 = SIMD8<Float>()
-    var hx: Float = 0, hy: Float = 0, hw: Float = 1, hh: Float = 1, h4: Float = 0, h5: Float = 0, h6: Float = 0, h7: Float = 0
+    var hx: Float = 0, hy: Float = 0, hw: Float = 1, hh: Float = 1, cool: Float = 0, h5: Float = 0, h6: Float = 0, h7: Float = 0
 }
 
 struct LayU { var cx, cy, cw, ch, px, py, pw, ph, pr, pg, pb, alpha, hasTop, hasPhoto, vw, vh: Float }
@@ -307,7 +307,7 @@ final class Renderer {
         u.ex = p.exp; u.con = p.con; u.hi = p.hi; u.sh = p.sh; u.wh = p.wh; u.bk = p.bk; u.warm = p.warm; u.tint = p.tint; u.sat = p.sat; u.dh = p.dh; u.nr = p.nr
         u.grain = plainFX ? 0 : p.grain * (1 + 0.6 * max(0, p.push)) * (1 - 0.35 * max(0, -p.push)); u.gz = p.gz
         u.vig = p.vig; u.hal = p.hal; u.leak = p.leak; u.depth = p.depth; u.pop = sc.hasPerson ? p.pop : 0; u.shp = p.shp
-        u.skp = f.skp; u.ana = p.ana; u.fr = p.fringe; u.fe = p.fe; u.pr = p.pr; u.fd = p.fd; u.bm = p.bm
+        u.skp = f.skp; u.ana = p.ana; u.fr = p.fringe; u.fe = p.fe; u.pr = p.pr; u.fd = p.fd; u.bm = p.bm; u.cool = p.look == "lamchieu" ? 0.85 * min(1, p.amt * 1.2) : 0
         if p.rex != 0 || p.rwm != 0 || p.rsat != 0 { u.rr = p.rr == 0 ? 0.45 : p.rr }
         u.rcx = p.rx; u.rcy = p.ry; u.rex = p.rex; u.rwm = p.rwm; u.rsat = p.rsat; u.rinv = p.rinv ? 1 : 0
         u.headroom = s.headroom; u.flash = p.flash; u.outScale = 0.6

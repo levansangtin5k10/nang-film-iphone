@@ -100,10 +100,6 @@ enum Grade {
             if f.id == "goc" { o = c } else if f.bw != 0 {
                 let y = lum(c), l = js(c, f, fh), a = max(p.amt, 0.5); o = SIMD3(repeating: y) + (l - y) * a
             } else { let l = js(c, f, fh); o = c + (l - c) * (p.amt * (1 - 0.3 * skin(c))) }
-            if f.id == "lamchieu" {     // mây xám hồng phủ xanh lam hóa tím loang lổ: kéo phần tím về lam. Hoa, áo vốn tím thật thì để yên
-                let t = cl((c.max() - c.min() - 0.12) / 0.2), v = max(0, min(o.x, o.z) - o.y) * (1 - t * t * (3 - 2 * t)) * 0.8 * min(1, p.amt * 1.2), y = lum(o)
-                o.x -= v; o += y - lum(o)
-            }
             if p.neg != 0 && f.bw == 0 { o = negf(o, p.neg * (1 - 0.5 * skin(c)), p.push) }
             if p.deep != 0 { o *= 1 - p.deep * 0.42 * pow(max(0, o.max() - o.min()), 1.4) }
             if hsl { o = mixHue(simd_clamp(o, .zero, .one), U) }
