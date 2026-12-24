@@ -379,6 +379,7 @@ struct FocusU {
     float fall;                          // phông tối dần ra góc khi mở khẩu lớn
     float lead;                          // dải nét kéo thêm về phía trước, tới chỗ chân chủ thể chạm đất
     float haze, bend;                    // vùng sáng tỏa mờ; mặt nét cong, giữa ảnh mờ ít hơn rìa
+    float mode, gap;                     // 1 = chừa một dải ngang nét, 2 = lia máy; khoảng cách giữa các điểm lấy mẫu
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
@@ -392,7 +393,8 @@ static float lensCoc(float d0, float d, float lead) {
 fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
                       texture2d<float> matte [[texture(1)]], texture2d<float> depth [[texture(2)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv, s = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty); float mn = min(z.x, z.y), m = 0., k, d = u.hasDepth > .5 ? depth.sample(lin, s).r : 0.;
-    if (u.point > .5) {
+    if (u.mode > .5 && u.mode < 1.5) k = smoothstep(.09, .46, abs(p.y - u.fy));
+    else if (u.point > .5) {
         if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead);
         else k = smoothstep(.17, .62, length((p - float2(u.fx, u.fy)) * z) / mn);
     } else {
@@ -432,7 +434,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
 fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], constant float4 *O [[buffer(1)]], texture2d<float> back [[texture(0)]], texture2d<float> coc [[texture(1)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv; float R = coc.sample(lin, p).r * u.R;
     if (R < .5) { float4 s = back.sample(linM, p, level(0.)); return s.a > 1e-3 ? float4(s.rgb / s.a, 1.) : float4(0.); }
-    float lod = max(0., log2(R * 1.77 / sqrt(u.count)) - .2);
+    float lod = max(0., log2(R * u.gap) - .2);
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
     float4 s = float4(0.);
     for (int i = 0; i < int(u.count); i++) {
@@ -446,7 +448,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
 }
 /// Lấp các khe giữa những điểm lấy mẫu, đốm sáng thành đĩa đều màu.
 fragment float4 fillFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]], texture2d<float> coc [[texture(1)]]) {
-    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * 1.77 / sqrt(u.count) * 1.1; float4 s = t.sample(lin, p);
+    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * u.gap * 1.1; float4 s = t.sample(lin, p);
     if (r < .5) return s;
     for (int i = 0; i < 14; i++) { float f = float(i) + .5; s += t.sample(lin, p + gold(f, 1.3) * sqrt(f / 14.) * r / z); }
     return s.a > 1e-4 ? float4(s.rgb / s.a, 1.) : float4(0.);

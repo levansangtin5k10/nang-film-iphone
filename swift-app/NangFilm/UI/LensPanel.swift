@@ -51,6 +51,9 @@ struct LensCell: View {
                         g.fill(p, with: .color(k.opacity(lens.rim > 1 ? 0.35 : 0.72))); if lens.rim > 0 { g.stroke(p, with: .color(k.opacity(0.9)), lineWidth: lens.rim > 1 ? 1.6 : 0.8) }
                     }
                 }
+                if lens.kind == .band {      // dải nét ở giữa, trên dưới mờ
+                    for y in [-0.3, 0.3] as [CGFloat] { var p = Path(); p.move(to: CGPoint(x: mid.x - glass * 0.92, y: mid.y + y * glass)); p.addLine(to: CGPoint(x: mid.x + glass * 0.92, y: mid.y + y * glass)); c.stroke(p, with: .color(.white.opacity(0.85)), lineWidth: 1.4) }
+                }
                 var shine = Path(); shine.addArc(center: mid, radius: glass * 0.86, startAngle: .degrees(205), endAngle: .degrees(275), clockwise: false)
                 c.stroke(shine, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
             }.frame(width: 45, height: 45).padding(2.5).overlay { Circle().strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
