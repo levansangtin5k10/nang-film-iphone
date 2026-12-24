@@ -25,6 +25,7 @@ final class Subject: @unchecked Sendable {
         var v: [UInt8] = [], w = 0, h = 0
         func at(_ x: CGFloat, _ y: CGFloat) -> Int { v.isEmpty ? 0 : Int(v[min(h - 1, max(0, Int(y * CGFloat(h)))) * w + min(w - 1, max(0, Int(x * CGFloat(w))))]) }
     }
+    private var sun: Float = 0               // ảnh ban ngày tới mức nào, 0...1
     private var things = Labels(), people = Labels()
     private var handler: VNImageRequestHandler?, found: VNInstanceMaskObservation?, folk: VNInstanceMaskObservation?
     private var whole: [Int: [Int]] = [:]     // vật -> những người mà nó chỉ mới tách được một phần
@@ -50,6 +51,7 @@ final class Subject: @unchecked Sendable {
                 auto = choose(o, s.scene, (aq.results ?? []).map { let b = $0.boundingBox; return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height) })
             }
         }
+        dropGaps()
         // đám đông: Vision chỉ tách được vài người lẻ, giữ nét riêng họ trông như cắt dán. Để ống kính lấy nét theo xa gần thì tự nhiên hơn.
         share = seen(s.scene)
         let crowd = s.scene.faces.count >= 3 && !depthPx.isEmpty && (auto.isEmpty || share < 0.5)     // không thấy vật nào nổi rõ cũng là đám đông
@@ -69,6 +71,21 @@ final class Subject: @unchecked Sendable {
             all += 1; if auto.contains(Int(things.v[y * things.w + x])) { got += 1 }
         } }
         return all == 0 ? 1 : Float(got) / Float(all)
+    }
+
+    /// Ban ngày, khoảng nắng lọt giữa tay và thân người trông như ngọn đèn: sáng và có viền tối bao quanh. Đèn thật thì không bị chủ thể vây.
+    private func dropGaps() {
+        if sun <= 0 || auto.isEmpty || things.v.isEmpty { return }
+        let r = Float(max(things.w, things.h)) / 18
+        for k in bulbs.indices {
+            var n: Float = 0
+            for a in 0..<16 {
+                let t = Float(a) * Float.pi / 8, q = a % 2 == 0 ? r : r * 0.5
+                if auto.contains(things.at(CGFloat(bulbs[k].x + cos(t) * q / Float(things.w)), CGFloat(bulbs[k].y + sin(t) * q / Float(things.h)))) { n += 1 }
+            }
+            bulbs[k].power *= 1 - sun * Subject.ramp(0.2, 0.45, n / 16)
+        }
+        bulbs.removeAll { $0.power < 0.05 }
     }
 
     private func findBulbs() {
@@ -94,7 +111,7 @@ final class Subject: @unchecked Sendable {
         }
         // ảnh ban ngày: chỉ những điểm lóe gần cháy trắng mới nở thành đốm. Khuôn mặt, áo sáng màu trong đám đông thì không.
         let open = Float(sky.filter { $0 }.count) / Float(n), half = lum.sorted()[n / 2]
-        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.27 * day, hi = 0.95 + 0.04 * day
+        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.27 * day, hi = 0.95 + 0.04 * day; sun = day
         // đèn thật thì sáng hơn hầu hết các điểm quanh nó; mép áo hay nền cát chỉ sáng hơn một phía
         let rings: [[Int]] = [62, 34].map { (d: Int) -> [Int] in
             let r = Float(long) / Float(d)
