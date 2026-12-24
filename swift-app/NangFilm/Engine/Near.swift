@@ -100,7 +100,7 @@ enum Near {
         func take(_ i: Int, _ x: Int, _ y: Int, _ s: Int) {
             for (dx, dy) in [(-1, 0), (-1, -1), (0, -1), (1, -1)] {
                 let u = x + dx * s, v = y + dy * s; if u < 0 || v < 0 || u >= w || v >= h { continue }
-                let j = v * w + u, near = o[j]; if solid[j] && near > o[i] && d[i] > near * 0.4 { o[i] = near }
+                let j = v * w + u, near = o[j]; if solid[j] && near > o[i] && d[i] > near * 0.52 { o[i] = near }
             }
         }
         for _ in 0..<3 {
