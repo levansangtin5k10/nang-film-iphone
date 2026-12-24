@@ -72,11 +72,13 @@ enum Near {
             R *= 2
         }
         let q = max(3, long / 45), flat = box(d, w, h, 1), top = box(peak(flat, w, h, q), w, h, q), close = box(peak(flat, w, h, q * 3), w, h, q)
+        // hàng nào không còn nền ở xa thì đã là chân trời hay mặt đất, không phải ngọn cây
+        let open = (0..<h).map { y -> Float in let r = d[(y * w)..<(y * w + w)].sorted(); return 1 - ramp(0.02, 0.06, r[w / 20]) }
         func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
         return (0..<n).map { i in
             if got[i] < 0.3 || top[i] <= d[i] { return d[i] }
             var e: Float = 0; for c in 0..<3 { e = max(e, abs(C[c][i] - back[c][i] / got[i])) }
-            return d[i] + (top[i] - d[i]) * ramp(0.07, 0.17, e) * ramp(0.3, 0.8, got[i]) * ramp(0.1, 0.28, d[i] / top[i]) * (1 - ramp(most, most + 0.12, close[i]))     // chưa hề nổi lên thì là cảnh xa, để yên
+            return d[i] + (top[i] - d[i]) * ramp(0.07, 0.17, e) * ramp(0.3, 0.8, got[i]) * ramp(0.1, 0.28, d[i] / top[i]) * open[i / w] * (1 - ramp(most, most + 0.12, close[i]))     // chưa hề nổi lên thì là cảnh xa, để yên
         }
     }
     /// Giá trị lớn nhất trong ô vuông cạnh 2r+1.
