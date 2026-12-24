@@ -188,8 +188,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float fine = lo - (m1 + m2 + m3 + m4) * .25;
         hs = hf * .65 + fine * .75;
         // chặn viền trắng quanh mép tương phản mạnh, bỏ qua nhiễu li ti ở vùng tối
-        float hiL = max(max(n1, n2), max(n3, n4)), loL = min(min(n1, n2), min(n3, n4)), e = .018 + (hiL - loL) * .22;
-        hs = clamp(hs, -e, e) * smoothstep(.0, .006 + .012 * (1. - smoothstep(.05, .3, lo)), abs(hs));
+        float hiL = max(max(n1, n2), max(n3, n4)), loL = min(min(n1, n2), min(n3, n4)), e = .01 + (hiL - loL) * .11;
+        hs = clamp(hs, -e, e) * smoothstep(.002, .012 + .014 * (1. - smoothstep(.05, .3, lo)), abs(hs));
     }
     float fp = 0., fq = 0., fg = .5;
     if (u.hasFace > .5) { float4 sf = face.sample(lin, sp); fg = sf.g; fp = sf.b; fq = 1. - sf.a; }
@@ -261,8 +261,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     float v = dot(q, L), c = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b));
     q = v + (q - v) * (1. + (u.sat > 0. ? u.sat * (1.15 - c) * (1. - .6 * k) : u.sat));
     if (rw > 0. && u.rsat != 0.) { float vv = dot(q, L); q = vv + (q - vv) * (1. + u.rsat * rw); }
-    q *= 1. + u.depth * .5 * (l0 - ba) / (ba + .3) * (1. - .75 * k);
-    q += hs * u.shp * 1.7 * (1. - .75 * k) - hf * u.ana * .12;
+    q *= 1. + u.depth * .36 * (l0 - ba) / (ba + .3) * (1. - .75 * k);
+    q += hs * u.shp * 1.5 * (1. - .75 * k) - hf * u.ana * .12;
     q = clamp(q, 0., 1.);
     c = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b)); v = dot(q, L);
     if (c > .5 && amt > 0.) { float c2 = .5 + .36 * (1. - exp(-(c - .5) / .36)); q = clamp(v + (q - v) * c2 / c, 0., 1.); }
@@ -386,7 +386,7 @@ constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear
 /// Vòng mờ của ống kính tỉ lệ thẳng với độ lệch độ gần. Phông xa nhất luôn mờ đủ, dù chủ thể đứng gần hay xa.
 static float lensCoc(float d0, float d, float lead) {
     float e = d0 - d, far = max(.2, d0 * .82);
-    float k = e > 0. ? (e - .035) / far : (-e - .06 - lead) / .5;
+    float k = e > 0. ? (e - .035) / far : (-e - .06 - lead) / .75;
     return clamp(k, 0., 1.);
 }
 /// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, tính từ màu theo hệ số của Matting
