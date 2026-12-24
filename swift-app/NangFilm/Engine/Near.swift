@@ -52,14 +52,15 @@ enum Near {
     }
 
     /// Ngọn cây, cành khô, chóp mái in lên nền trời: mô hình hay cho độ gần nhạt dần về phía ngọn, nên lá nửa nét nửa mờ.
+    /// Vật gần hơn `most` để yên: nó sẽ mờ, kéo cảnh sau lưng về phía nó thì có mảnh rơi đúng vào mặt nét.
     /// Nền trơn ở xa thì đoán được màu ngay sau lưng cành lá; chỗ nào khác hẳn màu đó là vật, cho nó cùng độ gần với phần thân kề bên.
-    static func crisp(_ d: [Float], _ px: [UInt8], _ w: Int, _ h: Int) -> [Float] {
+    static func crisp(_ d: [Float], _ px: [UInt8], _ w: Int, _ h: Int, upTo most: Float) -> [Float] {
         let n = w * h, long = max(w, h); if n == 0 || d.count != n || px.count < n * 4 { return d }
         let C = (0..<3).map { (c: Int) -> [Float] in (0..<n).map { Float(px[$0 * 4 + c]) / 255 } }
         let g = (0..<n).map { C[0][$0] * 0.3 + C[1][$0] * 0.59 + C[2][$0] * 0.11 }
-        // nền chắc chắn: ở rất xa và trơn
+        // nền chắc chắn: ở rất xa, trơn và sáng. Trời đêm thì thôi, đèn phố loang màu lung tung
         let r = max(2, long / 250), m = box(g, w, h, r), mm = box(g.map { $0 * $0 }, w, h, r), md = box(d, w, h, r)
-        let far = Matting.distance(w, h) { !(md[$0] < 0.06 && mm[$0] - m[$0] * m[$0] < 4.8e-4) }
+        let far = Matting.distance(w, h) { !(md[$0] < 0.06 && m[$0] > 0.3 && mm[$0] - m[$0] * m[$0] < 4.8e-4) }
         let sure = far.map { $0 > 1.5 ? Float(1) : 0 }
         if sure.reduce(0, +) < Float(n) * 0.02 { return d }
         // loang màu nền vào phía sau vật, từ vòng gần ra vòng rộng
@@ -70,12 +71,12 @@ enum Near {
             for i in 0..<n where got[i] < 1 && k[i] > 1e-4 { let t = min(1 - got[i], k[i] * 3); for c in 0..<3 { back[c][i] += v[c][i] / k[i] * t }; got[i] += t }
             R *= 2
         }
-        let q = max(3, long / 45), top = box(peak(box(d, w, h, 1), w, h, q), w, h, q)
+        let q = max(3, long / 45), flat = box(d, w, h, 1), top = box(peak(flat, w, h, q), w, h, q), close = box(peak(flat, w, h, q * 3), w, h, q)
         func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
         return (0..<n).map { i in
             if got[i] < 0.3 || top[i] <= d[i] { return d[i] }
             var e: Float = 0; for c in 0..<3 { e = max(e, abs(C[c][i] - back[c][i] / got[i])) }
-            return d[i] + (top[i] - d[i]) * ramp(0.07, 0.17, e) * ramp(0.3, 0.8, got[i]) * ramp(0.06, 0.22, d[i] / top[i])     // chưa hề nổi lên thì là cảnh xa, để yên
+            return d[i] + (top[i] - d[i]) * ramp(0.07, 0.17, e) * ramp(0.3, 0.8, got[i]) * ramp(0.1, 0.28, d[i] / top[i]) * (1 - ramp(most, most + 0.12, close[i]))     // chưa hề nổi lên thì là cảnh xa, để yên
         }
     }
     /// Giá trị lớn nhất trong ô vuông cạnh 2r+1.

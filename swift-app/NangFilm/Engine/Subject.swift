@@ -54,7 +54,7 @@ final class Subject: @unchecked Sendable {
         let crowd = s.scene.faces.count >= 3 && !depthPx.isEmpty && (auto.isEmpty || share < 0.5)     // không thấy vật nào nổi rõ cũng là đám đông
         if crowd { auto = [] } else if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
         // không có chủ thể để tách thì ảnh nét mờ hoàn toàn theo độ gần, nên ngọn cây và mái nhà phải thật gọn
-        if auto.isEmpty && person == nil && !shot.isEmpty { depthPx = Near.crisp(depthPx, shot, dw, dh); depth = GPU.shared.r8(depthPx.map { UInt8($0 * 255) }, dw, dh) }
+        if auto.isEmpty && person == nil && !shot.isEmpty { depthPx = Near.crisp(depthPx, shot, dw, dh, upTo: findMiddle() + 0.06); depth = GPU.shared.r8(depthPx.map { UInt8($0 * 255) }, dw, dh) }
         shot = []; middle = findMiddle(); isCloseUp = checkCloseUp()
     }
 
