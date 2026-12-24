@@ -27,7 +27,7 @@ struct TabStrip: View {
             ForEach(Shelf.allCases) { t in
                 let on = t == m.shelf
                 Button { m.open(shelf: t) } label: {
-                    VStack(spacing: 4) { Image(systemName: t.icon).font(.system(size: 18, weight: on ? .semibold : .regular)).frame(height: 22); Text(tr(t.rawValue)).font(.system(size: 11, weight: on ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.8) }
+                    VStack(spacing: 4) { Image(systemName: t.icon).font(.system(size: 18, weight: on ? .semibold : .regular)).frame(height: 22); Text(tr(t.rawValue)).font(.system(size: 11, weight: on ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 3) }
                         .foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.62)).frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(tr(t.rawValue)).accessibilityAddTraits(on ? .isSelected : [])
             }
