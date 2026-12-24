@@ -410,6 +410,15 @@ extension MTLTexture {
     func floats(_ x: Int = 0, _ y: Int = 0, _ w: Int? = nil, _ h: Int? = nil) -> (px: [Float16], w: Int, h: Int) {
         let w = min(w ?? width, width - x), h = min(h ?? height, height - y)
         var a = [Float16](repeating: 0, count: max(0, w * h * 4))
+        #if os(macOS)
+        // công cụ dựng ảnh thử trên máy Mac: chip đồ họa rời không cho CPU đọc thẳng texture, phải chép qua một vùng nhớ chung
+        if w > 0 && h > 0, let b = device.makeBuffer(length: w * h * 8, options: .storageModeShared), let cb = GPU.shared.queue.makeCommandBuffer(), let e = cb.makeBlitCommandEncoder() {
+            e.copy(from: self, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: x, y: y, z: 0), sourceSize: MTLSize(width: w, height: h, depth: 1), to: b, destinationOffset: 0, destinationBytesPerRow: w * 8, destinationBytesPerImage: w * h * 8)
+            e.endEncoding(); cb.commit(); cb.waitUntilCompleted()
+            a.withUnsafeMutableBytes { $0.baseAddress!.copyMemory(from: b.contents(), byteCount: w * h * 8) }
+            return (a, w, h)
+        }
+        #endif
         if w > 0 && h > 0 { a.withUnsafeMutableBytes { getBytes($0.baseAddress!, bytesPerRow: w * 8, from: MTLRegionMake2D(x, y, w, h), mipmapLevel: 0) } }
         return (a, w, h)
     }
