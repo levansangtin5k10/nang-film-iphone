@@ -348,7 +348,9 @@ final class Editor {
 
     /// Ảnh vừa chụp còn chưa lưu lần nào. Mở ảnh khác thì app tự lưu nó, không để mất.
     @ObservationIgnored private var loose = false
-    @ObservationIgnored private var line: Task<Void, Never>?, held: Set<String> = [], roll = 0
+    @ObservationIgnored private var line: Task<Void, Never>?
+    @ObservationIgnored private var held: Set<String> = []
+    @ObservationIgnored private var roll = 0
     /// Chụp liên tiếp: số ảnh đang tráng và ảnh tráng xong gần nhất.
     private(set) var rolling = 0
     private(set) var lastShot: (url: URL, p: Params, thumb: UIImage)?
