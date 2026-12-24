@@ -333,6 +333,8 @@ enum Auto {
         p.shp = 0.26; p.dh = 0; p.rex = 0; p.rwm = 0; p.rsat = 0; p.rr = 0
         let y = s.square.isEmpty ? [] : stride(from: 0, to: s.square.count, by: 4).map { 0.2126 * Double(s.square[$0]) + 0.7152 * Double(s.square[$0 + 1]) + 0.0722 * Double(s.square[$0 + 2]) }.sorted()
         if !y.isEmpty { let range = (y[y.count * 97 / 100] - y[y.count * 3 / 100]) / 255; if range < 0.62 { p.dh = Float(min(0.3, (0.62 - range) * 0.9)) } }     // ảnh bệt, có sương thì làm trong
+        // nắng ngược hắt vào ống kính: cả chỗ tối nhất cũng xám. Gỡ lớp màn đó để mặt và tóc có lại chiều sâu.
+        if !y.isEmpty && m != .night { let veil = max(0, min(1, (y[y.count / 50] / 255 - 0.17) / 0.12)); p.dh = max(p.dh, Float(0.7 * veil)) }
         // hai tông: vùng sáng ngả vàng nắng, vùng tối ngả nâu. Ảnh vốn đã rực thì không thêm, film xanh lam cũng không vì nâu chồng lên xanh thành tím.
         let tone = r.look == "lamchieu" || r.look == "bac" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.6 * tone
         p.pw = m == .night ? 0.95 : m == .golden || m == .sky ? 0.97 : 0.985
