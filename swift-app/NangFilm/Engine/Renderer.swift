@@ -223,10 +223,11 @@ final class Renderer {
         // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
         let zoom = Double(max(1, min(3, 1 / max(g.span.width, g.span.height))))
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
+        let far: Float = min(m?.far ?? 1, max(0.2, d0 * 0.82))
         let R: Float = Float(Double(min(w, h)) * 0.085 * zoom) * f.bo * f.bo * lens.size * (lens.kind == .lens ? m?.open ?? 1 : 1), hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil || flat ? 0 : 1, foot: Float = lens.kind == .pan ? 2 : m?.foot ?? 2
         u += [Float(w), Float(h), R, f.boh * lens.glow, hasM, hasD, d0, foot]
         u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, !sub.bulbs.isEmpty && f.boh > 0.01 ? 1 : 0, min(0.7, 0.42 * lens.fall * f.bo * f.bo), lead]
-        u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count)]
+        u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count), far]
         func go(_ p: MTLRenderPipelineState, _ to: MTLTexture, _ T: [MTLTexture]) {
             gpu.pass(cb, p, to: to) { e in
                 e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentBytes(spots, length: spots.count * 16, index: 1); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }
@@ -242,7 +243,7 @@ final class Renderer {
             let rim = lens.outline.map { SIMD2<Float>(Float($0.x), Float($0.y)) }
             var B: [SIMD4<Float>] = []
             // đèn nằm sát nhau thì ngọn yếu mờ dần đi, để viền các đốm không chồng thành búi
-            var kept: [SIMD3<Float>] = []; let far: Float = max(0.2, d0 * 0.82), W = Float(w), H = Float(h)
+            var kept: [SIMD3<Float>] = []; let W = Float(w), H = Float(h)
             for b in sub.bulbs.sorted(by: { $0.power > $1.power }) {
                 let q = g.fromSource(CGFloat(b.x), CGFloat(b.y)), here = SIMD2<Float>(Float(q.x) * W, Float(q.y) * H)
                 var blur: Float = 1
