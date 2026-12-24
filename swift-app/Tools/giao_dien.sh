@@ -14,7 +14,7 @@ E=SIMCTL_CHILD_NF; NN=vi
 shot() {
   n=$1; shift; xcrun simctl terminate $D com.nangfilm.swift 2>/dev/null
   env "$@" xcrun simctl launch --console-pty $D com.nangfilm.swift -AppleLanguages "($NN)" -AppleLocale $NN > /tmp/man/$n.log 2>&1 &
-  if [ -n "$CHO" ]; then sleep $CHO; else for i in $(seq 100); do grep -q NF_SAN /tmp/man/$n.log && break; sleep 1; done; [ $i -lt 100 ] || echo "$n: chờ quá 100 giây"; sleep 1; fi
+  if [ -n "$CHO" ]; then sleep $CHO; else for i in $(seq ${LAU:-100}); do grep -q NF_SAN /tmp/man/$n.log && break; sleep 1; done; [ $i -lt ${LAU:-100} ] || echo "$n: chờ quá $i giây"; sleep 1; fi
   xcrun simctl io $D screenshot /tmp/man/$n.png > /dev/null 2>&1
 }
 case "$PHAN" in
@@ -25,7 +25,7 @@ phoi)
   CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
 lien)
   # chụp liên tiếp: hai tấm tráng phía sau, ô ảnh gần nhất hiện ở góc
-  may to iPhone-17-Pro; shot lien ${E}_SHOOT=1 ${E}_BURST=1; grep NF_BURST /tmp/man/lien.log; shot lien2 ${E}_SHOOT=1; NN=en shot lien3 ${E}_SHOOT=1 ;;
+  may to iPhone-17-Pro; LAU=400; sleep 60; shot lien ${E}_SHOOT=1 ${E}_BURST=1; shot mat ${E}_LOOSE=1; grep -hE "NF_BURST|NF_LOOSE" /tmp/man/*.log ;;
 nhip)
   may to iPhone-17-Pro; sleep 60; CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
 man)
