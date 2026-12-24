@@ -81,8 +81,8 @@ enum Grade {
 
     static func make(_ p: Params) -> (SIMD3<Float>) -> SIMD3<Float> {
         let f = Catalog.look(p.look), fh = Hue(hs: f.hs, hk: f.hk, hl: f.hl)
-        let U = Hue(hs: p.qs.map { $0 * 32 }, hk: p.qk.map { 1 + $0 }, hl: p.ql.map { $0 * 0.7 })
-        let hsl = (p.qs + p.qk + p.ql).contains { $0 != 0 }
+        let U = Hue(hs: p.qs.map { $0 * 32 }, hk: p.qk.enumerated().map { 1 + $1 + ($0 == 1 ? p.sk : 0) }, hl: p.ql.map { $0 * 0.7 })
+        let hsl = p.sk != 0 || (p.qs + p.qk + p.ql).contains { $0 != 0 }
         func isId(_ c: [Float]) -> Bool { zip(c, Params.Curves.id).allSatisfy { abs($0 - $1) < 0.004 } }
         let cm = !isId(p.cvs.m), cc = [p.cvs.r, p.cvs.g, p.cvs.b], ccOn = cc.map { !isId($0) }
         func tintOf(_ h: Float) -> SIMD3<Float> {

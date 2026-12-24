@@ -35,7 +35,7 @@ for j in list {
             let auto = j["auto"] as? Bool ?? false
             let t1 = sw.measure { if auto || j["scene"] as? Bool == true { Photo.analyse(s) } }
             var p = Params(); if let c = j["cam"] as? String { p.use(camera: Catalog.cam(c)!) }; if let c = j["look"] as? String { p.use(look: Catalog.look(c)) }
-            let t2 = sw.measure { if auto { Auto.light(&p, s.scene); Auto.faces(&p, s, Renderer()) } }
+            let t2 = sw.measure { if auto { Auto.light(&p, s.scene); Auto.faces(&p, s, Renderer()); Auto.skin(&p, s, Renderer()) } }
             if let n = j["beauty"] as? Int { let t = sw.measure { Auto.beauty(&p, s, Renderer(), turn: n) }; print("  tự động", Auto.mood(s.scene), p.look, t) }
             var d = try JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]; for (k, v) in j["p"] as? [String: Any] ?? [:] where d[k] != nil { d[k] = v }
             p = try JSONDecoder().decode(Params.self, from: JSONSerialization.data(withJSONObject: d))
@@ -55,7 +55,7 @@ for j in list {
             if j["mat"] as? Bool == true { print("  mụn", s.heal?.count ?? 0); if let b = s.scene.faces.max(by: { $0.box.height < $1.box.height })?.box { let W = Double(g.width), H = Double(g.height); g = g.cropping(to: CGRect(x: (b.minX - b.width * 0.2) * W, y: (b.minY - b.height * 0.35) * H, width: b.width * 1.4 * W, height: b.height * 1.5 * H).integral) ?? g } }
             let w = CGImageDestinationCreateWithURL(out as CFURL, "public.png" as CFString, 1, nil)!
             CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w)
-            print(out.lastPathComponent, t.width, t.height, "mo", t0, "nhin", t1, "auto", t2, "dung", t3, s.isRaw ? "RAW" : "", "nguoi", s.scene.hasPerson, "mat", s.scene.faces.count, String(format: "exp %.2f sh %.2f hi %.2f con %.2f warm %.2f tint %.2f sat %.2f nr %.2f", p.exp, p.sh, p.hi, p.con, p.warm, p.tint, p.sat, p.nr), p.fcg.map { $0[4] })
+            print(out.lastPathComponent, t.width, t.height, "mo", t0, "nhin", t1, "auto", t2, "dung", t3, s.isRaw ? "RAW" : "", "nguoi", s.scene.hasPerson, "mat", s.scene.faces.count, String(format: "da %.2f exp %.2f sh %.2f hi %.2f con %.2f warm %.2f tint %.2f sat %.2f nr %.2f", p.sk, p.exp, p.sh, p.hi, p.con, p.warm, p.tint, p.sat, p.nr), p.fcg.map { $0[4] })
         } catch { print("LOI", j["in"]!, error) }
     }
 }

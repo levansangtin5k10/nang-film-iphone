@@ -27,6 +27,7 @@ struct Params: Codable, Equatable {
     var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
     // từng màu, đường cong, tông màu
     var qs = [Float](repeating: 0, count: 8), qk = [Float](repeating: 0, count: 8), ql = [Float](repeating: 0, count: 8)
+    var sk: Float = 0            // máy tự hạ độ đậm cam của da cho hợp với màu film, không hiện ở thẻ Màu
     var cvs = Curves()
     var sc: Float = 0.6, sa: Float = 0, hc: Float = 0.1, ha2: Float = 0
     var pw: Float = 0            // độ trắng của giấy ảnh do nút Tự động đặt, 0 = theo film
@@ -49,9 +50,9 @@ struct Params: Codable, Equatable {
     }
 
     /// Chỉ những thông số nằm trong bảng màu 3D.
-    var lutKey: LutKey { LutKey(look: look, amt: amt, neg: neg, push: push, deep: deep, qs: qs, qk: qk, ql: ql, cvs: cvs, sc: sc, sa: sa, hc: hc, ha2: ha2, pw: pw) }
+    var lutKey: LutKey { LutKey(look: look, amt: amt, neg: neg, push: push, deep: deep, qs: qs, qk: qk, ql: ql, sk: sk, cvs: cvs, sc: sc, sa: sa, hc: hc, ha2: ha2, pw: pw) }
     struct LutKey: Equatable {
-        var look: String, amt, neg, push, deep: Float, qs, qk, ql: [Float], cvs: Curves, sc, sa, hc, ha2, pw: Float
+        var look: String, amt, neg, push, deep: Float, qs, qk, ql: [Float], sk: Float, cvs: Curves, sc, sa, hc, ha2, pw: Float
     }
 }
 

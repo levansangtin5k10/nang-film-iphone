@@ -113,8 +113,20 @@ final class Editor {
     // MARK: chốt và hoàn tác
 
     func commit(fade: Bool = false) {
+        let other = p.look != last.look || p.cam != last.cam
         if p != last { ahead = []; past.append(last); if past.count > 60 { past.removeFirst() }; last = p; persist() }
+        if other { settleSkin() }
         publish(); if fade { stage?.crossfade() }; stage?.changed(final: true)
+    }
+    /// Đổi máy ảnh hay film xong thì đo lại da ở luồng nền: màu nào làm da cam gắt quá thì dịu bớt.
+    private func settleSkin() {
+        guard let s = source, !s.scene.faces.isEmpty else { return }
+        let q = p
+        Task {
+            let v = await Task.detached(priority: .userInitiated) { () -> Float in var r = q; Auto.skin(&r, s, Renderer()); return r.sk }.value
+            guard s === source, p.look == q.look, p.cam == q.cam, abs(p.sk - v) > 0.02 else { return }
+            let still = p == last; p.sk = v; if still { last = p; persist() }; stage?.refresh()
+        }
     }
     private func publish() {
         if cam != p.cam { cam = p.cam }; if look != p.look { look = p.look }
@@ -217,7 +229,7 @@ final class Editor {
                 let base = q
                 let r = await Task.detached(priority: .userInitiated) { () -> Params in
                     Photo.analyse(s); var q = base; if q.focus != nil { _ = s.focusSubject().matte(q.bs) }
-                    if restore == nil { Auto.light(&q, s.scene); Auto.faces(&q, s, Renderer()) }
+                    if restore == nil { Auto.light(&q, s.scene); Auto.faces(&q, s, Renderer()); Auto.skin(&q, s, Renderer()) }
                     return q
                 }.value
                 guard id == loadID else { return }
@@ -234,7 +246,7 @@ final class Editor {
     func auto() {
         guard let s = source else { return }; var q = p; busy = "Đang cân sáng và màu…"
         Task {
-            q = await Task.detached { var r = q; Auto.light(&r, s.scene); Auto.faces(&r, s, Renderer()); return r }.value
+            q = await Task.detached { var r = q; Auto.light(&r, s.scene); Auto.faces(&r, s, Renderer()); Auto.skin(&r, s, Renderer()); return r }.value
             busy = nil; let c = p; p = q; p.turn = c.turn; p.flip = c.flip; Haptic.done(); commit(fade: true)
         }
     }
