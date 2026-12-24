@@ -6,6 +6,7 @@ on:
     paths: ['swift-app/**', '.github/workflows/swift.yml']
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
+# Lời ghi commit quyết định phần nào chạy, để đỡ chờ máy: có [goi] thì đóng gói .ipa và chạy thêm máy Intel, có [giao dien] thì bỏ qua phần dựng ảnh.
 permissions: { contents: write }
 jobs:
   tat_ca:      # gộp một việc: máy Mac của GitHub hay hết chỗ, xin một máy dễ hơn xin ba
@@ -35,14 +36,16 @@ jobs:
       - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
         run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
       - name: Dựng ảnh xóa phông
+        if: ${{ !contains(github.event.head_commit.message, '[giao dien]') }}
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt
           bash Tools/gui.sh mo /tmp/mo
       - name: Dựng ảnh
+        if: ${{ !contains(github.event.head_commit.message, '[giao dien]') }}
         run: mkdir -p /tmp/ra && python3 Tools/viec.py /tmp/anh /tmp/ra mau > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
-        if: always()
+        if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[giao dien]') }}
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh mau /tmp/ra
       - name: Chạy trên iPhone giả lập
@@ -73,6 +76,7 @@ jobs:
     steps: *cac_buoc
   gia_lap:     # cùng phần tự dùng app, chạy ở hàng chờ máy Intel phòng khi máy thường hết chỗ
     name: Giả lập
+    if: contains(github.event.head_commit.message, '[goi]')
     runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
@@ -90,6 +94,7 @@ jobs:
         run: xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1; bash Tools/gia_lap.sh
   ipa:         # máy Intel: hàng chờ riêng, thường rảnh hơn
     name: Đóng gói
+    if: contains(github.event.head_commit.message, '[goi]')
     runs-on: macos-15-intel
     timeout-minutes: 40
     steps:

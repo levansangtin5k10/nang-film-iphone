@@ -85,6 +85,7 @@ final class Editor {
     var toast: String?
     var comparing = false
     var dating = false                                // bảng đổi ngày in trên ảnh
+    var about = false                                 // trang Cài đặt
     var hasPhoto = false
     var isSample = false
     var isRaw = false
@@ -246,7 +247,7 @@ final class Editor {
     // MARK: mở ảnh
 
     func open(_ url: URL, sample: Bool = false, restore: Params? = nil, camera: String? = nil, portrait: Bool = false) {
-        loadID += 1; let id = loadID
+        loadID += 1; let id = loadID, began = Date()
         busy = Photo.isRaw(url) ? "Đang rửa file RAW…" : "Đang mở ảnh…"; saved = nil
         Task {
             do {
@@ -265,7 +266,7 @@ final class Editor {
                 }.value
                 guard id == loadID else { return }
                 p = r; last = r; past = []; ahead = []; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); suits = sample ? [] : Auto.suits(s.scene); busy = nil
-                publish(); stage?.ready(); persist(); makeThumbs(s, r, id)
+                publish(); stage?.ready(); Pace.open = Date().timeIntervalSince(began); persist(); makeThumbs(s, r, id)
                 // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
                 Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { await Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) }.value } }
             } catch {
@@ -286,7 +287,7 @@ final class Editor {
     /// Một chạm chỉnh cả ảnh cho đẹp. Bấm tiếp để xem kiểu khác cũng hợp với ảnh.
     func beautify() {
         guard let s = source, busy == nil else { return }
-        beautyTurn += 1; let n = beautyTurn, old = p; busy = "Đang chỉnh cho đẹp…"; Haptic.tap()
+        beautyTurn += 1; let n = beautyTurn, old = p, began = Date(); busy = "Đang chỉnh cho đẹp…"; Haptic.tap()
         Task {
             let made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
                 var r = old, found: Subject?; let big = s.scene.faces.map { Double($0.box.height) }.max() ?? 0
@@ -297,7 +298,7 @@ final class Editor {
                 }
                 Auto.beauty(&r, s, Renderer(), turn: n); return (r, found)
             }.value
-            busy = nil; guard s === source else { return }
+            busy = nil; guard s === source else { return }; Pace.auto = Date().timeIntervalSince(began)
             let q = made.0, blurred = q.bo > old.bo; if let k = made.1, subject == nil { subject = k }
             p = q; if tab == .cam { tab = .film }; Haptic.done(); commit(fade: true); flash(tr(blurred ? "Màu %@, đã xóa phông. Chạm lần nữa để đổi màu." : "Màu %@. Chạm lần nữa để đổi màu.", Catalog.look(q.look).title))
         }
@@ -365,11 +366,11 @@ final class Editor {
 
     func save() {
         guard let s = source, busy == nil else { return }
-        busy = "Đang tráng ảnh…"; let q = p, f = format
+        busy = "Đang tráng ảnh…"; let q = p, f = format, began = Date()
         Task {
             do {
                 let r = try await Task.detached(priority: .userInitiated) { try Photo.export(s, q, f) }.value
-                saved = r.url; ahead = []; canRedo = false; keepStyle(q)
+                Pace.save = Date().timeIntervalSince(began); saved = r.url; ahead = []; canRedo = false; keepStyle(q)
                 let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
                 guard ok == .authorized || ok == .limited else { busy = nil; flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
                 try await Self.toLibrary(r.url)

@@ -1,0 +1,51 @@
+import SwiftUI
+
+/// Tốc độ thật trên máy đang dùng, đo trong lúc làm việc bình thường và chỉ nằm trên máy. Xem ở trang Cài đặt.
+@MainActor enum Pace {
+    static var open: Double?, auto: Double?, save: Double?      // giây, lần gần nhất
+    private static var gaps: [Double] = []                       // quãng cách giữa hai khung hình khi tay đang kéo
+    static func frame(_ gap: Double) { gaps.append(gap); if gaps.count > 1200 { gaps.removeFirst(600) } }
+    /// Số khung hình mỗi giây: bình thường, và ở 5% lúc chậm nhất.
+    static var drag: (usual: Int, slow: Int)? {
+        if gaps.count < 30 { return nil }
+        let s = gaps.sorted(); return (Int((1 / s[s.count / 2]).rounded()), Int((1 / s[s.count * 95 / 100]).rounded()))
+    }
+}
+
+/// Trang Cài đặt: kiểu file lưu, ngôn ngữ, quyền riêng tư, tốc độ, giấy phép.
+struct AboutSheet: View {
+    @Environment(Editor.self) private var m
+    @Environment(\.dismiss) private var dismiss
+    let guide: () -> Void
+    private var version: String {
+        let i = Bundle.main.infoDictionary ?? [:]; return "\(i["CFBundleShortVersionString"] as? String ?? "") (\(i["CFBundleVersion"] as? String ?? ""))"
+    }
+    var body: some View {
+        NavigationStack {
+            List { Group {
+                Section {
+                    Picker("Định dạng khi lưu", selection: Bindable(m).format) { ForEach(Photo.Format.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                    Button { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } label: { row("Ngôn ngữ và quyền truy cập", "arrow.up.forward") }
+                    Button { dismiss(); guide() } label: { row("Xem lại hướng dẫn thao tác", "hand.draw") }
+                } footer: { Text("HEIC nhẹ hơn mà vẫn giữ dải màu rộng. JPEG mở được ở mọi nơi.") }
+                Section("Quyền riêng tư") {
+                    Text("Mọi việc chỉnh ảnh đều làm ngay trên iPhone của bạn. Nắng Film không gửi ảnh đi đâu, không cần tài khoản, không quảng cáo và không theo dõi bạn.")
+                }
+                Section("Tốc độ trên máy này") {
+                    speed("Mở ảnh", Pace.open); speed("Tự động", Pace.auto); speed("Lưu", Pace.save)
+                    LabeledContent("Khi kéo trên ảnh") { Text(Pace.drag.map { tr("%ld hình/giây, chậm nhất %ld", $0.usual, $0.slow) } ?? tr("Chưa đo")) }
+                }
+                Section("Giấy phép") {
+                    Text("Đo xa gần dùng mô hình Depth Anything V2 Small (Lihe Yang và cộng sự, 2024), bản Core ML của Apple, giấy phép Apache 2.0.").font(.footnote)
+                    Link("Apache License 2.0", destination: URL(string: "https://www.apache.org/licenses/LICENSE-2.0")!).font(.footnote)
+                }
+                Section { LabeledContent("Phiên bản", value: version) }
+            }.listRowBackground(Theme.up.opacity(0.4)) }
+            .scrollContentBackground(.hidden).background(Theme.bg)
+            .navigationTitle("Cài đặt").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Xong") { dismiss() } } }
+        }.tint(Theme.sun).preferredColorScheme(.dark).presentationBackground(Theme.bg)
+    }
+    private func row(_ t: String, _ icon: String) -> some View { HStack { Text(tr(t)).foregroundStyle(Theme.ink); Spacer(); Image(systemName: icon) } }
+    private func speed(_ t: String, _ v: Double?) -> some View { LabeledContent(tr(t)) { Text(v.map { tr("%.1f giây", $0) } ?? tr("Chưa đo")) } }
+}

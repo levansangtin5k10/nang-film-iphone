@@ -14,6 +14,7 @@ struct EditorView: View {
             header
             Stage().overlay { StageOverlay() }.overlay(alignment: .bottom) { if m.isSample && m.busy == nil && m.hud == nil && m.menu == nil { cta } }
                 .overlay { if !coached && m.hasPhoto && !m.isSample && m.busy == nil { Coach { withAnimation(.easeOut(duration: 0.25)) { coached = true } } } }
+                .overlay(alignment: .topTrailing) { if m.isSample && m.busy == nil { gear } }
                 .padding(.horizontal, 6)
             Dock().frame(height: 204)
         }
@@ -26,6 +27,7 @@ struct EditorView: View {
         }
         .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam, portrait in shoot = false; if let url { m.open(url, camera: cam, portrait: portrait) } } library: { shoot = false; Task { try? await Task.sleep(for: .seconds(0.55)); library = true } } }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
+        .sheet(isPresented: Bindable(m).about) { AboutSheet { coached = false } }
         .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onChange(of: m.tab) { if !coached && m.hasPhoto && !m.isSample { withAnimation(.easeOut(duration: 0.25)) { coached = true } } }     // đã tự bấm vào mục khác thì khỏi che ảnh nữa
         .onAppear {
@@ -42,6 +44,7 @@ struct EditorView: View {
             Menu {
                 Button { library = true } label: { Label("Thư viện Ảnh", systemImage: "photo.on.rectangle") }
                 Button { files = true } label: { Label("Tệp, ảnh RAW", systemImage: "folder") }
+                Button { m.about = true } label: { Label("Cài đặt", systemImage: "gearshape") }
             } label: { Image(systemName: "photo.badge.plus").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) } primaryAction: { library = true }
                 .accessibilityLabel("Mở ảnh")
             Button { shoot = true } label: { Image(systemName: "camera.fill").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) }.accessibilityLabel("Chụp ảnh")
@@ -57,6 +60,10 @@ struct EditorView: View {
             } label: { Text("Lưu").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 17).frame(height: 40).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) } primaryAction: { m.save() }
                 .disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Giữ để chọn HEIC hoặc JPEG")
         }.padding(.horizontal, 14).padding(.vertical, 4)
+    }
+    /// Chỉ hiện ở màn hình chào, lúc chưa mở ảnh nào. Khi đang làm ảnh thì mục này nằm trong nút Mở ảnh, giữ để thấy.
+    private var gear: some View {
+        Button { m.about = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).background(.black.opacity(0.4), in: Circle()) }.padding(8).accessibilityLabel("Cài đặt")
     }
     private var cta: some View {
         Button { library = true } label: { Text("Chọn ảnh của bạn").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 22).frame(height: 46).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) }.padding(.bottom, 14)
@@ -204,6 +211,7 @@ struct ShareSheet: UIViewControllerRepresentable {
                 m.beautify(); print("NF_BEAUTY", m.beautyTurn)
             }
             if e["NF_DAY"] != nil { m.edit { $0.day = 946_684_800 }; m.dating = true }
+            if e["NF_ABOUT"] != nil { m.about = true }
             if e["NF_MENU"] != nil { m.menu = 3 }
             if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
         }

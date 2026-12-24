@@ -33,6 +33,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     }
     private struct Glide { var zoom: CGFloat, pan: CGPoint, w: CGFloat = 17, z = Spring(), x = Spring(), y = Spring() }
     private var last: CFTimeInterval = 0
+    private var beat: CFTimeInterval = 0          // khung hình trước trong lúc tay đang kéo, để đo tốc độ
     private let levels: [CGFloat] = [1, 0.8, 0.62, 0.5]
     private var level = 0, times: [Double] = []
     // lật màu
@@ -100,7 +101,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         guard gate.wait(timeout: .now()) == .success else { return }
         guard let cb = GPU.shared.queue.makeCommandBuffer() else { gate.signal(); return }
         let dt = last == 0 || now - last > 0.1 ? 1 / 120 : now - last; last = now; step(CGFloat(dt))
-        let measured = dirty, dragging = active
+        let measured = dirty, dragging = active; if dragging && beat > 0 && now - beat < 0.25 { Pace.frame(now - beat) }; beat = dragging ? now : 0
         if model.comparing {
             var q = Params(); let p = model.p; q.look = "goc"; q.amt = 0; q.neg = 0; q.ana = 0; q.shp = 0; q.depth = 0; q.grain = 0; q.vig = 0; q.hal = 0; q.dust = 0; q.lks = 0; q.date = false
             q.turn = p.turn; q.flip = p.flip; q.ratio = p.ratio; q.ang = p.ang; q.cz = p.cz; q.cx = p.cx; q.cy = p.cy; q.frame = p.frame; q.cap = p.cap
