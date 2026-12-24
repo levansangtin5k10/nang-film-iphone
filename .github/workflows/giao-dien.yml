@@ -27,7 +27,12 @@ jobs:
         with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-gd', restore-keys: anh- }
       - name: Lấy ảnh thử
         run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
+      - name: Thử gộp khung hình phơi sáng
+        run: |
+          mkdir -p /tmp/tay && swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/PhoiThu/main.swift -o /tmp/phoi 2>&1 | grep error: | sort -u | head -40 || true
+          for n in pho0 dem0 neon0; do f=$(ls /tmp/anh/$n.* 2>/dev/null | head -1); [ -z "$f" ] || /tmp/phoi NangFilm "$f" /tmp/tay/phoi_$n || true; done
       - name: Dùng thử app
+        if: always()
         env: { BAI: 'test7DiHet test1ThuVien test2CaPhe' }
         run: bash Tools/giao_dien.sh
       - name: Gửi kết quả vào bản nháp

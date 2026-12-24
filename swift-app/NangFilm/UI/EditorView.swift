@@ -40,6 +40,7 @@ struct EditorView: View {
             m.start()
             #if DEBUG
             Demo.run(m)
+            if let v = ProcessInfo.processInfo.environment["NF_LONG"], let n = Int(v) { UserDefaults.standard.set(n, forKey: "phoilau") }
             if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { try? await Task.sleep(for: .seconds(8)); Demo.source = m.source; shoot = true } }
             #endif
         }

@@ -1,0 +1,23 @@
+# Chỉ biên dịch để bắt lỗi sớm, ở hàng chờ máy Intel thường rảnh hơn. Đẩy vào nhánh giao-dien-dich để chạy.
+name: Dịch nhanh
+on:
+  push: { branches: [giao-dien-dich] }
+concurrency: { group: giao-dien-dich, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  dich:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    defaults: { run: { working-directory: swift-app } }
+    env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
+      - run: bash Tools/lay_mo_hinh.sh; python3 Tools/ngon_ngu.py
+      - name: Biên dịch
+        run: |
+          xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
+          xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > /tmp/ios.log 2>&1 || { grep -E 'error:|error ' /tmp/ios.log | sort -u | head -60; tail -5 /tmp/ios.log; exit 1; }
+          grep 'warning:' /tmp/ios.log | grep NangFilm/ | sort -u | head -30 || true
+          swiftc -typecheck -swift-version 5 NangFilm/Engine/*.swift Tools/PhoiThu/main.swift 2>&1 | grep error: | sort -u | head -30 || true

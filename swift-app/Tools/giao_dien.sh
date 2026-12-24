@@ -15,7 +15,7 @@ for t in $BAI; do
   grep -E '^TAY|error:|TEST (SUCC|FAIL)' /tmp/tay/$t.log | sort -u | head -14; echo "$t $(( $(date +%s) - NOW )) giay"
 done
 NN=vi; CHO=40 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log
-shot nghieng ${E}_TAB=8 ${E}_TILT=1; shot caidat ${E}_ABOUT=1
+shot nghieng ${E}_TAB=8 ${E}_TILT=1; shot caidat ${E}_ABOUT=1; shot chupphoi ${E}_SHOOT=1 ${E}_LONG=8; shot chupthuong ${E}_SHOOT=1 ${E}_LONG=0
 NN=en; for i in 0 1 2 3 4 5 7 8 9; do shot en$i ${E}_TAB=$i; done; shot enchup ${E}_SHOOT=1; shot encaidat ${E}_ABOUT=1
 xcrun simctl shutdown $D
 # máy nhỏ nhất còn được iOS mới hỗ trợ
