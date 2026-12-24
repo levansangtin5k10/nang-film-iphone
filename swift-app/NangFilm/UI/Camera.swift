@@ -388,7 +388,7 @@ struct CameraScreen: View {
                 if let l = m.lastShot { Image(uiImage: l.thumb).resizable().scaledToFill().frame(width: 46, height: 46).clipShape(RoundedRectangle(cornerRadius: 11)).overlay { RoundedRectangle(cornerRadius: 11).stroke(Theme.ink.opacity(0.7), lineWidth: 1.5) } } else { RoundedRectangle(cornerRadius: 11).fill(Theme.up.opacity(0.6)) }
                 if m.rolling > 0 { ProgressView().tint(Theme.ink).frame(width: 46, height: 46).background(.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 11)) }
             }.frame(width: 46, height: 46).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("Mở ảnh vừa chụp")
+        }.buttonStyle(.plain).disabled(m.lastShot == nil).accessibilityLabel("Mở ảnh vừa chụp")
     }
     private var burstButton: some View {
         Button {
