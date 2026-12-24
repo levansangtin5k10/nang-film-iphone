@@ -198,7 +198,7 @@ enum Auto {
             for o in L {
                 let m = face(o.f.box, px.w, px.h) { i in (Double(px.px[i * 4]), Double(px.px[i * 4 + 1]), Double(px.px[i * 4 + 2])) }, v = m?.L ?? o.L0
                 var up = log2(YL(o.lo) / YL(max(1, v))), dn = log2(YL(o.hi) / YL(max(1, v)))
-                if let t = m?.top, t > 1 { let room = log2(YL(o.top) / YL(t)); up = min(up, room); dn = min(dn, room); if room < -0.05 { ok = false } }     // trán, gò má không được cháy trắng
+                if let t = m?.top, t > 1 { var room = log2(YL(o.top) / YL(t)); if room < 0 { room *= 3 }; up = min(up, room); dn = min(dn, room); if room < -0.15 { ok = false } }     // trán, gò má không được cháy trắng. Vùng sáng bị vai film nén lại nên phải hạ gấp ba mới thấy
                 A.append(up > 0 ? up : dn < 0 ? dn : min(0, up)); B.append(dn < 0 ? dn : max(0, dn)); if v < o.lo - 0.5 || v > o.hi + 0.5 { ok = false }
             }
             if ok { break }
