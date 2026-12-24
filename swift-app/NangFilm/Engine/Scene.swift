@@ -332,7 +332,11 @@ enum Auto {
         // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu ảnh in cũ, da nâu ấm
         if !deep { return L }
         let swap: [String: (look: String, amt: Float)] = ["nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("hn88", 0.65)]
-        return L.map { r in if let q = swap[r.look] { return (look: q.look, amt: q.amt, neg: r.neg) }; return r }
+        // màu thay thế đã có sẵn trong danh sách thì dùng màu nắng nhẹ, để lần bấm nào cũng ra kiểu khác
+        return L.map { r in
+            guard let q = swap[r.look] else { return r }
+            return L.contains { $0.look == q.look } ? (look: "ngay200", amt: 0.75, neg: r.neg) : (look: q.look, amt: q.amt, neg: r.neg)
+        }
     }
 
     /// Các màu film hợp với ảnh này, hợp nhất đứng đầu.
