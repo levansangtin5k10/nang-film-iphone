@@ -25,7 +25,7 @@ for n, c, k in (('raw0', 'nang', [.3, .15]), ('raw3', 'he98', [.4, .6]), ('neon1
 for f in sorted(os.listdir(a)):
     # xóa phông
     n, e = os.path.splitext(f)
-    if n.startswith(('xe', 'cuoi', 'treem', 'selfie', 'danglong', 'chandung', 'pho', 'neon0', 'cho', 'caphe', 'cong', 'hangrao', 'balo')) and e == '.jpg':
+    if n.startswith(('xe', 'cuoi', 'treem', 'selfie', 'danglong', 'chandung', 'pho', 'neon0', 'cho', 'caphe', 'haiban', 'truoccong', 'hangrao')) and e == '.jpg':
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6)})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo1.png', 'cam': 'nang', 'auto': True, 'p': {'dust': 0, 'bo': .6, 'date': False}, 'matte': f'{o}/{n}_matte.png'})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
@@ -70,6 +70,6 @@ for n in ('caphe0', 'hoa1', 'pho0', 'xe1', 'khinhkhi0', 'treem0', 'cho0'):
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = sorted((j for j in J if mo(j) == (sys.argv[3] == 'mo')), key=lambda j: '_F' not in j['out'])     # phần xóa phông dựng trước để xem sớm
 if os.environ.get('NHANH'):     # bộ rút gọn cho máy Intel
-    it = ('caphe0', 'caphe1', 'danglong0', 'danglong1', 'cuoi0', 'cuoi1', 'xe1', 'chandung20', 'chandung21', 'pho0', 'treem0', 'cho0', 'doan0', 'selfie0', 'cong0', 'cong1', 'hangrao0', 'hangrao1', 'balo0', 'balo1')
+    it = ('caphe0', 'caphe1', 'danglong0', 'danglong1', 'cuoi0', 'cuoi1', 'xe1', 'chandung20', 'chandung21', 'pho0', 'treem0', 'cho0', 'doan0', 'selfie0', 'haiban0', 'haiban1', 'truoccong0', 'truoccong1', 'hangrao0', 'hangrao1')
     J = [j for j in J if '/gan' in j['out'] or (os.path.basename(j['in']).split('.')[0] in it and any(j['out'].endswith(f'_{k}.png') for k in ('mo0', 'mo1', 'mozoom', 'motd', 'ong0', 'ong8', 'ong9')))]
 json.dump(J, sys.stdout)
