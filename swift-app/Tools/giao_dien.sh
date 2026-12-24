@@ -32,13 +32,19 @@ man)
 nho)
   may nho iPhone-SE-3rd-generation && for NN in vi en; do for i in 0 1 2 4 5 7 8 9; do shot nho_$NN$i ${E}_TAB=$i; done; shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8; done
   NN=vi; may bang iPad-Air-11-inch-M3 && for i in 1 4; do shot ipad$i ${E}_TAB=$i; done ;;
+cat)
+  # cắt tự do: khung đang kéo, sau khi cắt, cắt trên ảnh nghiêng, cắt khi khóa tỉ lệ
+  may to iPhone-17-Pro; for i in 1 2 3 4; do shot cat$i ${E}_TAB=8 ${E}_CROP=$i; done ;;
 *)
   may to iPhone-17-Pro; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
-  # app đứng lâu thì ghi lại luồng màn hình đang kẹt ở đâu
-  ( n=0; while sleep 25; do P=$(pgrep -f 'NangFilm.app/NangFilm' | head -1); [ -z "$P" ] || { n=$((n+1)); sudo sample $P 2 -file /tmp/tay/mau_$n.txt > /dev/null 2>&1; }; done ) & SOI=$!
+  # máy giả lập vừa tạo còn bận sắp xếp dữ liệu, thử ngay thì chậm gấp mấy lần hoặc không mở nổi bài thử
+  for i in $(seq 28); do sleep 15; L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $i -gt 4 ] && [ $L -lt $(($(sysctl -n hw.ncpu) + 2)) ] && break; done; echo "chờ $((i * 15)) giây, tải $L"
   for t in $PHAN; do
-    NOW=$(date +%s); TEST_RUNNER_NF_OUT=/tmp/tay xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 || echo "$t chua dat"
+    NOW=$(date +%s); for lan in 1 2; do
+      TEST_RUNNER_NF_OUT=/tmp/tay xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 && break
+      echo "$t chua dat"; grep -q 'Failed to initialize for UI testing' /tmp/tay/$t.log || break      # chỉ thử lại khi chính bộ thử không mở được
+    done
     grep -E '^TAY|error:|TEST (SUCC|FAIL)' /tmp/tay/$t.log | sort -u | head -14; echo "$t $(( $(date +%s) - NOW )) giay"
-  done; kill $SOI; sudo chmod -R a+r /tmp/tay ;;
+  done ;;
 esac
 cp ~/Library/Logs/DiagnosticReports/NangFilm* /tmp/man/ 2>/dev/null; ls /tmp/man | grep -i ips; true

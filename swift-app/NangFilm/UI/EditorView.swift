@@ -250,6 +250,12 @@ struct ShareSheet: UIViewControllerRepresentable {
             if e["NF_ABOUT"] != nil { m.about = true }
             if e["NF_BENCH"] != nil, let s = m.source { Bench.run(s, m.p) }
             if e["NF_TILT"] != nil { m.p.ang = 0.3; m.tilting = true; m.syncLive(); m.stage?.changed(final: true) }
+            if let v = e["NF_CROP"], let src = m.source {
+                let b = CGRect(x: 0.3, y: 0.1, width: 0.6, height: 0.6)
+                if v == "1" { m.cropBox = b } else {
+                    m.edit { if v == "3" { $0.ang = 0.5 }; if v == "4" { $0.ratio = 1 }; $0 = Geometry.crop($0, to: b, source: src.size) }
+                }
+            }
             if e["NF_MENU"] != nil { m.menu = 3 }
             if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
             if e["NF_SHOOT"] == nil { try? await Task.sleep(for: .seconds(2)); await settle(m); print("NF_SAN") }     // màn hình đã yên, chụp được
