@@ -201,8 +201,17 @@ final class Editor {
 
     // MARK: máy ảnh và film
 
-    var strip: [String] { tab == .film ? films : Catalog.cams.map(\.id) }
-    private var films: [String] { let first: [String] = [Catalog.looks[0].id] + suits; return first + Catalog.looks.map(\.id).filter { !first.contains($0) } }
+    /// Máy ảnh và film bạn đã ghim, luôn đứng đầu dải. Nhớ qua các lần mở app.
+    private(set) var pins: [String: [String]] = UserDefaults.standard.dictionary(forKey: "ghim") as? [String: [String]] ?? [:]
+    private var pinKey: String { tab == .film ? "film" : "may" }
+    func pinned(_ id: String) -> Bool { pins[pinKey]?.contains(id) == true }
+    func pin(_ id: String) {
+        var L = pins[pinKey] ?? []; let had = L.contains(id); if had { L.removeAll { $0 == id } } else { L.append(id) }
+        pins[pinKey] = L; UserDefaults.standard.set(pins, forKey: "ghim"); Haptic.tap(); flash(had ? "Đã bỏ ghim \(name(id))" : "Đã ghim \(name(id)) lên đầu")
+    }
+    var strip: [String] { tab == .film ? films : cameras }
+    private var cameras: [String] { let all = Catalog.cams.map(\.id), first = (pins["may"] ?? []).filter { all.contains($0) }; return first + all.filter { !first.contains($0) } }
+    private var films: [String] { var first = [Catalog.looks[0].id]; for id in (pins["film"] ?? []) + suits where !first.contains(id) && Catalog.looks.contains(where: { $0.id == id }) { first.append(id) }; return first + Catalog.looks.map(\.id).filter { !first.contains($0) } }
     var stripIndex: Int { strip.firstIndex(of: tab == .film ? look : cam) ?? 0 }
     func name(_ id: String) -> String { tab == .film ? Catalog.look(id).n : Catalog.cam(id)?.n ?? "" }
     func params(for id: String, reroll: Bool = false) -> Params {
@@ -210,7 +219,12 @@ final class Editor {
         if tab == .film { q.use(look: Catalog.look(id)) } else if let c = Catalog.cam(id) { q.use(camera: c, reroll: reroll) }
         return q
     }
-    func choose(_ id: String) { let same = id == cam && tab == .cam; p = params(for: id, reroll: same); Haptic.tap(); commit(fade: true) }
+    func choose(_ id: String) { let same = id == cam && tab == .cam; p = params(for: id, reroll: same); Haptic.tap(); commit(fade: true); tipPin() }
+    /// Chỉ mách một lần, sau khi đã thử vài màu.
+    private func tipPin() {
+        let d = UserDefaults.standard, n = d.integer(forKey: "thumau") + 1; if n > 6 { return }
+        d.set(n, forKey: "thumau"); if n == 6 && pins.isEmpty { flash("Thích màu nào thì giữ vào ô màu đó để ghim lên đầu.") }
+    }
 
     // MARK: mở ảnh
 

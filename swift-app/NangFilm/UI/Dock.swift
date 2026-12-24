@@ -48,7 +48,8 @@ struct LookPanel: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 9) {
                         ForEach(ids, id: \.self) { id in
-                            Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], wait: m.plain, on: id == sel, hint: film ? m.suits.contains(id) : id == m.suggested) }.buttonStyle(.plain).id(id)
+                            Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], wait: m.plain, on: id == sel, hint: film ? m.suits.contains(id) : id == m.suggested, pinned: m.pinned(id)) }.buttonStyle(.plain).id(id)
+                                .contextMenu { Button { withAnimation(.snappy) { m.pin(id) } } label: { Label(m.pinned(id) ? "Bỏ ghim" : "Ghim lên đầu", systemImage: m.pinned(id) ? "pin.slash" : "pin") } }
                         }
                     }.padding(.horizontal, 14)
                 }.frame(height: 88)
@@ -62,13 +63,14 @@ struct LookPanel: View {
 }
 
 struct LookCell: View {
-    let name: String, image: UIImage?, wait: UIImage?, on: Bool, hint: Bool
+    let name: String, image: UIImage?, wait: UIImage?, on: Bool, hint: Bool, pinned: Bool
     var body: some View {
         VStack(spacing: 5) {
             ZStack { RoundedRectangle(cornerRadius: 13).fill(Theme.up.opacity(0.6)); if let image { Image(uiImage: image).resizable().scaledToFill() } else if let wait { Image(uiImage: wait).resizable().scaledToFill().opacity(0.45) } }
                 .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 13))
                 .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
                 .overlay(alignment: .topTrailing) { if hint { Circle().fill(Theme.sun).frame(width: 9, height: 9).padding(5).accessibilityLabel("Hợp ảnh này") } }
+                .overlay(alignment: .topLeading) { if pinned { Image(systemName: "pin.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.ink).padding(4).background(.black.opacity(0.45), in: Circle()).padding(3).accessibilityLabel("Đã ghim") } }
             Text(name).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
         }.frame(width: 72).accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -139,7 +141,7 @@ struct ToolPanel: View {
     @Environment(Editor.self) private var m
     var body: some View {
         VStack(spacing: 14) {
-            ToolChips(); ToolSlider()
+            Group { ToolChips(); ToolSlider() }.disabled(noSkin).opacity(noSkin ? 0.35 : 1)
             HStack {
                 Text(hint).font(.system(size: 12.5)).opacity(0.6).lineLimit(2).multilineTextAlignment(.center)
                 if m.tab == .spot, m.now.rex != 0 || m.now.rwm != 0 || m.now.rsat != 0 {
@@ -149,6 +151,8 @@ struct ToolPanel: View {
             }.padding(.horizontal, 16).frame(minHeight: 34)
         }
     }
+    /// Ảnh không có người thì các thanh chỉnh da không làm gì, để mờ đi cho khỏi thử nhầm.
+    private var noSkin: Bool { m.tab == .skin && !m.hasPerson && m.source?.scene.faces.isEmpty != false }
     private var hint: String {
         switch m.tab {
         case .spot: "Chạm vào ảnh để đặt vùng sáng, chụm để đổi cỡ."
