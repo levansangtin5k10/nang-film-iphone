@@ -142,7 +142,8 @@ enum Auto {
             ws = max(-0.3, min(0.3, ws)); w = hn ? w * 0.5 + ws * 0.5 : ws * 0.85; ti = hn ? ti * 0.5 + ts * 0.5 : ts * 0.85
         }
         R.nr = lim((0.3 - S) * 2.2 + (dark / T > 0.35 ? 0.1 : 0), 0, 0.6)
-        R.exp = lim(e < 0 ? e * (S > 0.62 ? 0.95 : 0.6) : e, S > 0.62 ? -0.5 : -0.22, S < 0.14 ? 0.75 : 0.45)
+        let key = keyed(sc)
+        R.exp = lim(e < 0 ? e * (S > 0.62 ? 0.95 : 0.6) * (1 - 0.85 * key) : e, S > 0.62 ? -0.5 : -0.22, S < 0.14 ? 0.75 : 0.45)
         R.hi = lim(-0.06 - min(white / T, 0.12) * 1.6 - max(0, e) * 0.4, -0.4, 0)
         R.sh = lim(dark / T * 0.55 + (face && med(sk, 0.15) < 0.38 ? 0.18 : 0) + (S < 0.14 ? 0.18 : 0), 0, 0.62)
         R.con = lim((0.8 - (hi - lo)) * 0.7 + 0.08, 0, 0.35)
@@ -150,6 +151,11 @@ enum Auto {
         R.warm = Catalog.cam(R.cam)?.s.warm.map { R.aw + $0 } ?? R.aw
         R.tint = lim(ti, -0.2, face ? 0.4 : 0.2); R.sat = lim(0.16 - cm * 0.75, -0.16, 0.12)
         R.pop = s.hasPerson && Double(pp.count) < T * 0.72 ? 0.35 : 0
+    }
+
+    /// Ảnh vốn sáng (tường trắng, bàn trắng, tuyết) chứ không phải bị cháy: nền rất sáng nhưng vẫn có chỗ tối thật. 0 đến 1.
+    private static func keyed(_ l: [Double]) -> Double {
+        max(0, min(1, (med(l, 0.5) - 0.55) / 0.22)) * max(0, min(1, (0.55 - med(l, 0.05)) / 0.2))
     }
 
     private struct M { var L, s, rg: Double; var top = 0.0 }      // top: phần sáng nhất của mặt
@@ -334,7 +340,8 @@ enum Auto {
         p.fcg = []
         if s.hasPerson && big > 0.05 { faces(&p, src, rd); skin(&p, src, rd) } else {
             // dựng thử, đo rồi chỉnh tiếp cho tới khi độ sáng và độ đậm màu vừa mắt
-            let goal = m == .night ? 0.27 : m == .golden ? 0.42 : 0.46
+            let bright = y.map { $0 / 255 }, own = bright.isEmpty ? 0 : bright.reduce(0, +) / Double(bright.count)
+            let goal = m == .night ? 0.27 : m == .golden ? 0.42 : 0.46 + keyed(bright) * max(0, min(0.24, own * 0.94 - 0.46))      // nền trắng thì giữ trắng, không kéo về xám
             for _ in 0..<2 {
                 var q = p; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.bo = 0
                 guard let t = rd.still(src, q, maxSide: 360, flat: true) else { break }

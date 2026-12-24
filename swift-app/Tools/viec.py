@@ -60,7 +60,7 @@ for f in sorted(os.listdir(a)):
 # Tự động kèm xóa phông, và ba màu film mới
 for f in sorted(os.listdir(a)):
     n, e = os.path.splitext(f)
-    if e == '.jpg' and n.startswith(('chandung', 'caphe', 'danglong1', 'treem', 'selfie', 'cho0', 'hoa')):
+    if e == '.jpg' and n.startswith(('chandung', 'caphe', 'danglong1', 'treem', 'selfie', 'cho0', 'hoa', 'doan', 'meo', 'xe', 'cuoi')):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .66}, **({'matte': f'{o}/{n}_matte.png'} if n.startswith('hoanghon') else {})})
         for i, l in enumerate(('nangtat', 'rungngoc', 'lamchieu')): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_moL{i}.png', 'look': l, 'auto': True, 'scene': True, 'side': 800, 'p': {'date': False, 'dust': 0, 'lks': 0, 'bo': .7}})
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))

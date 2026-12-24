@@ -239,15 +239,17 @@ struct DateInk: Equatable {
         let r = l.photo.floats(x, y, max(1, Int(q.w + q.s * 0.7)), max(1, Int(q.s * 1.5))); if r.px.isEmpty { return nil }
         var A: [Double] = []; let st = max(1, r.px.count / 4 / 2000) * 4
         for i in stride(from: 0, to: r.px.count - 3, by: st) { A.append(lum(Double(r.px[i]) * 255, Double(r.px[i + 1]) * 255, Double(r.px[i + 2]) * 255)) }
-        A.sort(); let Lm = A[A.count / 2], Lh = A[min(A.count - 1, Int(Double(A.count) * 0.85))]
+        A.sort(); let Lm = A[A.count * 6 / 10], Lh = A[min(A.count - 1, Int(Double(A.count) * 0.85))]
         var d = plain(p.ds); let c = d.color, L0 = lum(c[0], c[1], c[2])
         func cr(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
         if L0 > Lm && cr(L0, Lm) >= 2.4 && (cr(0.9, Lh) < 2 || cr(L0, Lh) >= 2) { return d }
+        // nền rất sáng: đèn in ngày chuyển cam đỏ đậm, đọc được mà không cần mảng tối phía sau
+        if Lm > 0.42 { d.color = p.ds == 1 ? [214, 30, 14] : [226, 62, 6]; d.glow = d.color; d.blur = 0.16; return d }
         let yl = [255.0, 232, 178]; var La = L0
         for i in 1...6 {
             let t = (0..<3).map { c[$0] + (yl[$0] - c[$0]) * Double(i) * 0.1 }, Lt = lum(t[0], t[1], t[2]); if Lt > La { d.color = t; La = Lt }
             if La > Lm && cr(La, Lm) >= 2.4 { return d }
         }
-        let tg = max(0.004, (La + 0.05) / 2.4 - 0.05); d.shade = min(0.3, max(0.12, 1 - tg / max(Lm, 0.01))); d.blur = 0.42; return d
+        let tg = max(0.004, (La + 0.05) / 2.4 - 0.05); d.shade = min(0.42, max(0.12, 1 - tg / max(Lm, 0.01))); d.blur = 0.42; return d
     }
 }
