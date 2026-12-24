@@ -105,6 +105,7 @@ final class Editor {
     var busy: String?
     var toast: String?
     var comparing = false
+    var tilting = false                               // đang chỉnh nghiêng: lưới dày hơn để dóng thẳng
     var dating = false                                // bảng đổi ngày in trên ảnh
     var about = false                                 // trang Cài đặt
     var hasPhoto = false
@@ -147,6 +148,8 @@ final class Editor {
         var d = Params(); if let c = Catalog.cam(p.cam), c.s.look == p.look { d.use(camera: c) } else { d.use(look: Catalog.look(p.look)) }
         p[keyPath: t.key] = tab == .light ? 0 : d[keyPath: t.key]; Haptic.tap(); commit()
     }
+    /// Con số cạnh thanh trượt. Độ nghiêng ghi bằng độ thật.
+    static func text(_ v: Float, _ t: Tool) -> String { t.id == "ang" ? (abs(v) < 0.003 ? "0°" : String(format: "%+.1f°", Double(v) * 15)) : text(v, t.lo) }
     static func text(_ v: Float, _ lo: Float) -> String { let r = Int((v * 100).rounded()); return lo < 0 && r > 0 ? "+\(r)" : "\(r)" }
 
     // MARK: chốt và hoàn tác
@@ -304,13 +307,19 @@ final class Editor {
         loadID += 1; let id = loadID, began = Date()
         busy = Photo.isRaw(url) ? "Đang rửa file RAW…" : "Đang mở ảnh…"; saved = nil
         Task {
+            var peeked = false
             do {
-                let s = try await Task.detached(priority: .userInitiated) { try Photo.open(url) }.value
+                let work = Task.detached(priority: .userInitiated) { try Photo.open(url) }
+                // file RAW và ảnh rất lớn cần thời gian giải nén: hiện bản xem trước có sẵn trong file
+                if !sample, let q = await Task.detached(priority: .userInitiated, operation: { Photo.peek(url) }).value, id == loadID { stage?.load(q, peek: true); peeked = true }
+                let s = try await work.value
                 guard id == loadID else { return }
                 if !sample { Self.clean(keeping: url) }
                 source = s; beautyTurn = -1; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : nil
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
+                // đặt ngay thông số của ảnh mới, để ảnh không hiện tạm theo khung cắt của ảnh trước
+                p = q; last = q; past = []; ahead = []
                 stage?.load(s)
                 let base = q
                 let r = await Task.detached(priority: .userInitiated) { () -> Params in
@@ -319,12 +328,12 @@ final class Editor {
                     return q
                 }.value
                 guard id == loadID else { return }
-                p = r; last = r; past = []; ahead = []; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); suits = sample ? [] : Auto.suits(s.scene); busy = nil
+                if restore == nil { p = r; last = r; past = []; ahead = [] }; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); suits = sample ? [] : Auto.suits(s.scene); busy = nil
                 publish(); stage?.ready(); Pace.open = Date().timeIntervalSince(began); persist(); makeThumbs(s, r, id)
                 // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
                 Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { await Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) }.value } }
             } catch {
-                if id == loadID { busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
+                if id == loadID { busy = nil; if peeked, let old = source { stage?.load(old); stage?.ready() }; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
             }
         }
     }
@@ -401,6 +410,7 @@ final class Editor {
     }
     private struct Session: Codable { var file: String, p: Params }
     private func persist() {
+        if saved != nil { saved = nil }      // ảnh đã đổi: nút chia sẻ không được gửi nhầm bản cũ
         guard !isSample, let u = source?.url, u.path.hasPrefix(Self.folder.path) else { return }
         let d = Session(file: u.lastPathComponent, p: p), out = Self.folder.appendingPathComponent("bai.json")
         Task.detached(priority: .utility) { try? JSONEncoder().encode(d).write(to: out, options: .atomic) }
@@ -421,12 +431,13 @@ final class Editor {
 
     func save() {
         guard let s = source, busy == nil else { return }
-        busy = "Đang tráng ảnh…"; let q = p, f = format, began = Date()
+        busy = "Đang tráng ảnh…"; let q = p, f = format
         Task {
             do {
-                let r = try await Task.detached(priority: .userInitiated) { try Photo.export(s, q, f) }.value
+                // hỏi quyền trước, để không phải chờ tráng ảnh xong mới thấy bảng hỏi
+                let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly), began = Date()
+                let r = try await Task.detached(priority: .userInitiated) { let r = try Photo.export(s, q, f); Photo.sweep(keeping: r.url); return r }.value
                 Pace.save = Date().timeIntervalSince(began); saved = r.url; ahead = []; canRedo = false; keepStyle(q)
-                let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
                 guard ok == .authorized || ok == .limited else { busy = nil; flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
                 try await Self.toLibrary(r.url)
                 busy = nil; Haptic.done(); flash(tr("Đã lưu vào Ảnh, %@ × %@", "\(r.w)", "\(r.h)"))

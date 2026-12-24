@@ -1,0 +1,36 @@
+# Chạy thử phần giao diện trên nhánh giao-dien. Kết quả ghi vào bản nháp ban-thu-swift-giaodien, không đụng tới các bản của nhánh chính.
+name: Giao diện
+on:
+  push:
+    branches: [giao-dien]
+    paths: ['swift-app/**', '.github/workflows/giao-dien.yml']
+concurrency: { group: giao-dien, cancel-in-progress: true }
+defaults: { run: { working-directory: swift-app } }
+env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
+permissions: { contents: write }
+jobs:
+  thu:
+    name: Thử giao diện
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chọn Xcode
+        run: test -d "$DEVELOPER_DIR" || echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | tail -1)/Contents/Developer" >> $GITHUB_ENV
+      - uses: actions/cache@v4
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
+      - name: Lấy mô hình đo xa gần
+        run: bash Tools/lay_mo_hinh.sh
+      - name: Kiểm tra bản dịch
+        run: python3 Tools/ngon_ngu.py
+      - uses: actions/cache@v4
+        with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-gd', restore-keys: anh- }
+      - name: Lấy ảnh thử
+        run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
+      - name: Dùng thử app
+        env: { BAI: 'test7DiHet test1ThuVien test2CaPhe' }
+        run: bash Tools/giao_dien.sh
+      - name: Gửi kết quả vào bản nháp
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: mkdir -p /tmp/giaodien && mv /tmp/man /tmp/tay /tmp/sim.log /tmp/giaodien/ 2>/dev/null || true; bash Tools/gui.sh giaodien /tmp/giaodien

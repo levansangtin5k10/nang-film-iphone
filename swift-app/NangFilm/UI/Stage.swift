@@ -21,6 +21,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private var source: Source?
     private var current: Layer?, previous: Layer?, coming: Layer?, plain: Layer?
     private var plainKey: Params?
+    private var peeking = false                   // đang hiện bản xem trước của ảnh sắp mở, chưa theo thông số nào
     private var dirty = false, wantFade = false, fadeStart: CFTimeInterval = 0
     private var active = false, awakeUntil: CFTimeInterval = 0
     private let gate = DispatchSemaphore(value: 2)
@@ -68,7 +69,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
 
     // MARK: gọi từ Editor
 
-    func load(_ s: Source) { source = s; rA = Self.renderer(); rB = Self.renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
+    func load(_ s: Source, peek: Bool = false) { peeking = peek; source = s; rA = Self.renderer(); rB = Self.renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
     /// Đã cân màu xong: ảnh gốc tan dần sang ảnh film.
     func ready() { model.comparing = false; previous = plain; current = nil; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
     func crossfade() { wantFade = true }
@@ -103,7 +104,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         let dt = last == 0 || now - last > 0.1 ? 1 / 120 : now - last; last = now; step(CGFloat(dt))
         let measured = dirty, dragging = active; if dragging && beat > 0 && now - beat < 0.25 { Pace.frame(now - beat) }; beat = dragging ? now : 0
         if model.comparing {
-            var q = Params(); let p = model.p; q.look = "goc"; q.amt = 0; q.neg = 0; q.ana = 0; q.shp = 0; q.depth = 0; q.grain = 0; q.vig = 0; q.hal = 0; q.dust = 0; q.lks = 0; q.date = false
+            var q = Params(); let p = peeking ? Params() : model.p; q.look = "goc"; q.amt = 0; q.neg = 0; q.ana = 0; q.shp = 0; q.depth = 0; q.grain = 0; q.vig = 0; q.hal = 0; q.dust = 0; q.lks = 0; q.date = false
             q.turn = p.turn; q.flip = p.flip; q.ratio = p.ratio; q.ang = p.ang; q.cz = p.cz; q.cx = p.cx; q.cy = p.cy; q.frame = p.frame; q.cap = p.cap
             if plainKey != q || plain == nil { plain = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); plainKey = q }
         } else if dirty || current == nil {
@@ -217,7 +218,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             let dir: CGFloat = d.x < 0 ? 1 : -1
             if flip == nil || flip!.dir != dir {
                 let L = model.strip, i = (model.stripIndex + Int(dir) + L.count) % L.count, id = L[i]; guard let s = source, let cb = GPU.shared.queue.makeCommandBuffer() else { return }
-                let q = model.params(for: id); rB.dateInk = nil; rB.borrow(rA); coming = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); cb.commit()
+                let q = model.params(for: id); rB.dateInk = nil; rB.rough = true; rB.borrow(rA); coming = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); cb.commit()
                 flip = Flip(id: id, dir: dir); model.hud = model.name(id); Haptic.tick()
             }
             flip?.x = abs(d.x) * contentScaleFactor * 1.15; wake()
@@ -225,7 +226,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             let v = min(1, max(0, v0 - Float(d.y / max(260, bounds.height) * 1.1))); if v != model.p.amt { if v == 0 || v == 1 { Haptic.tick() }; model.p.amt = v; model.syncLive(); model.hud = tr("Độ đậm film") + "  \(Int((v * 100).rounded()))"; changed() }
         case .value:
             guard let t = model.tool else { return }
-            model.drag(v0 + Float(d.x / W) * (1 - t.lo) * 0.85); model.hud = tr(t.name) + "  \(Editor.text(model.p[keyPath: t.key], t.lo))"
+            model.drag(v0 + Float(d.x / W) * (1 - t.lo) * 0.85); model.hud = tr(t.name) + "  \(Editor.text(model.p[keyPath: t.key], t))"
         case .menu:
             let n = model.tools.count, i = min(n - 1, max(0, i0 + Int((d.y / 34).rounded()))); if model.menu != i { if model.menu != nil { Haptic.tick() }; model.menu = i }
         case .pan:
@@ -291,8 +292,8 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         guard model.tab == .crop, model.busy == nil else { return }
         if g.state == .began { v0 = model.p.ang }
         var a = min(1, max(-1, v0 + Float(g.rotation) / (.pi / 12))); if abs(a) < 0.03 { a = 0 }
-        if a != model.p.ang { if a == 0 { Haptic.tick() }; model.p.ang = a; model.syncLive(); changed() }
-        if g.state == .ended || g.state == .cancelled { model.commit() }
+        if a != model.p.ang { if a == 0 { Haptic.tick() }; model.p.ang = a; model.tilting = true; model.syncLive(); changed() }
+        if g.state == .ended || g.state == .cancelled { model.tilting = false; model.commit() }
     }
 
     @objc private func onDouble(_ g: UITapGestureRecognizer) {

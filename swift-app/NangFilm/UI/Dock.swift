@@ -186,15 +186,17 @@ struct ToolSlider: View {
                     }.padding(.horizontal, 12).frame(maxHeight: .infinity).contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                         if v0 == nil { v0 = m.p[keyPath: t.key] }; if abs(d.translation.width) < 2 && m.live == v0 { return }
-                        m.drag(v0! + Float(d.translation.width / W) * (1 - t.lo))
+                        m.drag(v0! + Float(d.translation.width / W) * (1 - t.lo)); if t.id == "ang" { m.tilting = true }
+                        // ở dải máy ảnh và film không có hàng nút ghi tên, nên báo tên thanh đang kéo ngay trên ảnh
+                        if m.tab == .cam || m.tab == .film { m.hud = tr(t.name) + "  " + Editor.text(m.live, t) }
                     }.onEnded { d in
-                        let tap = abs(d.translation.width) < 4; v0 = nil
+                        let tap = abs(d.translation.width) < 4; v0 = nil; m.tilting = false; m.hud = nil
                         if tap && Date().timeIntervalSince(lastTap) < 0.35 { m.resetTool(); lastTap = .distantPast } else { if tap { lastTap = Date() }; m.commit() }
                     })
                 }
-                Text(Editor.text(v, t.lo)).font(.system(size: 14, weight: .medium)).monospacedDigit().frame(width: 40, alignment: .trailing)
+                Text(Editor.text(v, t)).font(.system(size: 14, weight: .medium)).monospacedDigit().lineLimit(1).frame(width: t.id == "ang" ? 52 : 40, alignment: .trailing)
             }.padding(.horizontal, 18).frame(height: 42)
-            .accessibilityElement().accessibilityLabel(tr(t.name)).accessibilityValue(Editor.text(v, t.lo))
+            .accessibilityElement().accessibilityLabel(tr(t.name)).accessibilityValue(Editor.text(v, t))
             .accessibilityAdjustableAction { d in m.drag(m.p[keyPath: t.key] + (d == .increment ? 0.05 : -0.05)); m.commit() }
         }
     }

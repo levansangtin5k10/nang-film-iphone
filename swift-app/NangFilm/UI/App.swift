@@ -18,7 +18,7 @@ enum Theme {
 
 @MainActor enum Haptic {
     private static let sel = UISelectionFeedbackGenerator(), hit = UIImpactFeedbackGenerator(style: .light), hard = UIImpactFeedbackGenerator(style: .medium)
-    static func tick() { sel.selectionChanged() }
-    static func tap() { hit.impactOccurred() }
+    static func tick() { sel.selectionChanged(); sel.prepare() }
+    static func tap() { hit.impactOccurred(); hit.prepare() }
     static func done() { hard.impactOccurred() }
 }

@@ -339,8 +339,12 @@ final class Renderer {
             }
         }
         if p.dust > 0 && !plainFX {
-            let k = min(1, topMax / CGFloat(max(g.width, g.height))), key = "\(p.dust)|\(p.lk)|\(g.width)x\(g.height)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)"
-            if dust?.key != key { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, $0) } }
+            // đang kéo tay thì vẽ bụi ở cỡ nhỏ cho kịp, thả tay mới vẽ đủ nét. Đã có sẵn bản đủ nét thì dùng luôn.
+            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(p.dust)|\(p.lk)|\(g.width)x\(g.height)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|"
+            if dust?.key != name + "\(full)" {
+                let k = rough ? min(full, 900 / long) : full, key = name + "\(k)"
+                if dust?.key != key { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, $0) } }
+            }
             u.hasDust = dust == nil ? 0 : 1
         }
         func paint(_ cb: MTLCommandBuffer, _ i: Int) { gpu.pass(cb, gpu.color, to: photo, keep: i > 0) { e in
