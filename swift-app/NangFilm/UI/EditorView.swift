@@ -15,7 +15,7 @@ struct EditorView: View {
             Stage().overlay { StageOverlay() }.overlay(alignment: .bottom) { if m.isSample && m.busy == nil && m.hud == nil && m.menu == nil { cta } }
                 .overlay { if !coached && m.hasPhoto && !m.isSample && m.busy == nil { Coach { withAnimation(.easeOut(duration: 0.25)) { coached = true } } } }
                 .padding(.horizontal, 6)
-            Dock().frame(height: 236)
+            Dock().frame(height: 204)
         }
         .background(Theme.bg.ignoresSafeArea()).foregroundStyle(Theme.ink).tint(Theme.sun)
         .sheet(isPresented: $library) { LibraryPicker { url in library = false; if let url { m.open(url) } else { m.flash("Không lấy được ảnh từ thư viện.") } } cancel: { library = false }.ignoresSafeArea() }
@@ -79,11 +79,12 @@ struct StageOverlay: View {
                     }
                 }.padding(6).frame(width: 226).background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 15))
             }
+            // mọi thông báo nằm ở mép trên, để không che dấu ngày và phần dưới của ảnh
             VStack {
-                if let h = m.hud ?? (m.comparing && m.busy == nil ? "Ảnh gốc" : nil) { Pill(h, big: m.hud != nil) }
-                Spacer()
                 if let b = m.busy { HStack(spacing: 9) { ProgressView().tint(Theme.ink); Text(b) }.font(.system(size: 14, weight: .medium)).padding(.horizontal, 16).frame(height: 40).background(.black.opacity(0.66), in: Capsule()) }
+                else if let h = m.hud ?? (m.comparing ? "Ảnh gốc" : nil) { Pill(h, big: m.hud != nil) }
                 else if let t = m.toast { Pill(t) }
+                Spacer()
             }.padding(.vertical, 12)
         }.allowsHitTesting(false).animation(.easeOut(duration: 0.15), value: m.toast)
     }

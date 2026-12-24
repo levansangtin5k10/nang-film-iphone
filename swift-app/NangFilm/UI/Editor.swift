@@ -41,6 +41,19 @@ enum Tab: String, CaseIterable, Identifiable {
     }
 }
 
+/// Sáu mục lớn ở thanh dưới cùng, vừa một màn hình. Mục có nhiều phần thì hiện hàng chữ chọn phần ở đầu khu chỉnh.
+enum Shelf: String, CaseIterable, Identifiable {
+    case cam = "Máy ảnh", film = "Film", tone = "Chỉnh màu", skin = "Da", blur = "Xóa phông", shape = "Cắt, khung"
+    var id: String { rawValue }
+    var tabs: [Tab] {
+        switch self {
+        case .cam: [.cam]; case .film: [.film]; case .tone: [.light, .color, .fx, .spot]; case .skin: [.skin]; case .blur: [.blur]; case .shape: [.crop, .frame]
+        }
+    }
+    var icon: String { self == .tone ? "slider.horizontal.3" : tabs[0].icon }
+    static func of(_ t: Tab) -> Shelf { allCases.first { $0.tabs.contains(t) } ?? .cam }
+}
+
 /// Trạng thái của màn hình chỉnh ảnh. Thông số `p` không được SwiftUI theo dõi: kéo thanh trượt
 /// chỉ vẽ lại ảnh trên GPU, không dựng lại giao diện.
 @MainActor @Observable
@@ -58,7 +71,11 @@ final class Editor {
     private(set) var rev = 0                          // tăng khi một chỉnh sửa đã chốt
     private(set) var canUndo = false
     private(set) var canRedo = false
-    var tab: Tab = .cam { didSet { if tab != oldValue { stage?.tabChanged(); if tab == .blur { findSubject() } } } }
+    var tab: Tab = .cam { didSet { if tab != oldValue { visited[shelf] = tab; toolID[.cam] = nil; toolID[.film] = nil; stage?.tabChanged(); if tab == .blur { findSubject() } } } }
+    var shelf: Shelf { Shelf.of(tab) }
+    @ObservationIgnored private var visited: [Shelf: Tab] = [:]      // phần xem gần nhất trong mỗi mục
+    func open(shelf s: Shelf) { if s != shelf { go(visited[s] ?? s.tabs[0]) } }
+    func go(_ t: Tab) { Haptic.tick(); tab = t; syncLive() }
     var toolID: [Tab: String] = [:]
     var hue = 0
     private(set) var live: Float = 0                  // giá trị của thanh trượt đang mở

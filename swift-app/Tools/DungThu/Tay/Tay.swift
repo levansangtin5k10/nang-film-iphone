@@ -104,6 +104,7 @@ final class Tay: XCTestCase {
         swipe(-180, 0); shot("vuot"); swipe(-180, 0); shot("vuot2"); swipe(0, -120); shot("dam")
         mid.doubleTap(); sleep(2); shot("phong"); mid.doubleTap(); sleep(1)
         for t in ["Ánh sáng", "Da", "Màu", "Hiệu ứng", "Điểm sáng", "Cắt", "Khung"] {
+            if t == "Ánh sáng" || t == "Màu" { press("Chỉnh màu"); sleep(1) }; if t == "Cắt" { press("Cắt, khung"); sleep(1) }
             press(t); sleep(1); if t == "Ánh sáng" || t == "Hiệu ứng" || t == "Màu" { swipe(110, 0) }
             if t == "Điểm sáng" { mid.tap(); swipe(90, 0) }
             if t == "Cắt" { press("4:5") }
@@ -112,7 +113,7 @@ final class Tay: XCTestCase {
         }
         press("Hoàn tác"); sleep(1); shot("hoantac")
         // ghim một màu film lên đầu dải
-        press("Film"); sleep(1); let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lấy Liền'")).firstMatch
+        press("Film"); sleep(1); press("Tinh chỉnh"); sleep(1); shot("tinhchinh"); press("Hạt film"); sleep(1); press("Xong tinh chỉnh"); sleep(1); let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lấy Liền'")).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 20)); cell.press(forDuration: 1.2); sleep(1); shot("menughim")
         let pin = app.buttons["Ghim lên đầu"].firstMatch; XCTAssertTrue(pin.waitForExistence(timeout: 15)); pin.tap(); sleep(2); shot("daghim")
         press("Chụp ảnh"); sleep(4); shot("chup")

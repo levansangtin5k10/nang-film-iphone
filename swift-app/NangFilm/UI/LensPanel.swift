@@ -5,13 +5,13 @@ struct LensPanel: View {
     @Environment(Editor.self) private var m
     var body: some View {
         let _ = m.rev, sel = m.now.bl
-        VStack(spacing: 5) {
+        VStack(spacing: 0) {
             HStack(spacing: 7) {
                 ForEach(m.tools) { t in Button { m.pick(t); Haptic.tick() } label: { Chip(t: t.name, on: t == m.tool) }.buttonStyle(.plain) }
                 Spacer(minLength: 0)
                 if m.now.bx >= 0 || !m.now.bs.isEmpty { Button { m.focusAuto() } label: { Chip(t: "Tự chọn", on: false, icon: "viewfinder") }.buttonStyle(.plain) }
                 else { Text(hint).font(.system(size: 12)).opacity(0.6).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.85) }
-            }.padding(.horizontal, 14).frame(height: 36)
+            }.padding(.horizontal, 14).frame(height: 34)
             Dial()
             ScrollViewReader { sv in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -19,7 +19,7 @@ struct LensPanel: View {
                         ForEach(Lens.all) { l in Button { m.use(lens: l.id) } label: { LensCell(lens: l, on: l.id == sel && m.now.bo > 0.005) }.buttonStyle(.plain).id(l.id) }
                     }.padding(.horizontal, 14)
                 }.onChange(of: sel) { _, v in withAnimation(.snappy) { sv.scrollTo(v, anchor: .center) } }.onAppear { sv.scrollTo(sel, anchor: .center) }
-            }.frame(height: 84)
+            }.frame(height: 70)
         }
     }
     private var hint: String { m.subject.map { $0.hasSubject ? "Chạm vào ảnh để đổi chỗ nét" : "Chạm vào chỗ muốn giữ nét" } ?? "Đang đo xa gần…" }
@@ -30,7 +30,7 @@ struct LensCell: View {
     let lens: Lens, on: Bool
     private static let lights: [(x: CGFloat, y: CGFloat, r: CGFloat, hue: Double)] = [(-0.38, -0.3, 0.3, 0.11), (0.34, -0.36, 0.24, 0.02), (0.02, 0.08, 0.34, 0.09), (-0.44, 0.4, 0.22, 0.55), (0.46, 0.34, 0.28, 0.13)]
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             Canvas { c, size in
                 let R = size.width / 2, mid = CGPoint(x: R, y: R)
                 func ring(_ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: mid.x - r, y: mid.y - r, width: r * 2, height: r * 2)) }
@@ -53,7 +53,7 @@ struct LensCell: View {
                 }
                 var shine = Path(); shine.addArc(center: mid, radius: glass * 0.86, startAngle: .degrees(205), endAngle: .degrees(275), clockwise: false)
                 c.stroke(shine, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-            }.frame(width: 54, height: 54).padding(3).overlay { Circle().strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
+            }.frame(width: 45, height: 45).padding(2.5).overlay { Circle().strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
             Text(lens.name).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
         }.frame(width: 70).contentShape(Rectangle()).accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -81,8 +81,8 @@ struct Dial: View {
                         c.fill(Path(roundedRect: CGRect(x: x - 0.75, y: (s.height - h) / 2, width: 1.5, height: h), cornerRadius: 0.75), with: .color(Theme.ink.opacity(ink)))
                     }
                     c.fill(Path(roundedRect: CGRect(x: mid - 1.25, y: (s.height - 27) / 2, width: 2.5, height: 27), cornerRadius: 1.25), with: .color(Theme.sun))
-                }.frame(height: 28)
-            }.frame(height: 46).frame(maxWidth: .infinity).contentShape(Rectangle())
+                }.frame(height: 26)
+            }.frame(height: 43).frame(maxWidth: .infinity).contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                 if v0 == nil { v0 = m.p[keyPath: t.key]; notch = Int((v0! * Float(count)).rounded()) }
                 if abs(d.translation.width) < 2 && m.live == v0 { return }
