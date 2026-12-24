@@ -10,8 +10,7 @@ env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
 permissions: { contents: write }
 jobs:
   mau:
-    strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }     # máy nào rảnh trước thì có kết quả trước
-    runs-on: ${{ matrix.may }}
+    runs-on: macos-15-intel      # hàng chờ máy Intel có máy ngay, máy thường phải chờ hàng chục phút
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -20,10 +19,11 @@ jobs:
       - name: Biên dịch lõi ảnh
         run: |
           python3 Tools/ngon_ngu.py
-          swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
+          echo 'import Metal; let d = MTLCreateSystemDefaultDevice(); print("GPU", d?.name ?? "khong co")' > /tmp/g.swift && swift /tmp/g.swift || true
+          swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
           test -x /tmp/render
       - uses: actions/cache@v4
-        with: { path: /tmp/anh, key: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-${{ github.run_id }}-${{ matrix.may }}", restore-keys: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-" }
+        with: { path: /tmp/anh, key: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-${{ github.run_id }}", restore-keys: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-" }
       - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
         run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_mau.json
       - name: Dựng ảnh

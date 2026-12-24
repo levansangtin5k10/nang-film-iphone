@@ -14,6 +14,8 @@ struct Scene {
     var square: [UInt8] = []               // 96x96 sRGB để đo sáng
     var tags: [String: Float] = [:]        // cảnh trong ảnh theo bộ nhận dạng có sẵn của máy (trong nhà, hoàng hôn...), rỗng nếu máy không nhận được
     func has(_ t: String...) -> Float { t.map { tags[$0] ?? 0 }.max() ?? 0 }
+    /// Trong nhà tới mức nào, 0 đến 1.
+    var indoor: Double { Double(max(0, min(1, (has("indoor", "interior_room", "interior_shop", "restaurant", "bar", "lamp", "candle") - max(has("sunset_sunrise"), has("outdoor", "sky", "night_sky") * 0.8)) * 2.5))) }
 
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
         if mask.isEmpty || x < 0 || y < 0 || x > 1 || y > 1 { return 0 }
@@ -151,9 +153,27 @@ enum Auto {
         R.sh = lim(dark / T * 0.55 + (face && med(sk, 0.15) < 0.38 ? 0.18 : 0) + (S < 0.14 ? 0.18 : 0), 0, 0.62)
         R.con = lim((0.8 - (hi - lo)) * 0.7 + 0.08, 0, 0.35)
         R.aw = lim(w + 0.05, face ? -0.3 : -0.08, face ? 0.3 : 0.1)
+        // đèn vàng: gỡ bớt lớp cam cho tường và da về gần tự nhiên, vẫn chừa lại chút ấm của căn phòng
+        let glow = lamp(s); if glow > 0.55 { R.aw = max(-1, min(R.aw, 0) - Float((glow - 0.55) * 0.65)); ti = min(ti, 0.05) }
         R.warm = Catalog.cam(R.cam)?.s.warm.map { R.aw + $0 } ?? R.aw
         R.tint = lim(ti, -0.2, face ? 0.4 : 0.2); R.sat = lim(0.16 - cm * 0.75, -0.16, 0.12)
         R.pop = s.hasPerson && Double(pp.count) < T * 0.72 ? 0.35 : 0
+    }
+
+    /// Ánh đèn vàng trong nhà: ảnh ngả cam bao nhiêu khẩu so với đèn trắng. Hoàng hôn, nắng chiều và phố đêm trả về 0, vì màu ấm ở đó là của cảnh.
+    /// Đo ở những chỗ sáng (tường, trần, khăn bàn) và bỏ phần người, vì da và áo cam không nói lên màu đèn.
+    static func lamp(_ s: Scene) -> Double {
+        let N = 96, d = s.square; if d.count < N * N * 4 { return 0 }
+        let inside = s.indoor; if inside <= 0 { return 0 }
+        var e = [0.0, 0, 0], n = 0
+        for i in 0..<N * N {
+            if s.hasPerson && s.mask[(i / N) * 256 / N * 256 + (i % N) * 256 / N] > 0.3 { continue }
+            let c = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map { Double($0) / 255 }, m = c.max()!
+            if m > 0.985 || m < 0.06 { continue }     // bóng đèn cháy trắng không còn màu
+            for k in 0..<3 { e[k] += pow(c[k], 11) }; n += 1
+        }
+        if n < N * N / 8 || e[2] <= 0 { return 0 }
+        return max(0, min(2.4, log2(e[0] / e[2]) / 5)) * inside
     }
 
     /// Ảnh vốn sáng (tường trắng, bàn trắng, tuyết) chứ không phải bị cháy: nền rất sáng nhưng vẫn có chỗ tối thật. 0 đến 1.
