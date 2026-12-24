@@ -65,6 +65,7 @@ func tr(_ s: String, _ a: CVarArg...) -> String { String(format: tr(s), argument
 enum Ratio {
     static let all: [(name: String, value: Float)] = [("Gốc", 0), ("1:1", 1), ("4:5", 0.8), ("3:4", 0.75), ("2:3", 2.0 / 3), ("9:16", 0.5625), ("16:9", 16.0 / 9), ("3:2", 1.5), ("Tự do", 0)]
     static let free = 8
+    static let order = [0, free] + Array(1..<free)       // thứ tự nút; số của từng tỉ lệ thì giữ nguyên để đọc được bài cũ
     static func value(_ p: Params) -> CGFloat { p.ratio == free ? CGFloat(p.fr) : all.indices.contains(p.ratio) ? CGFloat(all[p.ratio].value) : 0 }
 }
 

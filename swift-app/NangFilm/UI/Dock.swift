@@ -257,7 +257,7 @@ struct CropPanel: View {
                 Button { m.edit { $0.ang = 0; $0.cz = 1; $0.cx = 0; $0.cy = 0; $0.ratio = 0; $0.turn = 0; $0.flip = false } } label: { Chip(t: "Đặt lại", on: false) }
             }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
-                ForEach(Ratio.all.indices, id: \.self) { i in Button { m.edit { if i == Ratio.free { if let s = m.source { var q = $0; if q.ratio != i { q.ratio = i; q.fr = Float(m.photoRect.width / max(1, m.photoRect.height)) }; $0 = Geometry.crop(q, to: CGRect(x: 0, y: 0, width: 1, height: 1), source: s.size) } } else { $0.ratio = i; $0.cx = 0; $0.cy = 0 } } } label: { Chip(t: Ratio.all[i].name, on: m.now.ratio == i) } }
+                ForEach(Ratio.order, id: \.self) { i in Button { m.edit { if i == Ratio.free { if let s = m.source { var q = $0; if q.ratio != i { q.ratio = i; q.fr = Float(m.photoRect.width / max(1, m.photoRect.height)) }; $0 = Geometry.crop(q, to: CGRect(x: 0, y: 0, width: 1, height: 1), source: s.size) } } else { $0.ratio = i; $0.cx = 0; $0.cy = 0 } } } label: { Chip(t: Ratio.all[i].name, on: m.now.ratio == i) } }
             }.buttonStyle(.plain).padding(.horizontal, 14) }.frame(height: 36)
             ToolSlider().frame(height: 40)
         }
