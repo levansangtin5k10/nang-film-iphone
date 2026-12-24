@@ -6,7 +6,7 @@ on:
     paths: ['swift-app/**', '.github/workflows/swift.yml']
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
-# Lời ghi commit quyết định phần nào chạy, để đỡ chờ máy: [goi] đóng gói .ipa, [intel] chạy thêm máy Intel, [arm] chạy thêm bộ đầy đủ trên máy ARM (hay phải chờ lâu), [giao dien] bỏ phần dựng ảnh, [mau] chỉ dựng ảnh màu.
+# Lời ghi commit quyết định phần nào chạy, để đỡ chờ máy: [goi] đóng gói .ipa, [intel] chạy thêm máy Intel, [arm] chạy thêm bộ đầy đủ trên máy ARM (hay phải chờ lâu), [giao dien] bỏ phần dựng ảnh, [mau] chỉ dựng ảnh màu, [mo] chỉ dựng ảnh xóa phông.
 # Không có thẻ: dựng ảnh rút gọn và thử chạm trên máy Intel, có máy ngay.
 permissions: { contents: write }
 jobs:
