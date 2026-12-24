@@ -19,7 +19,7 @@ final class Subject: @unchecked Sendable {
     private(set) var bulbs: [Bulb] = []
     private(set) var auto: [Int] = []
     private(set) var depth: MTLTexture?
-    private var depthPx: [Float] = [], dw = 0, dh = 0
+    private var depthPx: [Float] = [], dw = 0, dh = 0, shot: [UInt8] = []     // shot: ảnh nhỏ cùng khung với độ gần, chỉ giữ lúc khởi tạo
     private struct Labels {
         var v: [UInt8] = [], w = 0, h = 0
         func at(_ x: CGFloat, _ y: CGFloat) -> Int { v.isEmpty ? 0 : Int(v[min(h - 1, max(0, Int(y * CGFloat(h)))) * w + min(w - 1, max(0, Int(x * CGFloat(w))))]) }
@@ -53,7 +53,9 @@ final class Subject: @unchecked Sendable {
         share = seen(s.scene)
         let crowd = s.scene.faces.count >= 3 && !depthPx.isEmpty && (auto.isEmpty || share < 0.5)     // không thấy vật nào nổi rõ cũng là đám đông
         if crowd { auto = [] } else if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
-        middle = findMiddle(); isCloseUp = checkCloseUp()
+        // không có chủ thể để tách thì ảnh nét mờ hoàn toàn theo độ gần, nên ngọn cây và mái nhà phải thật gọn
+        if auto.isEmpty && person == nil && !shot.isEmpty { depthPx = Near.crisp(depthPx, shot, dw, dh); depth = GPU.shared.r8(depthPx.map { UInt8($0 * 255) }, dw, dh) }
+        shot = []; middle = findMiddle(); isCloseUp = checkCloseUp()
     }
 
     /// Phần người trong ảnh nằm trong những vật đã chọn, 0...1.
@@ -302,7 +304,7 @@ final class Subject: @unchecked Sendable {
             gray[i] = (r * 0.3 + v * 0.59 + b * 0.11) / 255
         }
         guard let d = Near.read(cg, gray, g.w, g.h) else { return }
-        depthPx = d; dw = g.w; dh = g.h; depth = GPU.shared.r8(d.map { UInt8($0 * 255) }, dw, dh)
+        depthPx = d; dw = g.w; dh = g.h; shot = g.px; depth = GPU.shared.r8(d.map { UInt8($0 * 255) }, dw, dh)
     }
     /// Vật gần nhất phía trước điểm nét mờ tới đâu (0...1), 0 là không có gì đứng trước.
     func front(_ d0: Float) -> Float {

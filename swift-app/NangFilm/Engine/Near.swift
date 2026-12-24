@@ -51,6 +51,51 @@ enum Near {
         return (0..<n).map { max(0, min(1, a[$0] * g[$0] + b[$0])) }
     }
 
+    /// Ngọn cây, cành khô, chóp mái in lên nền trời: mô hình hay cho độ gần nhạt dần về phía ngọn, nên lá nửa nét nửa mờ.
+    /// Nền trơn ở xa thì đoán được màu ngay sau lưng cành lá; chỗ nào khác hẳn màu đó là vật, cho nó cùng độ gần với phần thân kề bên.
+    static func crisp(_ d: [Float], _ px: [UInt8], _ w: Int, _ h: Int) -> [Float] {
+        let n = w * h, long = max(w, h); if n == 0 || d.count != n || px.count < n * 4 { return d }
+        let C = (0..<3).map { (c: Int) -> [Float] in (0..<n).map { Float(px[$0 * 4 + c]) / 255 } }
+        let g = (0..<n).map { C[0][$0] * 0.3 + C[1][$0] * 0.59 + C[2][$0] * 0.11 }
+        // nền chắc chắn: ở rất xa và trơn
+        let r = max(2, long / 250), m = box(g, w, h, r), mm = box(g.map { $0 * $0 }, w, h, r), md = box(d, w, h, r)
+        let far = Matting.distance(w, h) { !(md[$0] < 0.06 && mm[$0] - m[$0] * m[$0] < 4.8e-4) }
+        let sure = far.map { $0 > 1.5 ? Float(1) : 0 }
+        if sure.reduce(0, +) < Float(n) * 0.02 { return d }
+        // loang màu nền vào phía sau vật, từ vòng gần ra vòng rộng
+        let part = C.map { c in (0..<n).map { c[$0] * sure[$0] } }
+        var back = [[Float]](repeating: [Float](repeating: 0, count: n), count: 3), got = [Float](repeating: 0, count: n), R = max(3, long / 110)
+        while R < long / 8 {
+            let k = box(sure, w, h, R), v = part.map { box($0, w, h, R) }
+            for i in 0..<n where got[i] < 1 && k[i] > 1e-4 { let t = min(1 - got[i], k[i] * 3); for c in 0..<3 { back[c][i] += v[c][i] / k[i] * t }; got[i] += t }
+            R *= 2
+        }
+        let q = max(3, long / 45), top = box(peak(box(d, w, h, 1), w, h, q), w, h, q)
+        func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+        return (0..<n).map { i in
+            if got[i] < 0.3 || top[i] <= d[i] { return d[i] }
+            var e: Float = 0; for c in 0..<3 { e = max(e, abs(C[c][i] - back[c][i] / got[i])) }
+            return d[i] + (top[i] - d[i]) * ramp(0.07, 0.17, e) * ramp(0.3, 0.8, got[i]) * ramp(0.06, 0.22, d[i] / top[i])     // chưa hề nổi lên thì là cảnh xa, để yên
+        }
+    }
+    /// Giá trị lớn nhất trong ô vuông cạnh 2r+1.
+    private static func peak(_ s: [Float], _ w: Int, _ h: Int, _ r: Int) -> [Float] {
+        func pass(_ s: [Float], _ len: Int, _ rows: Int, _ step: Int, _ next: Int) -> [Float] {
+            var o = s, Q = [Int](repeating: 0, count: len)
+            for y in 0..<rows {
+                let k = y * next; var a = 0, b = 0      // hàng đợi giảm dần
+                for x in 0..<(len + r) {
+                    if x < len { let v = s[k + x * step]; while b > a && s[k + Q[b - 1] * step] <= v { b -= 1 }; Q[b] = x; b += 1 }
+                    let c = x - r; if c < 0 { continue }
+                    while Q[a] < c - r { a += 1 }
+                    o[k + c * step] = s[k + Q[a] * step]
+                }
+            }
+            return o
+        }
+        return pass(pass(s, w, h, 1, w), h, w, w, 1)
+    }
+
     /// Trung bình trong ô vuông cạnh 2r+1.
     static func box(_ s: [Float], _ w: Int, _ h: Int, _ r: Int) -> [Float] {
         var t = s, o = s
