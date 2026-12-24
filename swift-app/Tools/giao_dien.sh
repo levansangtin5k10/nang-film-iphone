@@ -18,7 +18,10 @@ phoi)
   for n in pho0 dem0 neon0; do f=$(ls /tmp/anh/$n.* 2>/dev/null | head -1); [ -z "$f" ] || xcrun simctl spawn $D /tmp/phoi "$PWD/NangFilm" "$f" /tmp/man/phoi_$n 2>&1 | grep -E 'PHOI|rror' | tee -a /tmp/man/phoi.log; done
   CHO=90 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
 man)
-  may to iPhone-17-Pro; shot nghieng ${E}_TAB=8 ${E}_TILT=1; shot caidat ${E}_ABOUT=1; shot chupphoi ${E}_SHOOT=1 ${E}_LONG=8; shot chupthuong ${E}_SHOOT=1 ${E}_LONG=0
+  may to iPhone-17-Pro
+  # mở RAW: chụp sớm để thấy bản xem trước, rồi chụp lúc xong
+  R=$(ls /tmp/anh/raw0.* 2>/dev/null | head -1); [ -z "$R" ] || { CHO=7 shot raw1 ${E}_PHOTO=$R; sleep 20; xcrun simctl io $D screenshot /tmp/man/raw2.png > /dev/null 2>&1; }
+  shot nghieng ${E}_TAB=8 ${E}_TILT=1; shot caidat ${E}_ABOUT=1; shot chupphoi ${E}_SHOOT=1 ${E}_LONG=8; shot chupthuong ${E}_SHOOT=1 ${E}_LONG=0
   NN=en; for i in 0 1 2 3 4 5 7 8 9; do shot en$i ${E}_TAB=$i; done; shot enchup ${E}_SHOOT=1 ${E}_LONG=3; shot encaidat ${E}_ABOUT=1 ;;
 nho)
   may nho iPhone-SE-3rd-generation && for NN in vi en; do for i in 0 1 2 4 5 7 8 9; do shot nho_$NN$i ${E}_TAB=$i; done; shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8; done

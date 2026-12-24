@@ -30,9 +30,9 @@ jobs:
         with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
       - run: bash Tools/lay_mo_hinh.sh; python3 Tools/ngon_ngu.py
       - uses: actions/cache@v4
-        with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-${{ matrix.v.ten }}', restore-keys: anh- }
+        with: { path: /tmp/anh, key: 'gd-anh-${{ github.run_id }}-${{ matrix.v.ten }}', restore-keys: gd-anh- }
       - name: Lấy ảnh thử
-        run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
+        run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_giao_dien.json
       - name: Dùng thử app
         env: { PHAN: '${{ matrix.v.phan }}' }
         run: bash Tools/giao_dien.sh
