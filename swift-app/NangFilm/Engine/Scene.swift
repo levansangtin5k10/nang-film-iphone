@@ -12,6 +12,8 @@ struct Scene {
     var hasPerson = false
     var thumb: [UInt8] = [], tw = 0, th = 0 // RGBA sRGB, cạnh dài 320
     var square: [UInt8] = []               // 96x96 sRGB để đo sáng
+    var tags: [String: Float] = [:]        // cảnh trong ảnh theo bộ nhận dạng có sẵn của máy (trong nhà, hoàng hôn...), rỗng nếu máy không nhận được
+    func has(_ t: String...) -> Float { t.map { tags[$0] ?? 0 }.max() ?? 0 }
 
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
         if mask.isEmpty || x < 0 || y < 0 || x > 1 || y > 1 { return 0 }
@@ -38,6 +40,7 @@ struct Scene {
         let seg = VNGeneratePersonSegmentationRequest(); seg.qualityLevel = .accurate; seg.outputPixelFormat = kCVPixelFormatType_OneComponent8
         let fl = VNDetectFaceLandmarksRequest(), H = VNImageRequestHandler(cgImage: img, options: [:])
         try? H.perform([seg]); try? H.perform([fl])
+        let kind = VNClassifyImageRequest(); try? H.perform([kind]); for o in kind.results ?? [] where o.confidence > 0.05 { s.tags[o.identifier] = o.confidence }
         if let pb = seg.results?.first?.pixelBuffer {
             CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
             let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), rb = CVPixelBufferGetBytesPerRow(pb), d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self)
