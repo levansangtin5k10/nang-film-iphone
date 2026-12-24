@@ -1,6 +1,6 @@
 # Tải ảnh thử về máy build. Chỉ dùng để kiểm tra màu, không đưa vào app và không lưu trong kho mã.
 # anh_thu.json: {"tim": {tên: câu tìm trên Wikimedia Commons}, "link": {tên: địa chỉ}, "raw": số file RAW}
-import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 out, cfg = sys.argv[1], json.load(open(sys.argv[2]))
 os.makedirs(out, exist_ok=True)
@@ -24,7 +24,7 @@ for ten, q in cfg.get('tim', {}).items():
     if co(ten + '0.jpg') and co(ten + '1.jpg'): continue
     try:
         d = json.loads(get('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode({
-            'action': 'query', 'format': 'json', 'generator': 'search', 'gsrnamespace': 6, 'gsrlimit': 20, 'gsrsearch': q + ' filetype:bitmap',
+            'action': 'query', 'format': 'json', 'generator': 'search', 'gsrnamespace': 6, 'gsrlimit': 20, 'gsrsearch': q + ' -nude -naked -topless -nudity filetype:bitmap',
             
             'prop': 'imageinfo', 'iiprop': 'url|size|mime|extmetadata', 'iiurlwidth': 2400})))
         n = 0; time.sleep(2)
@@ -32,6 +32,7 @@ for ten, q in cfg.get('tim', {}).items():
         for p in sorted(d.get('query', {}).get('pages', {}).values(), key=lambda p: p['index']):
             i = p['imageinfo'][0]
             lic = i['extmetadata'].get('LicenseShortName', {}).get('value', '')
+            if re.search(r'nude|naked|nudi|topless|erotic', (p['title'] + str(i['extmetadata'].get('Categories', ''))).lower()): continue     # ảnh thử phải lịch sự
             if i['mime'] != 'image/jpeg' or n >= 2 or i['width'] < (900 if ten == 'munthat' else 1800) or not lic.startswith(('CC0', 'Public', 'CC BY')): continue
             f = f'{ten}{n}.jpg'; open(f'{out}/{f}', 'wb').write(get(i.get('thumburl') or i['url'])); n += 1
             info.append([f, p['title'], i['extmetadata'].get('LicenseShortName', {}).get('value'), i['url']])
@@ -45,7 +46,6 @@ if cfg.get('raw') and sum(f.startswith('raw') for f in os.listdir(out)) < cfg['r
     try:
         d = json.loads(get('https://raw.pixls.us/json/getrepository.php?set=all'))
         R = d.get('data', d)
-        import re
         k = 0; seen = set()
         for r in R:
             if r[0] not in ('Apple', 'Google', 'SONY', 'Sony') or 'zero/1.0' not in r[5] or r[1] in seen or k >= cfg['raw']: continue

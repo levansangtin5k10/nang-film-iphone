@@ -154,7 +154,9 @@ enum Auto {
         R.con = lim((0.8 - (hi - lo)) * 0.7 + 0.08, 0, 0.35)
         R.aw = lim(w + 0.05, face ? -0.3 : -0.08, face ? 0.3 : 0.1)
         // đèn vàng: gỡ bớt lớp cam cho tường và da về gần tự nhiên, vẫn chừa lại chút ấm của căn phòng
-        let glow = lamp(s); if glow > 0.55 { R.aw = max(-1, min(R.aw, 0) - Float((glow - 0.55) * 1.2)); ti = min(ti, 0.05) }
+        // ánh nến thì ngược lại: màu ấm chính là cái đẹp của ảnh, chỉ gỡ khoảng bốn phần mười
+        let glow = lamp(s), flame = Double(max(0, s.has("candle") - s.has("lamp", "chandelier")))
+        if glow > 0.55 { R.aw = max(-1, min(R.aw, 0) - Float((glow - 0.55) * 1.2)) * Float(1 - 0.65 * flame); ti = min(ti, 0.05) }
         R.warm = Catalog.cam(R.cam)?.s.warm.map { R.aw + $0 } ?? R.aw
         R.tint = lim(ti, -0.2, face ? 0.4 : 0.2); R.sat = lim(0.16 - cm * 0.75, -0.16, 0.12)
         R.pop = s.hasPerson && Double(pp.count) < T * 0.72 ? 0.35 : 0
