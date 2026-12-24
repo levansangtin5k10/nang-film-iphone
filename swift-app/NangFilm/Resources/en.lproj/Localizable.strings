@@ -247,3 +247,11 @@
 "Tắt phơi sáng" = "Long exposure off";
 "Phơi sáng %ld giây, giữ chắc tay" = "%ld-second exposure, hold steady";
 "Phơi sáng dài" = "Long exposure";
+"Chưa lưu được ảnh vừa chụp." = "Couldn't save the photo you just took.";
+"Chưa tráng được ảnh, đã lưu ảnh gốc vào Ảnh." = "Couldn't develop the photo. The original was saved to Photos.";
+"Chụp liên tiếp" = "Keep shooting";
+"Chụp liên tiếp, ảnh tự lưu vào Ảnh" = "Keep shooting, photos save themselves";
+"Chụp xong mở ảnh để chỉnh" = "Open each photo to edit";
+"Cần cho phép lưu vào Ảnh trong Cài đặt" = "Allow saving to Photos in Settings";
+"Mở ảnh vừa chụp" = "Open last shot";
+"Đã tự lưu ảnh vừa chụp vào Ảnh." = "Your last shot was saved to Photos.";
