@@ -54,6 +54,8 @@ struct PartStrip: View {
 /// Dải ảnh thu nhỏ của chính tấm ảnh đang chỉnh, kèm một hàng công cụ và thanh trượt.
 struct LookPanel: View {
     @Environment(Editor.self) private var m
+    @State private var naming = false
+    @State private var name = ""
     @State private var fine = false      // đang mở phần tinh chỉnh: hàng nút thay chỗ dải ô màu, nên ảnh không phải nhỏ lại
     var body: some View {
         let film = m.tab == .film, sel = film ? m.look : Catalog.cam(m.cam)?.s.look == m.look ? m.cam : "", ids = m.strip
@@ -62,7 +64,14 @@ struct LookPanel: View {
                 ScrollViewReader { sv in
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(spacing: 9) {
-                            if !film && m.hasStyle && !m.isSample { Button { m.reuseStyle() } label: { StyleCell() }.buttonStyle(.plain) }
+                            if !film && m.hasStyle && !m.isSample { Button { m.reuseStyle() } label: { StyleCell(name: "Như trước", icon: "doc.on.doc", label: "Như ảnh trước") }.buttonStyle(.plain) }
+                            if !film && !m.isSample {
+                                Button { name = ""; naming = true } label: { StyleCell(name: "Giữ kiểu", icon: "plus", label: "Giữ kiểu màu đang dùng") }.buttonStyle(.plain)
+                                ForEach(m.styles) { s in
+                                    Button { m.wear(s) } label: { LookCell(name: s.name, image: m.thumbs["s" + s.id], wait: m.plain, on: m.wears(s), hint: false, pinned: false) }.buttonStyle(.plain)
+                                        .contextMenu { Button(role: .destructive) { withAnimation(.snappy) { m.removeStyle(s) } } label: { Label("Xóa kiểu này", systemImage: "trash") } }
+                                }
+                            }
                             ForEach(ids, id: \.self) { id in
                                 Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], wait: m.plain, on: id == sel, hint: film ? m.suits.contains(id) : id == m.suggested, pinned: m.pinned(id)) }.buttonStyle(.plain).id(id)
                                     .contextMenu { Button { withAnimation(.snappy) { m.pin(id) } } label: { Label(tr(m.pinned(id) ? "Bỏ ghim" : "Ghim lên đầu"), systemImage: m.pinned(id) ? "pin.slash" : "pin") } }
@@ -71,28 +80,49 @@ struct LookPanel: View {
                     }.frame(height: 88)
                     .onChange(of: sel) { _, v in withAnimation(.snappy(duration: 0.3)) { sv.scrollTo(v, anchor: .center) } }
                     .onAppear { sv.scrollTo(sel, anchor: .center) }
-                    .id(film)
+                    .id(film ? m.occasion.rawValue : "may")
                 }
             }
             HStack(spacing: 0) {
+                if film && !fine { OccasionMenu() }
                 ToolSlider()
                 Button { Haptic.tick(); if fine { close() } else { withAnimation(.snappy(duration: 0.2)) { fine = true } } } label: {
                     Image(systemName: fine ? "checkmark" : "ellipsis").font(.system(size: 16, weight: .semibold)).foregroundStyle(fine ? Theme.bg : Theme.ink).frame(width: 38, height: 34).background(fine ? Theme.sun : Theme.up.opacity(0.6), in: Capsule()).frame(width: 46, height: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).padding(.trailing, 10).accessibilityLabel(tr(fine ? "Xong tinh chỉnh" : "Tinh chỉnh"))
             }
         }.onChange(of: m.tab) { _, _ in fine = false }
+        .alert("Giữ kiểu màu đang dùng", isPresented: $naming) {
+            TextField("Tên kiểu", text: $name)
+            Button("Giữ") { withAnimation(.snappy) { m.addStyle(name) } }
+            Button("Thôi", role: .cancel) {}
+        } message: { Text("Lần sau chạm một cái là ảnh khác có đúng màu, hạt, khung và độ xóa phông này.") }
     }
     /// Đóng lại thì thanh trượt trở về độ đậm film.
     private func close() { withAnimation(.snappy(duration: 0.2)) { fine = false }; m.toolID[m.tab] = nil; m.syncLive() }
 }
 
-/// Ô đầu dải máy ảnh: lấy lại kiểu của ảnh vừa lưu.
+/// Nút chọn dịp chụp, nằm cạnh thanh độ đậm film.
+struct OccasionMenu: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        let on = m.occasion != .all
+        Menu {
+            Picker("Dịp chụp", selection: Bindable(m).occasion) { ForEach(Occasion.allCases) { o in Label(tr(o.rawValue), systemImage: o.icon).tag(o) } }
+        } label: {
+            HStack(spacing: 5) { Image(systemName: m.occasion.icon).font(.system(size: 14, weight: .semibold)); Text(on ? tr(m.occasion.rawValue) : tr("Dịp chụp")).font(.system(size: 13, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8) }
+                .foregroundStyle(on ? Theme.sun : Theme.ink).padding(.horizontal, 11).frame(height: 34).frame(maxWidth: 132).background(Theme.up.opacity(0.6), in: Capsule()).fixedSize(horizontal: !on, vertical: false).frame(height: 44).contentShape(Rectangle())
+        }.padding(.leading, 14).accessibilityLabel("Dịp chụp").accessibilityValue(tr(m.occasion.rawValue))
+    }
+}
+
+/// Ô có hình vẽ ở đầu dải máy ảnh: lấy lại kiểu của ảnh vừa lưu, giữ kiểu đang dùng.
 struct StyleCell: View {
+    let name: String, icon: String, label: String
     var body: some View {
         VStack(spacing: 5) {
-            ZStack { RoundedRectangle(cornerRadius: 13).fill(Theme.up.opacity(0.7)); Image(systemName: "doc.on.doc").font(.system(size: 20, weight: .medium)) }.frame(width: 64, height: 64)
-            Text("Như trước").font(.system(size: 11.5)).lineLimit(1).foregroundStyle(Theme.ink.opacity(0.85))
-        }.frame(width: 72).contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel("Như ảnh trước")
+            ZStack { RoundedRectangle(cornerRadius: 13).fill(Theme.up.opacity(0.7)); Image(systemName: icon).font(.system(size: 20, weight: .medium)) }.frame(width: 64, height: 64)
+            Text(tr(name)).font(.system(size: 11.5)).lineLimit(1).foregroundStyle(Theme.ink.opacity(0.85))
+        }.frame(width: 72).contentShape(Rectangle()).accessibilityElement(children: .ignore).accessibilityLabel(tr(label))
     }
 }
 

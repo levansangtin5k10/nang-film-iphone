@@ -6,7 +6,7 @@ on:
     paths: ['swift-app/**', '.github/workflows/swift.yml']
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
-# Lời ghi commit quyết định phần nào chạy, để đỡ chờ máy: có [goi] thì đóng gói .ipa và chạy thêm máy Intel, có [giao dien] thì bỏ qua phần dựng ảnh.
+# Lời ghi commit quyết định phần nào chạy, để đỡ chờ máy: [goi] đóng gói .ipa, [intel] chạy thêm máy Intel, [giao dien] bỏ phần dựng ảnh, [mau] chỉ dựng ảnh màu.
 permissions: { contents: write }
 jobs:
   tat_ca:      # gộp một việc: máy Mac của GitHub hay hết chỗ, xin một máy dễ hơn xin ba
@@ -36,7 +36,7 @@ jobs:
       - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
         run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
       - name: Dựng ảnh xóa phông
-        if: ${{ !contains(github.event.head_commit.message, '[giao dien]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[giao dien]') && !contains(github.event.head_commit.message, '[mau]') }}
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt
@@ -76,7 +76,7 @@ jobs:
     steps: *cac_buoc
   gia_lap:     # cùng phần tự dùng app, chạy ở hàng chờ máy Intel phòng khi máy thường hết chỗ
     name: Giả lập
-    if: contains(github.event.head_commit.message, '[goi]')
+    if: contains(github.event.head_commit.message, '[intel]')
     runs-on: macos-15-intel
     timeout-minutes: 90
     steps:

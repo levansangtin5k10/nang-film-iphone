@@ -54,6 +54,27 @@ enum Shelf: String, CaseIterable, Identifiable {
     static func of(_ t: Tab) -> Shelf { allCases.first { $0.tabs.contains(t) } ?? .cam }
 }
 
+/// Nhóm màu film theo dịp chụp, để khỏi phải lướt hết hơn ba mươi màu.
+enum Occasion: String, CaseIterable, Identifiable {
+    case all = "Mọi màu", daily = "Hàng ngày, du lịch", allDay = "Cả ngày tới chiều muộn", portrait = "Chân dung", street = "Đường phố", cinema = "Điện ảnh, ban đêm", memory = "Hoài niệm"
+    var id: String { rawValue }
+    var icon: String {
+        switch self { case .all: "square.grid.2x2"; case .daily: "sun.max"; case .allDay: "sun.horizon"; case .portrait: "person.crop.circle"; case .street: "building.2"; case .cinema: "movieclapper"; case .memory: "clock.arrow.circlepath" }
+    }
+    /// Màu hợp nhất đứng đầu.
+    var looks: [String] {
+        switch self {
+        case .all: []
+        case .daily: ["vang200", "ngay200", "xanh200", "xanh400", "chuan", "thiennhien", "rungngoc", "duongban"]
+        case .allDay: ["cangay400", "amban", "hophach", "chieu", "nangtat", "lamchieu"]
+        case .portrait: ["chandung", "mem160", "dienanh50", "nauam", "phimtruong", "denmin"]
+        case .street: ["buipho400", "bac", "denmin", "pho", "dienanh50", "cangay400"]
+        case .cinema: ["dienanh50", "dem800", "phimtruong", "demngoc", "dem", "lamchieu"]
+        case .memory: ["ngay200", "hn88", "xua", "lien", "he98", "ccd"]
+        }
+    }
+}
+
 /// Trạng thái của màn hình chỉnh ảnh. Thông số `p` không được SwiftUI theo dõi: kéo thanh trượt
 /// chỉ vẽ lại ảnh trên GPU, không dựng lại giao diện.
 @MainActor @Observable
@@ -164,17 +185,47 @@ final class Editor {
     private(set) var hasStyle = UserDefaults.standard.data(forKey: "kieu") != nil
     /// Nhớ kiểu màu của ảnh vừa lưu.
     private func keepStyle(_ q: Params) { if let d = try? JSONEncoder().encode(q) { UserDefaults.standard.set(d, forKey: "kieu"); hasStyle = true } }
+    /// Mặc kiểu `s` cho ảnh đang có thông số `q`: màu, hạt, hiệu ứng, khung, độ xóa phông. Phần cân sáng và cắt cúp giữ nguyên.
+    nonisolated private static func dress(_ q: inout Params, _ s: Params) {
+        q.cam = s.cam; q.look = s.look; q.amt = s.amt; q.neg = s.neg; q.ana = s.ana; q.deep = s.deep; q.shp = s.shp; q.depth = s.depth; q.grain = s.grain; q.vig = s.vig; q.hal = s.hal
+        q.push = s.push; q.bm = s.bm; q.fd = s.fd; q.gz = s.gz; q.leak = s.leak; q.dust = s.dust; q.fringe = s.fringe; q.flash = s.flash; q.lks = s.lks; q.fe = s.fe; q.pr = s.pr
+        q.date = s.date; q.ds = s.ds; q.frame = s.frame; q.qs = s.qs; q.qk = s.qk; q.ql = s.ql; q.cvs = s.cvs; q.sc = s.sc; q.sa = s.sa; q.hc = s.hc; q.ha2 = s.ha2; q.pw = s.pw
+        q.smooth = s.smooth; q.bright = s.bright; q.rosy = s.rosy; q.even = s.even; q.heal = s.heal; q.bo = s.bo; q.boh = s.boh; q.bl = s.bl
+    }
     /// Lấy màu, hạt, hiệu ứng, khung và độ xóa phông của ảnh trước. Phần cân sáng và cắt cúp vẫn theo ảnh này.
     func reuseStyle() {
         guard let d = UserDefaults.standard.data(forKey: "kieu"), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let s = Params.restore(o) else { return }
-        edit { q in
-            q.cam = s.cam; q.look = s.look; q.amt = s.amt; q.neg = s.neg; q.ana = s.ana; q.deep = s.deep; q.shp = s.shp; q.depth = s.depth; q.grain = s.grain; q.vig = s.vig; q.hal = s.hal
-            q.push = s.push; q.bm = s.bm; q.fd = s.fd; q.gz = s.gz; q.leak = s.leak; q.dust = s.dust; q.fringe = s.fringe; q.flash = s.flash; q.lks = s.lks; q.fe = s.fe; q.pr = s.pr
-            q.date = s.date; q.ds = s.ds; q.frame = s.frame; q.qs = s.qs; q.qk = s.qk; q.ql = s.ql; q.cvs = s.cvs; q.sc = s.sc; q.sa = s.sa; q.hc = s.hc; q.ha2 = s.ha2; q.pw = s.pw
-            q.smooth = s.smooth; q.bright = s.bright; q.rosy = s.rosy; q.even = s.even; q.heal = s.heal; q.bo = s.bo; q.boh = s.boh; q.bl = s.bl
-        }
+        edit { Self.dress(&$0, s) }
         Haptic.done(); flash("Đã dùng kiểu của ảnh trước")
     }
+
+    // MARK: kiểu của tôi
+
+    /// Kiểu màu bạn tự đặt tên và giữ lại, nằm đầu dải máy ảnh.
+    struct Style: Codable, Identifiable { var id: String, name: String, p: Params }
+    private(set) var styles: [Style] = Editor.readStyles()
+    nonisolated private static var stylesFile: URL { folder.deletingLastPathComponent().appendingPathComponent("kieu-cua-toi.json") }
+    /// Đọc từng kiểu qua `restore` để bản app sau thêm thông số mới vẫn mở được kiểu cũ.
+    nonisolated private static func readStyles() -> [Style] {
+        guard let d = try? Data(contentsOf: stylesFile), let L = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { return [] }
+        return L.compactMap { o in
+            guard let id = o["id"] as? String, let n = o["name"] as? String, let q = Params.restore(o["p"] as? [String: Any] ?? [:]) else { return nil }
+            return Style(id: id, name: n, p: q)
+        }
+    }
+    private func writeStyles() { let L = styles; Task.detached(priority: .utility) { try? JSONEncoder().encode(L).write(to: Self.stylesFile, options: .atomic) } }
+    /// Ảnh đang mang đúng kiểu này.
+    func wears(_ s: Style) -> Bool { _ = rev; var q = p; Self.dress(&q, s.p); return q == p }
+    func wear(_ s: Style) { edit { Self.dress(&$0, s.p) }; Haptic.tap() }
+    func addStyle(_ name: String) {
+        let t = name.trimmingCharacters(in: .whitespaces); var n = styles.count + 1
+        while styles.contains(where: { $0.name == tr("Kiểu %ld", n) }) { n += 1 }
+        let s = Style(id: UUID().uuidString, name: String((t.isEmpty ? tr("Kiểu %ld", n) : t).prefix(24)), p: p)
+        styles.insert(s, at: 0); writeStyles(); Haptic.done(); flash(tr("Đã giữ kiểu %@", s.name))
+        if let src = source { let q = p, id = loadID; Task.detached(priority: .userInitiated) { await self.draw([("s" + s.id, q)], src, id) } }
+    }
+    func removeStyle(_ s: Style) { styles.removeAll { $0.id == s.id }; writeStyles(); Haptic.tap() }
+
     private(set) var spotRev = 0
     func spotMoved() { spotRev += 1 }
     func edit(fade: Bool = true, _ f: (inout Params) -> Void) { f(&p); commit(fade: fade) }
@@ -229,7 +280,10 @@ final class Editor {
     }
     var strip: [String] { tab == .film ? films : cameras }
     private var cameras: [String] { let all = Catalog.cams.map(\.id), first = (pins["may"] ?? []).filter { all.contains($0) }; return first + all.filter { !first.contains($0) } }
-    private var films: [String] { var first = [Catalog.looks[0].id]; for id in (pins["film"] ?? []) + suits where !first.contains(id) && Catalog.looks.contains(where: { $0.id == id }) { first.append(id) }; return first + Catalog.looks.map(\.id).filter { !first.contains($0) } }
+    /// Dịp chụp đang chọn trên dải film. Chỉ lọc dải ô màu, không đổi màu của ảnh.
+    var occasion = Occasion.all { didSet { if occasion != oldValue { Haptic.tick() } } }
+    private var films: [String] { occasion == .all ? allFilms : occasion.looks }
+    private var allFilms: [String] { var first = [Catalog.looks[0].id]; for id in (pins["film"] ?? []) + suits where !first.contains(id) && Catalog.looks.contains(where: { $0.id == id }) { first.append(id) }; return first + Catalog.looks.map(\.id).filter { !first.contains($0) } }
     var stripIndex: Int { strip.firstIndex(of: tab == .film ? look : cam) ?? 0 }
     func name(_ id: String) -> String { tab == .film ? Catalog.look(id).title : Catalog.cam(id)?.title ?? "" }
     func params(for id: String, reroll: Bool = false) -> Params {
@@ -306,12 +360,13 @@ final class Editor {
 
     /// Ảnh thu nhỏ cho hai dải máy ảnh và film. Những ô đang nằm trên màn hình làm trước, gấp; phần còn lại làm lúc rảnh.
     private func makeThumbs(_ s: Source, _ base: Params, _ id: Int) {
-        thumbs = [:]; plain = nil; let film = tab == .film, cams = cameras, looks = films, near = 6
+        thumbs = [:]; plain = nil; let film = tab == .film, cams = cameras, looks = allFilms, mine = styles, near = 6
         Task.detached(priority: .userInitiated) {
             if let g = Photo.cgImage(s.texture, maxSide: 180) { let u = UIImage(cgImage: g); await MainActor.run { if id == self.loadID { self.plain = u } } }
             let C: [(String, Params)] = cams.compactMap { Catalog.cam($0) }.map { c in var q = base; q.use(camera: c); return ("c" + c.id, q) }
             let L: [(String, Params)] = looks.map { Catalog.look($0) }.map { l in var q = base; q.use(look: l); return ("l" + l.id, q) }
-            let a = film ? L : C, b = film ? C : L, soon = Array(a.prefix(near)) + Array(b.prefix(near)), later = Array(a.dropFirst(near)) + Array(b.dropFirst(near))
+            let S: [(String, Params)] = mine.map { k in var q = base; Self.dress(&q, k.p); return ("s" + k.id, q) }
+            let a = film ? L : S + C, b = film ? S + C : L, soon = Array(a.prefix(near)) + Array(b.prefix(near)), later = Array(a.dropFirst(near)) + Array(b.dropFirst(near))
             await self.draw(soon, s, id)
             Task.detached(priority: .utility) { await self.draw(later, s, id) }
         }
