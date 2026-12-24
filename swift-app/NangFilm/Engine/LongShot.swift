@@ -9,7 +9,7 @@ final class LongShot {
     /// Ba chương trình tính nhỏ, chỉ dịch khi dùng tới kiểu chụp này.
     private struct Kit { let add, tint, dev: MTLComputePipelineState }
     static var librarySource: String?          // công cụ thử trên máy Mac nạp thẳng mã
-    nonisolated(unsafe) private static let kit: Kit? = {
+    private static let kit: Kit? = {
         let d = GPU.chip
         guard let lib = librarySource.flatMap({ try? d.makeLibrary(source: $0, options: nil) }) ?? d.makeDefaultLibrary() else { return nil }
         func p(_ n: String) -> MTLComputePipelineState? { lib.makeFunction(name: n).flatMap { try? d.makeComputePipelineState(function: $0) } }
