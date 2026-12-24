@@ -25,7 +25,9 @@ phoi)
   CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
 lien)
   # chụp liên tiếp: hai tấm tráng phía sau, ô ảnh gần nhất hiện ở góc
-  may to iPhone-17-Pro; LAU=400; sleep 60; shot lien ${E}_SHOOT=1 ${E}_BURST=1; shot mat ${E}_LOOSE=1; grep -hE "NF_BURST|NF_LOOSE" /tmp/man/*.log ;;
+  may to iPhone-17-Pro; LAU=400; sleep 60; shot lien ${E}_SHOOT=1 ${E}_BURST=1; shot mat ${E}_LOOSE=1
+  # tắt app khi đang tráng dở, mở lại phải làm nốt
+  CHO=45 shot dut ${E}_SHOOT=1 ${E}_BURST=1; CHO=150 shot lai ${E}_RESUME=1; grep -hE "NF_BURST|NF_LOOSE|NF_RESUME" /tmp/man/*.log ;;
 nhip)
   may to iPhone-17-Pro; sleep 60; CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
 man)
