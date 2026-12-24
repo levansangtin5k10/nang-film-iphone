@@ -184,14 +184,17 @@ enum Overlay {
         if p.date {
             let day = stamp(p, source), t = dateText(day), q = dateBox(p, W, H, day), I = ink ?? DateInk.plain(p.ds), x = rect.minX + q.x, y = rect.minY + q.y
             if I.shade > 0 {
-                let N = 8, cols = (0...N).map { i -> CGColor in let t = Double(i) / Double(N); return rgb(18, 8, 2, I.shade * pow(1 - t, 1.6) * (1 + t * 0.6)) }
+                let N = 8, cols = (0...N).map { i -> CGColor in let t = Double(i) / Double(N); return rgb(18, 8, 2, I.shade * 0.55 * pow(1 - t, 1.6) * (1 + t * 0.6)) }
                 if let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: cols as CFArray, locations: (0...N).map { CGFloat($0) / CGFloat(N) }) {
                     c.saveGState(); c.translateBy(x: x - q.w / 2, y: y - q.s * 0.36); c.scaleBy(x: q.w / 2 + q.s * 1.5, y: q.s * 1.6)
                     c.drawRadialGradient(g, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: []); c.restoreGState()
                 }
             }
             let col = rgb(I.color[0], I.color[1], I.color[2]), glow = rgb(I.glow[0], I.glow[1], I.glow[2])
-            for blur in [I.blur, 0.08] { c.saveGState(); c.setShadow(offset: .zero, blur: q.s * blur * k, color: glow); c.setFillColor(col); c.translateBy(x: x - q.w, y: y); c.addPath(led(t, q.s).path); c.fillPath(); c.restoreGState() }
+            if I.shade > 0 {     // viền tối mềm ôm sát nét số: đọc được cả khi nền là sọc áo hay bãi cỏ
+                for (blur, a) in [(0.3, 0.8), (0.12, 0.7)] { c.saveGState(); c.setShadow(offset: .zero, blur: q.s * blur * k, color: rgb(18, 8, 2, a)); c.setFillColor(rgb(18, 8, 2, a)); c.translateBy(x: x - q.w, y: y); c.addPath(led(t, q.s).path); c.fillPath(); c.restoreGState() }
+            }
+            for blur in [I.shade > 0 ? 0.05 : I.blur, 0.08] { c.saveGState(); c.setShadow(offset: .zero, blur: q.s * blur * k, color: glow); c.setFillColor(col); c.translateBy(x: x - q.w, y: y); c.addPath(led(t, q.s).path); c.fillPath(); c.restoreGState() }
         }
         if p.frame == 2 && !p.cap.isEmpty {
             var s = m * 0.075; let w = Double(Bitmap.width(p.cap, sans(s))); if w > canvas.width * 0.88 { s *= canvas.width * 0.88 / w }
@@ -248,7 +251,7 @@ struct DateInk: Equatable {
         let yl = [255.0, 232, 178]; var La = L0
         for i in 1...6 {
             let t = (0..<3).map { c[$0] + (yl[$0] - c[$0]) * Double(i) * 0.1 }, Lt = lum(t[0], t[1], t[2]); if Lt > La { d.color = t; La = Lt }
-            if La > Lm && cr(La, Lm) >= 2.4 { return d }
+            if La > Lm && cr(La, Lm) >= 2.4 { if cr(La, Lh) < 1.6 { d.shade = 0.14 }; return d }
         }
         let tg = max(0.004, (La + 0.05) / 2.4 - 0.05); d.shade = min(0.42, max(0.12, 1 - tg / max(Lm, 0.01))); d.blur = 0.42; return d
     }

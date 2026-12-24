@@ -126,6 +126,13 @@ final class Subject: @unchecked Sendable {
             p *= (1 - line(i) * (0.6 + 0.4 * day)) * (1 - 0.4 * day); if p > 0.05 + 0.07 * day { pick.append((i, p)) }
         } } }
         pick.sort { $0.p > $1.p }
+        // đám đông xa dưới nắng có hàng trăm chấm lóe li ti sát nhau: càng dày thì càng dịu, để phông mờ ra là một mảng êm
+        if day > 0 {
+            let c = max(1, long / 9), gw = w / c + 1; var crowd = [Int](repeating: 0, count: gw * (h / c + 1)), taken = Set<Int>(); let u = max(5, long / 60)
+            for q in pick where taken.insert((q.i / w / u) * w + q.i % w / u).inserted { crowd[(q.i / w / c) * gw + q.i % w / c] += 1 }
+            for k in pick.indices { let i = pick[k].i, n = Float(crowd[(i / w / c) * gw + i % w / c]); pick[k].p *= 1 - day * 0.75 * Subject.ramp(3, 10, n) }
+            pick.removeAll { $0.p < 0.05 + 0.05 * day }; pick.sort { $0.p > $1.p }
+        }
         // mỗi vùng nhỏ chỉ giữ một đèn sáng nhất
         let gap = max(5, long / 60); var used = [Bool](repeating: false, count: n)
         for q in pick where !used[q.i] {
