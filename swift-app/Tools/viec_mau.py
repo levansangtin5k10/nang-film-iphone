@@ -9,6 +9,6 @@ for f in sorted(os.listdir(a)):
     if e.lower() not in ('.jpg', '.dng', '.nef', '.cr2', '.arw', '.heic'): continue
     p = f'{a}/{f}'
     J.append({'in': p, 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'scene': True, 'side': 900, 'p': goc, 'nhin': f'{o}/{n}_nguoi.png'})
-    for i in range(4): J.append({'in': p, 'out': f'{o}/{n}_td{i}.png', 'scene': True, 'beauty': i, 'side': 900, 'p': {'date': False}})
+    for i in range(5): J.append({'in': p, 'out': f'{o}/{n}_td{i}.png', 'scene': True, 'beauty': i, 'side': 900, 'p': {'date': False}})
     for l in SOI: J.append({'in': p, 'out': f'{o}/{n}_F{l}.png', 'look': l, 'auto': True, 'side': 900, 'p': {'date': False, 'dust': 0, 'lks': 0}})
 json.dump(J, sys.stdout)

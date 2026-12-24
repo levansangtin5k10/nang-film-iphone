@@ -311,12 +311,12 @@ enum Auto {
     /// Những kiểu film hợp với từng loại ảnh, hợp nhất đứng đầu: (film, độ đậm, chất âm bản).
     static func recipes(_ m: Mood, warm: Bool = false) -> [(look: String, amt: Float, neg: Float)] {
         switch m {
-        // mỗi kiểu một tính cách khác hẳn nhau, để bấm lần nữa là thấy ảnh đổi thật: nắng ấm, xanh két và cam, dịu kiểu phim, đen trắng
+        // mỗi kiểu một tính cách khác hẳn nhau, để bấm lần nữa là thấy ảnh đổi thật: nắng ấm, xanh két và cam, trong mát, dịu kiểu phim, đen trắng
         case .night: [("demngoc", 0.85, 0.3), ("nangtat", 0.8, 0.3), ("dem800", 0.7, 0.3), ("bac", 0.9, 0.3)]
         case .golden: [("chieu", 0.95, 0.4), ("nangtat", 0.85, 0.35), ("hophach", 0.7, 0.4), ("bac", 0.9, 0.35)]
-        case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.65, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
-        case .person: [("chieu", 0.7, 0.3), ("nangtat", 0.6, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]
-        case .sky: [("vang200", 0.85, 0.35), ("nangtat", 0.75, 0.35), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
+        case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.65, 0.3), ("xanh200", 0.85, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
+        case .person: [("chieu", 0.7, 0.3), ("nangtat", 0.6, 0.3), ("xanh200", 0.85, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]
+        case .sky: [("vang200", 0.85, 0.35), ("nangtat", 0.75, 0.35), ("xanh200", 0.9, 0.35), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
         case .green: [("rungngoc", 0.7, 0.35), ("chieu", 0.8, 0.4), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
         case .indoor where warm: [("dienanh50", 0.85, 0.3), ("nangtat", 0.65, 0.3), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
         case .indoor: [("chieu", 0.75, 0.35), ("nangtat", 0.65, 0.3), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
@@ -330,7 +330,9 @@ enum Auto {
         // da rất sẫm nằm trong vùng tối của film: màu nhuộm bóng xanh két sẽ làm da ngả xanh, nên đổi sang màu nắng vàng
         let deep = s.hasPerson && s.faces.contains { f in f.box.height > 0.08 && (face(f.box, s.tw, s.th) { i in (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }).map { $0.L < 38 } ?? false }
         // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu ảnh in cũ, da nâu ấm
-        return deep ? L.map { $0.look == "nangtat" ? (look: "vang200", amt: Float(0.75), neg: $0.neg) : $0.look == "phimtruong" ? (look: "hn88", amt: Float(0.65), neg: $0.neg) : $0 } : L
+        if !deep { return L }
+        let swap: [String: (look: String, amt: Float)] = ["nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("hn88", 0.65)]
+        return L.map { r in if let q = swap[r.look] { return (look: q.look, amt: q.amt, neg: r.neg) }; return r }
     }
 
     /// Các màu film hợp với ảnh này, hợp nhất đứng đầu.
