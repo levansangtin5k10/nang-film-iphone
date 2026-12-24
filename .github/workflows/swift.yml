@@ -6,11 +6,13 @@ on:
     paths: ['swift-app/**', '.github/workflows/swift.yml']
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
-# Lời ghi commit quyết định phần nào chạy, để đỡ chờ máy: [goi] đóng gói .ipa, [intel] chạy thêm máy Intel, [giao dien] bỏ phần dựng ảnh, [mau] chỉ dựng ảnh màu.
+# Lời ghi commit quyết định phần nào chạy, để đỡ chờ máy: [goi] đóng gói .ipa, [intel] chạy thêm máy Intel, [arm] chạy thêm bộ đầy đủ trên máy ARM (hay phải chờ lâu), [giao dien] bỏ phần dựng ảnh, [mau] chỉ dựng ảnh màu.
+# Không có thẻ: dựng ảnh rút gọn và thử chạm trên máy Intel, có máy ngay.
 permissions: { contents: write }
 jobs:
   tat_ca:      # gộp một việc: máy Mac của GitHub hay hết chỗ, xin một máy dễ hơn xin ba
     name: Swift
+    if: contains(github.event.head_commit.message, '[arm]')
     strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }     # máy nào rảnh trước thì có kết quả trước
     runs-on: ${{ matrix.may }}
     timeout-minutes: 50
@@ -60,7 +62,7 @@ jobs:
   tat_ca_2:    # lần đầu GitHub không còn máy nào (hủy sau 15 phút) thì tự xin lại
     name: Swift lần 2
     needs: tat_ca
-    if: "!cancelled() && needs.tat_ca.outputs.co_may != '1'"
+    if: "!cancelled() && contains(github.event.head_commit.message, '[arm]') && needs.tat_ca.outputs.co_may != '1'"
     strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }
     runs-on: ${{ matrix.may }}
     timeout-minutes: 50
@@ -69,7 +71,7 @@ jobs:
   tat_ca_3:
     name: Swift lần 3
     needs: [tat_ca, tat_ca_2]
-    if: "!cancelled() && needs.tat_ca.outputs.co_may != '1' && needs.tat_ca_2.outputs.co_may != '1'"
+    if: "!cancelled() && contains(github.event.head_commit.message, '[arm]') && needs.tat_ca.outputs.co_may != '1' && needs.tat_ca_2.outputs.co_may != '1'"
     strategy: { fail-fast: false, matrix: { may: [macos-15, macos-26] } }
     runs-on: ${{ matrix.may }}
     timeout-minutes: 50
@@ -92,6 +94,72 @@ jobs:
       - name: Tự dùng app trên iPhone giả lập
         env: { GH_TOKEN: '${{ github.token }}', DUOI: '-intel' }
         run: xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1; bash Tools/gia_lap.sh
+  anh_mo:      # ảnh xóa phông rút gọn, dựng trên máy Intel
+    name: Ảnh xóa phông
+    if: ${{ !contains(github.event.head_commit.message, '[giao dien]') && !contains(github.event.head_commit.message, '[mau]') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
+      - run: bash Tools/lay_mo_hinh.sh
+      - name: Biên dịch lõi ảnh
+        run: |
+          swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
+          test -x /tmp/render && xcrun coremlcompiler compile NangFilm/Resources/XaGan.mlpackage /tmp
+      - uses: actions/cache@v4
+        with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-mo', restore-keys: anh- }
+      - run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
+      - name: Dựng ảnh
+        env: { NHANH: 1 }
+        run: mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt | tail -20
+      - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
+        if: ${{ !cancelled() }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash Tools/gui.sh mo /tmp/mo
+  anh_mau:
+    name: Ảnh màu
+    if: ${{ !contains(github.event.head_commit.message, '[giao dien]') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Biên dịch lõi ảnh
+        run: |
+          swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
+          test -x /tmp/render
+      - uses: actions/cache@v4
+        with: { path: /tmp/anh, key: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-${{ github.run_id }}", restore-keys: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-" }
+      - run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_mau.json
+      - name: Dựng ảnh
+        run: mkdir -p /tmp/ra && python3 Tools/viec_mau.py /tmp/anh /tmp/ra > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json | tee /tmp/ra/log.txt | tail -5
+      - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
+        if: ${{ !cancelled() }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash Tools/gui.sh mau /tmp/ra
+  cham:        # thử chạm trên iPhone giả lập
+    name: Thử chạm ${{ matrix.v.ten }}
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { v: [{ ten: cham1, phan: test7DiHet }, { ten: cham2, phan: 'test1ThuVien test2CaPhe test3PhoDem' }] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
+      - run: bash Tools/lay_mo_hinh.sh; python3 Tools/ngon_ngu.py
+      - uses: actions/cache@v4
+        with: { path: /tmp/anh, key: 'gd-anh-${{ github.run_id }}-${{ matrix.v.ten }}', restore-keys: gd-anh- }
+      - run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_giao_dien.json
+      - name: Dùng thử app
+        env: { PHAN: '${{ matrix.v.phan }}' }
+        run: bash Tools/giao_dien.sh
+      - name: Gửi kết quả vào bản nháp
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: mkdir -p /tmp/kq && mv /tmp/man /tmp/tay /tmp/sim.log /tmp/kq/ 2>/dev/null || true; bash Tools/gui.sh ${{ matrix.v.ten }} /tmp/kq
   ipa:         # máy Intel: hàng chờ riêng, thường rảnh hơn
     name: Đóng gói
     if: contains(github.event.head_commit.message, '[goi]')

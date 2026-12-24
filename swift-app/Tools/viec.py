@@ -69,4 +69,7 @@ for n in ('caphe0', 'hoa1', 'pho0', 'xe1', 'khinhkhi0', 'treem0', 'cho0'):
         for l in json.load(open(os.path.join(here, '../NangFilm/Resources/looks.json'))): J.append({'in': f'{a}/{n}.jpg', 'out': f"{o}/{n}_F{l['id']}.png", 'look': l['id'], 'auto': True, 'side': 480, 'p': {'date': False, 'dust': 0, 'lks': 0}})
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = sorted((j for j in J if mo(j) == (sys.argv[3] == 'mo')), key=lambda j: '_F' not in j['out'])     # phần xóa phông dựng trước để xem sớm
+if os.environ.get('NHANH'):     # bộ rút gọn cho máy Intel
+    it = ('caphe0', 'caphe1', 'danglong0', 'danglong1', 'cuoi0', 'cuoi1', 'xe1', 'chandung20', 'chandung21', 'pho0', 'treem0', 'cho0', 'doan0', 'selfie0')
+    J = [j for j in J if '/gan' in j['out'] or (os.path.basename(j['in']).split('.')[0] in it and any(j['out'].endswith(f'_{k}.png') for k in ('mo0', 'mo1', 'mozoom', 'motd', 'ong0', 'ong8', 'ong9')))]
 json.dump(J, sys.stdout)
