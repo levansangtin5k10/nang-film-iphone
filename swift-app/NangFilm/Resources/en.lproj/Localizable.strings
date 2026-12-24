@@ -109,7 +109,7 @@
 "Hồng hào" = "Rosy";
 "Đều màu da" = "Even tone";
 "Độ xóa" = "Blur amount";
-"Đốm sáng" = "Highlights glow";
+"Đốm sáng" = "Bokeh";
 "Độ nét" = "Sharpness";
 "Chiều sâu" = "Depth";
 "Cỡ hạt" = "Grain size";
@@ -175,6 +175,7 @@
 "Phóng %.1f×" = "Zoom %.1f×";
 "vi_VN" = "en_US";
 "Gốc" = "Original";
+"Tự do" = "Free";
 "Chuẩn" = "Standard";
 "Mềm 160" = "Soft 160";
 "Vàng 200" = "Gold 200";
@@ -239,7 +240,7 @@
 "Hoài niệm" = "Nostalgic";
 "Dịp chụp" = "Occasion";
 "Ngày Thường 200" = "Everyday 200";
-"Lá Non 200" = "Fresh Leaf 200";
+"Lá Non 200" = "Leaf 200";
 "Cả Ngày 400" = "All Day 400";
 "Bụi Phố 400" = "Street Dust 400";
 "Dừng phơi sáng" = "Stop exposure";

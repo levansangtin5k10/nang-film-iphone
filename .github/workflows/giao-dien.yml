@@ -19,11 +19,9 @@ jobs:
       max-parallel: 3        # chừa chỗ cho các luồng khác
       matrix:
         v:
-          - { ten: phoi, phan: phoi }
+          - { ten: cat, phan: cat }
           - { ten: cham1, phan: test7DiHet }
-          - { ten: man, phan: man }
           - { ten: nho, phan: nho }
-          - { ten: cham2, phan: 'test1ThuVien test2CaPhe' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

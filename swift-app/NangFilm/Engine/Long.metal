@@ -10,11 +10,22 @@ static inline float3 toGam(float3 c) { return select(1.055 * pow(max(c, 1e-6), 1
 // Đèn xe, đèn đường bị cháy trắng trong từng khung: ánh sáng thật mạnh hơn trắng rất nhiều lần, phần dư này làm nên vệt sáng.
 static inline float spare(float m) { return 30.0 * smoothstep(0.7, 1.0, m) * m; }
 
+// Khung lệch nửa điểm ảnh mà lấy mẫu thẳng thì cộng 90 khung lại bị mềm; lấy mẫu bậc ba (Catmull-Rom, 9 lần đọc) giữ được nét.
+static inline float3 crisp(texture2d<float> t, sampler s, float2 q, float2 z) {
+    float2 b = floor(q - 0.5) + 0.5, f = q - b;
+    float2 w0 = f * (-0.5 + f * (1 - 0.5 * f)), w1 = 1 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w = w1 + w2;
+    float2 p0 = (b - 1) / z, p1 = (b + w2 / w) / z, p3 = (b + 2) / z;
+    float3 c = (t.sample(s, float2(p0.x, p0.y)).rgb * w0.x + t.sample(s, float2(p1.x, p0.y)).rgb * w.x + t.sample(s, float2(p3.x, p0.y)).rgb * w3.x) * w0.y;
+    c += (t.sample(s, float2(p0.x, p1.y)).rgb * w0.x + t.sample(s, float2(p1.x, p1.y)).rgb * w.x + t.sample(s, float2(p3.x, p1.y)).rgb * w3.x) * w.y;
+    c += (t.sample(s, float2(p0.x, p3.y)).rgb * w0.x + t.sample(s, float2(p1.x, p3.y)).rgb * w.x + t.sample(s, float2(p3.x, p3.y)).rgb * w3.x) * w3.y;
+    return saturate(c);
+}
+
 kernel void longAddCS(texture2d<float> src [[texture(0)]], device float4 *sum [[buffer(0)]], constant LongU &u [[buffer(1)]], uint2 id [[thread_position_in_grid]]) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
     float2 z = float2(u.w, u.h), c = z * 0.5, p = float2(id) + 0.5 - c; float S = min(z.x, z.y);
     float2 q = p + u.a * p + u.b * float2(-p.y, p.x) + float2(u.x, u.y) * S + c;
-    float3 l = toLin(src.sample(s, q / z).rgb);
+    float3 l = toLin(crisp(src, s, q, z));
     sum[id.y * u.w + id.x] += float4(l, spare(max3(l.r, l.g, l.b)));
 }
 // Màu của phần sáng dư, chỉ cần nửa cỡ.

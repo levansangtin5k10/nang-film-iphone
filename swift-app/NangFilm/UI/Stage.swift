@@ -40,7 +40,8 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     // lật màu
     private struct Flip { var id: String, dir: CGFloat, x: CGFloat = 0, target: CGFloat? = nil, commit = false, s = Spring() }
     private var flip: Flip?
-    private enum Mode { case none, flip, amount, value, menu, pan, spot, crop }
+    private enum Mode { case none, flip, amount, value, menu, pan, spot, crop, corner }
+    private var grab = (x: 0, y: 0)               // góc hay cạnh khung cắt đang nắm: -1, 0, 1 theo mỗi chiều
     private var close = false
     private var mode = Mode.none, v0: Float = 0, i0 = 0, start = Params(), panStart = CGPoint.zero
     private var pinchZoom: CGFloat = 1, pinchPan = CGPoint.zero, pinchAt = CGPoint.zero
@@ -107,7 +108,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         let measured = dirty, dragging = active; if dragging && beat > 0 && now - beat < 0.25 { Pace.frame(now - beat) }; beat = dragging ? now : 0
         if model.comparing {
             var q = Params(); let p = peeking ? Params() : model.p; q.look = "goc"; q.amt = 0; q.neg = 0; q.ana = 0; q.shp = 0; q.depth = 0; q.grain = 0; q.vig = 0; q.hal = 0; q.dust = 0; q.lks = 0; q.date = false
-            q.turn = p.turn; q.flip = p.flip; q.ratio = p.ratio; q.ang = p.ang; q.cz = p.cz; q.cx = p.cx; q.cy = p.cy; q.frame = p.frame; q.cap = p.cap
+            q.turn = p.turn; q.flip = p.flip; q.ratio = p.ratio; q.fr = p.fr; q.ang = p.ang; q.cz = p.cz; q.cx = p.cx; q.cy = p.cy; q.frame = p.frame; q.cap = p.cap
             if plainKey != q || plain == nil { plain = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); plainKey = q }
         } else if dirty || current == nil {
             if wantFade, let c = current { previous = c; current = nil; fadeStart = now; wake(0.35) }
@@ -203,7 +204,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         switch g.state {
         case .began:
             let v = g.velocity(in: self), h = abs(v.x) > abs(v.y); close = (zoomTo?.zoom ?? zoom) > 1.02; if close { zoomTo = nil }; start = model.p; panStart = pan
-            if model.tab == .spot { mode = .spot } else if model.tab == .crop { mode = .crop } else if close { mode = .pan }
+            if model.tab == .spot { mode = .spot } else if model.tab == .crop { let q = g.location(in: self), d = g.translation(in: self); mode = corner(at: CGPoint(x: q.x - d.x, y: q.y - d.y)) ? .corner : .crop } else if close { mode = .pan }
             else if model.tab == .cam || model.tab == .film { mode = h ? .flip : .amount; v0 = model.p.amt } else if model.tool != nil { mode = h ? .value : .menu; v0 = model.tool.map { model.p[keyPath: $0.key] } ?? 0; i0 = model.toolIndex } else { mode = .none }
             if flip?.target != nil { finishFlipNow() }
             g.setTranslation(.zero, in: self); if mode == .spot { place(g.location(in: self)) }
@@ -240,8 +241,23 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             guard let s = source else { return }; let r = model.photoRect, q = Geometry(start, source: s.size, maxSide: 1000)
             model.p.cx = Float(q.offset.x - d.x / max(1, r.width) * q.span.width); model.p.cy = Float(q.offset.y - d.y / max(1, r.height) * q.span.height)
             let c = Geometry(model.p, source: s.size, maxSide: 1000).offset; model.p.cx = Float(c.x); model.p.cy = Float(c.y); changed()
+        case .corner:
+            let r = model.photoRect, w = max(1, r.width), h = max(1, r.height); var b = (x0: CGFloat(0), y0: CGFloat(0), x1: CGFloat(1), y1: CGFloat(1)); let least: CGFloat = 0.12
+            if grab.x < 0 { b.x0 = min(1 - least, max(0, d.x / w)) } else if grab.x > 0 { b.x1 = max(least, min(1, 1 + d.x / w)) }
+            if grab.y < 0 { b.y0 = min(1 - least, max(0, d.y / h)) } else if grab.y > 0 { b.y1 = max(least, min(1, 1 + d.y / h)) }
+            if model.p.ratio != 0 && model.p.ratio != Ratio.free {      // đang khóa tỉ lệ: hai chiều co như nhau
+                let k = min(b.x1 - b.x0, b.y1 - b.y0); if grab.x < 0 { b.x0 = 1 - k } else { b.x1 = k }; if grab.y < 0 { b.y0 = 1 - k } else { b.y1 = k }
+            }
+            model.cropBox = CGRect(x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0)
         case .none: break
         }
+    }
+    /// Chỗ chạm có nằm ở góc hay cạnh khung cắt không. Khóa tỉ lệ thì chỉ nắm được góc.
+    private func corner(at q: CGPoint) -> Bool {
+        let r = model.photoRect, m: CGFloat = 30; if r.width < 60 || r.height < 60 || !r.insetBy(dx: -m, dy: -m).contains(q) { return false }
+        grab = (q.x < r.minX + m ? -1 : q.x > r.maxX - m ? 1 : 0, q.y < r.minY + m ? -1 : q.y > r.maxY - m ? 1 : 0)
+        let locked = model.p.ratio != 0 && model.p.ratio != Ratio.free, ok = locked ? grab.x != 0 && grab.y != 0 : grab.x != 0 || grab.y != 0
+        if ok { Haptic.tick() }; return ok
     }
 
     private func end(_ d: CGPoint, _ v: CGPoint, _ W: CGFloat, _ ok: Bool) {
@@ -258,6 +274,8 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             var g = Glide(zoom: zoom, pan: bounded(CGPoint(x: pan.x + v.x * 0.2, y: pan.y + v.y * 0.2), zoom), w: 6); g.x.v = v.x; g.y.v = v.y
             if hypot(bounded(pan, zoom).x - pan.x, bounded(pan, zoom).y - pan.y) > 0.5 { g.w = 14 }
             zoomTo = g; wake(0.5)
+        case .corner:
+            if ok, let b = model.cropBox, b.width < 0.99 || b.height < 0.99, let s = source { let q = Geometry.crop(model.p, to: b, source: s.size); model.cropBox = nil; Haptic.tap(); model.edit { $0 = q } } else { model.cropBox = nil }
         case .none: break
         }
         mode = .none; active = false; clearHud()
@@ -278,7 +296,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         let at = g.location(in: self)
         if g.state == .began { start = model.p; pinchZoom = zoom; pinchPan = pan; pinchAt = at; zoomTo = nil; active = true; cancelFlip() }
         if model.tab == .spot { model.p.rr = min(1.2, max(0.08, (start.rr == 0 ? 0.45 : start.rr) * Float(g.scale))); model.spotMoved(); changed() }
-        else if model.tab == .crop { model.p.cz = min(6, max(1, start.cz * Float(g.scale))); model.hud = tr("Phóng %.1f×", Double(model.p.cz)); changed() }
+        else if model.tab == .crop { model.p.cz = min(12, max(1, start.cz * Float(g.scale))); model.hud = tr("Phóng %.1f×", Double(model.p.cz)); changed() }
         else if g.numberOfTouches >= 2 || g.state == .ended {
             // giữ đúng điểm ảnh nằm dưới hai ngón tay
             let z = min(8, max(0.8, pinchZoom * g.scale)), c = CGPoint(x: bounds.midX, y: bounds.midY), k = z / pinchZoom
@@ -300,7 +318,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
 
     @objc private func onDouble(_ g: UITapGestureRecognizer) {
         guard model.hasPhoto else { return }; Haptic.tap()
-        if model.tab == .crop { model.edit { $0.cz = 1; $0.cx = 0; $0.cy = 0; $0.ang = 0 }; return }
+        if model.tab == .crop { model.edit { $0.cz = 1; $0.cx = 0; $0.cy = 0; $0.ang = 0; if $0.ratio == Ratio.free { $0.ratio = 0; $0.fr = 0 } }; return }
         if zoom > 1.02 { zoomTo = Glide(zoom: 1, pan: .zero) } else { let q = g.location(in: self); zoomTo = Glide(zoom: 2.6, pan: bounded(CGPoint(x: -(q.x - bounds.midX) * 1.6, y: -(q.y - bounds.midY) * 1.6), 2.6)) }
         wake(0.6)
     }

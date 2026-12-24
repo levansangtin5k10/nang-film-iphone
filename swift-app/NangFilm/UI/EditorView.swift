@@ -41,7 +41,7 @@ struct EditorView: View {
             #if DEBUG
             Demo.run(m)
             if let v = ProcessInfo.processInfo.environment["NF_LONG"], let n = Int(v) { UserDefaults.standard.set(n, forKey: "phoilau") }
-            if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { try? await Task.sleep(for: .seconds(8)); Demo.source = m.source; shoot = true } }
+            if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { await Demo.settle(m); Demo.source = m.source; shoot = true; try? await Task.sleep(for: .seconds(4)); print("NF_SAN") } }
             #endif
         }
     }
@@ -85,7 +85,8 @@ struct StageOverlay: View {
         ZStack {
             if m.tab == .spot && m.hasPhoto { SpotRing(rev: m.spotRev + m.rev) }
             if m.tab == .blur, let q = m.focusRing { FocusRing(at: q) }
-            if m.tab == .crop && m.hasPhoto { CropGrid(parts: m.tilting ? 9 : 3).stroke(.white.opacity(m.tilting ? 0.3 : 0.38), lineWidth: 0.6).frame(width: m.photoRect.width, height: m.photoRect.height).position(x: m.photoRect.midX, y: m.photoRect.midY) }
+            if m.tab == .crop && m.hasPhoto { CropFrame(rect: m.photoRect, box: m.cropBox) }
+            if m.tab == .crop && m.hasPhoto && m.cropBox == nil { CropGrid(parts: m.tilting ? 9 : 3).stroke(.white.opacity(m.tilting ? 0.3 : 0.38), lineWidth: 0.6).frame(width: m.photoRect.width, height: m.photoRect.height).position(x: m.photoRect.midX, y: m.photoRect.midY) }
             if let i = m.menu {
                 VStack(spacing: 0) {
                     ForEach(Array(m.tools.enumerated()), id: \.element.id) { n, t in
@@ -156,6 +157,27 @@ struct SpotRing: View {
     }
 }
 
+/// Khung cắt: bốn góc để nắm kéo, phần sẽ bị cắt bỏ thì tối đi.
+struct CropFrame: View {
+    let rect: CGRect, box: CGRect?
+    var body: some View {
+        let r = rect, b = box ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        let q = CGRect(x: r.minX + b.minX * r.width, y: r.minY + b.minY * r.height, width: b.width * r.width, height: b.height * r.height)
+        ZStack {
+            if box != nil {
+                Path { $0.addRect(r); $0.addRect(q) }.fill(.black.opacity(0.58), style: FillStyle(eoFill: true))
+                CropGrid().stroke(.white.opacity(0.5), lineWidth: 0.6).frame(width: q.width, height: q.height).position(x: q.midX, y: q.midY)
+            }
+            Path { p in
+                let n = min(22, q.width / 3, q.height / 3)
+                for (x, y, dx, dy) in [(q.minX, q.minY, n, n), (q.maxX, q.minY, -n, n), (q.minX, q.maxY, n, -n), (q.maxX, q.maxY, -n, -n)] {
+                    p.move(to: CGPoint(x: x + dx, y: y)); p.addLine(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x, y: y + dy))
+                }
+            }.stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)).shadow(color: .black.opacity(0.4), radius: 2)
+        }.allowsHitTesting(false)
+    }
+}
+
 struct CropGrid: Shape {
     var parts = 3
     func path(in r: CGRect) -> Path {
@@ -206,12 +228,17 @@ struct ShareSheet: UIViewControllerRepresentable {
 /// Cho máy giả lập: NF_TAB, NF_CAM, NF_PHOTO đặt sẵn màn hình cần chụp.
 @MainActor enum Demo {
     static var source: Source?
+    /// Chờ ảnh mở xong hẳn. Máy thử chậm nhanh rất khác nhau nên không đặt giờ cứng.
+    static func settle(_ m: Editor) async {
+        for _ in 0..<360 where m.busy != nil || !m.hasPhoto { try? await Task.sleep(for: .milliseconds(250)) }
+        try? await Task.sleep(for: .seconds(2))
+    }
     static func run(_ m: Editor) {
         let e = ProcessInfo.processInfo.environment
         if let f = e["NF_PHOTO"] { m.open(URL(fileURLWithPath: f)) }
         if let t = e["NF_TAB"], let i = Int(t), Tab.allCases.indices.contains(i) { m.tab = Tab.allCases[i] }
         Task {
-            try? await Task.sleep(for: .seconds(9))
+            await settle(m)
             if let c = e["NF_CAM"] { m.choose(c) }
             if m.tab == .spot { m.edit { $0.rex = 0.5; $0.rx = 0.4; $0.ry = 0.4; $0.rr = 0.5 } }
             if m.tab == .blur { m.focus(at: CGPoint(x: 0.5, y: 0.4)); try? await Task.sleep(for: .seconds(3)) }
@@ -223,8 +250,15 @@ struct ShareSheet: UIViewControllerRepresentable {
             if e["NF_ABOUT"] != nil { m.about = true }
             if e["NF_BENCH"] != nil, let s = m.source { Bench.run(s, m.p) }
             if e["NF_TILT"] != nil { m.p.ang = 0.3; m.tilting = true; m.syncLive(); m.stage?.changed(final: true) }
+            if let v = e["NF_CROP"], let src = m.source {
+                let b = CGRect(x: 0.3, y: 0.1, width: 0.6, height: 0.6)
+                if v == "1" { m.cropBox = b } else {
+                    m.edit { if v == "3" { $0.ang = 0.5 }; if v == "4" { $0.ratio = 1 }; $0 = Geometry.crop($0, to: b, source: src.size) }
+                }
+            }
             if e["NF_MENU"] != nil { m.menu = 3 }
             if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
+            if e["NF_SHOOT"] == nil { try? await Task.sleep(for: .seconds(2)); await settle(m); print("NF_SAN") }     // màn hình đã yên, chụp được
         }
     }
 }
