@@ -14,6 +14,7 @@ final class Subject: @unchecked Sendable {
         var depth: Float         // độ gần của chủ thể, 0..1
         var lead: Float          // chỗ chân chạm đất gần hơn `depth` bao nhiêu: đất sát chân phải nét như chân
         var open: Float          // 0,55...1: chủ thể càng nhỏ trong khung thì đứng càng xa, ống kính thật cũng chỉ mờ được ít
+        var far: Float           // phông ngay sau lưng cách chủ thể bao nhiêu độ gần, tới đó là phải mờ hết cỡ
         var behind: MTLTexture?  // độ gần của phông, đã gỡ phần dính vào chủ thể
     }
     /// Những ngọn đèn và điểm lóe trong ảnh, theo ảnh gốc, để ống kính vẽ thành đốm có hình.
@@ -286,15 +287,27 @@ final class Subject: @unchecked Sendable {
             return m
         }
         // giải viền và gỡ độ gần của phông không phụ thuộc nhau, làm cùng lúc cho nhanh
-        var r = Matting.Result(coef: [], alpha: []), rear: [UInt8] = []
+        var r = Matting.Result(coef: [], alpha: []), rear: [UInt8] = [], far: Float = 1
         DispatchQueue.concurrentPerform(iterations: 2) { k in
             if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h) }
-            else if !depthPx.isEmpty { rear = Near.behind(depthPx, mask(dw, dh), dw, dh).map { UInt8($0 * 255) } }
+            else if !depthPx.isEmpty { let q = mask(dw, dh), d = Near.behind(depthPx, q, dw, dh); rear = d.map { UInt8($0 * 255) }; far = reach(d, q, depth) }
         }
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
         let foot = Subject.foot(w, h) { a[$0] }
-        return Matte(texture: t, alpha: v, foot: foot, depth: depth, lead: lead(a, w, h, foot, depth), open: Subject.opening(w, h) { a[$0] },
+        return Matte(texture: t, alpha: v, foot: foot, depth: depth, lead: lead(a, w, h, foot, depth), open: Subject.opening(w, h) { a[$0] }, far: far,
                      behind: rear.isEmpty ? nil : GPU.shared.r8(rear, dw, dh))
+    }
+
+    /// Hàng rào, cổng, bức tường ngay sau lưng người chỉ lệch độ gần chút xíu, nhất là khi trong ảnh có vật khác rất gần máy.
+    /// Đo phông ở ngang nửa trên của chủ thể (bỏ mặt đất) để phần lớn phông ở đó mờ hẳn, không còn nét ngang với người.
+    private func reach(_ d: [Float], _ m: [Float], _ d0: Float) -> Float {
+        var y0 = dh, y1 = 0
+        for y in 0..<dh { for x in stride(from: 0, to: dw, by: 3) where m[y * dw + x] > 0.6 { y0 = min(y0, y); y1 = max(y1, y); break } }
+        if y1 <= y0 { return 1 }
+        var v: [Float] = []
+        for y in stride(from: 0, to: (y0 + y1) / 2, by: 2) { for x in stride(from: 0, to: dw, by: 2) { let i = y * dw + x; if m[i] < 0.2 && d[i] < d0 + 0.02 { v.append(d[i]) } } }
+        if v.count < 200 { return 1 }
+        v.sort(); return max(scene.hasPerson ? 0.07 : 0.14, (d0 - v[v.count * 6 / 10]) / 0.8)
     }
 
     /// Khối nhà hay bụi cây sâu nhiều lớp: chân ở gần hơn phần giữa. Không tính thì mặt đất mờ ngay sát hàng rào còn nét, trông như cắt dán.
