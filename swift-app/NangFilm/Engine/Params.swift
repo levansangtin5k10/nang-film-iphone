@@ -114,7 +114,7 @@ extension Params {
         depth = Catalog.look(look).dp
     }
     /// Bỏ những thứ chỉ nút Tự động mới đặt, để máy ảnh hay film khác ra đúng màu của nó.
-    private mutating func clearAuto() { pw = 0; sa = 0; ha2 = 0; if qs[1] == -0.1 && qs[2] == -0.3 { qs[1] = 0; qs[2] = 0 }; if qk[6] == -0.5 && qs[6] == -0.45 { qk[6] = 0; qs[6] = 0 }; if bk == 0.15 { bk = 0 } }
+    private mutating func clearAuto() { pw = 0; sa = 0; ha2 = 0; if qs[1] == -0.1 && qs[2] == -0.3 { qs[1] = 0; qs[2] = 0 }; if qk[6] == -0.5 && qs[6] == -0.45 { qk[6] = 0; qs[6] = 0 }; if qk[5] == -0.3 && qs[5] == -0.2 { qk[5] = 0; qs[5] = 0 }; if bk == 0.15 { bk = 0 } }
     mutating func use(look f: Look) {
         look = f.id; grain = f.gr; vig = f.v; hal = f.ha; depth = f.dp; clearAuto()
     }

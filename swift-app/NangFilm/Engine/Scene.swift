@@ -305,7 +305,8 @@ enum Auto {
         let L = recipes(m, warm: cast(s) > 0.11), O = s.thumb
         // da rất sẫm nằm trong vùng tối của film: màu nhuộm bóng xanh két sẽ làm da ngả xanh, nên đổi sang màu nắng vàng
         let deep = s.hasPerson && s.faces.contains { f in f.box.height > 0.08 && (face(f.box, s.tw, s.th) { i in (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }).map { $0.L < 38 } ?? false }
-        return deep ? L.map { $0.look == "nangtat" ? (look: "vang200", amt: Float(0.75), neg: $0.neg) : $0 } : L
+        // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu ảnh in cũ, da nâu ấm
+        return deep ? L.map { $0.look == "nangtat" ? (look: "vang200", amt: Float(0.75), neg: $0.neg) : $0.look == "phimtruong" ? (look: "hn88", amt: Float(0.65), neg: $0.neg) : $0 } : L
     }
 
     /// Các màu film hợp với ảnh này, hợp nhất đứng đầu.
@@ -323,7 +324,8 @@ enum Auto {
         if m == .night {
             // đêm dịu: vùng tối còn thấy người và mái nhà, đèn đường vàng gắt bớt cam, trời đêm xanh sâu chứ không tím điện
             p.con = min(0.1, p.con); p.sh = max(0.35, p.sh); p.bk = max(0.15, p.bk); p.warm -= Float(max(0, min(0.25, (cast(s) - 0.15) * 1.5)))
-            if r.look != "demngoc" && r.look != "nangtat" && p.qk[6] == 0 && p.qs[6] == 0 { p.qk[6] = -0.5; p.qs[6] = -0.45 }
+            if r.look != "demngoc" && r.look != "nangtat" && p.qk[6] == 0 && p.qs[6] == 0 { p.qk[6] = -0.5; p.qs[6] = -0.45
+                if p.qk[5] == 0 && p.qs[5] == 0 { p.qk[5] = -0.3; p.qs[5] = -0.2 } }     // trời đêm xanh mực, không xanh điện
         }
         // thân máy sạch: chỉ giữ quầng sáng và hạt mịn, bỏ bụi, viền màu, đèn chớp
         p.ana = 0.35; p.dust = 0; p.fringe = 0; p.flash = 0; p.fe = 0; p.pr = 0; p.fd = 0; p.push = 0; p.deep = 0; p.leak = 0; p.lks = 0

@@ -75,11 +75,39 @@ enum Near {
         // hàng nào không còn nền ở xa thì đã là chân trời hay mặt đất, không phải ngọn cây
         let open = (0..<h).map { y -> Float in let r = d[(y * w)..<(y * w + w)].sorted(); return 1 - ramp(0.02, 0.06, r[w / 20]) }
         func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-        return (0..<n).map { i in
+        let e = (0..<n).map { i -> Float in got[i] < 0.3 ? 0 : (0..<3).map { abs(C[$0][i] - back[$0][i] / got[i]) }.max()! }
+        let up = (0..<n).map { i -> Float in
             if got[i] < 0.3 || top[i] <= d[i] { return d[i] }
-            var e: Float = 0; for c in 0..<3 { e = max(e, abs(C[c][i] - back[c][i] / got[i])) }
-            return d[i] + (top[i] - d[i]) * ramp(0.07, 0.17, e) * ramp(0.3, 0.8, got[i]) * ramp(0.1, 0.28, d[i] / top[i]) * open[i / w] * (1 - ramp(most, most + 0.12, close[i]))     // chưa hề nổi lên thì là cảnh xa, để yên
+            return d[i] + (top[i] - d[i]) * ramp(0.07, 0.17, e[i]) * ramp(0.3, 0.8, got[i]) * ramp(0.1, 0.28, d[i] / top[i]) * open[i / w] * (1 - ramp(most, most + 0.12, close[i]))     // chưa hề nổi lên thì là cảnh xa, để yên
         }
+        return stand(up, e.map { $0 > 0.07 }, sure, w, h, reach: max(4, long / 32))
+    }
+
+    /// Thân và cành mảnh in trên trời: cả cây đứng ở một khoảng cách, nên khúc nào bị đo xa hơn thì lấy theo khúc liền kề.
+    private static func stand(_ d: [Float], _ solid: [Bool], _ sky: [Float], _ w: Int, _ h: Int, reach: Int) -> [Float] {
+        let n = w * h, ways = [(1, 0), (0, 1), (1, 1), (1, -1)]
+        func sees(_ x: Int, _ y: Int, _ dx: Int, _ dy: Int) -> Bool {
+            for k in 1...reach { let u = x + dx * k, v = y + dy * k; if u < 0 || v < 0 || u >= w || v >= h { return false }; if sky[v * w + u] > 0 { return true } }
+            return false
+        }
+        // mảnh: đi về hai phía ngược nhau đều gặp trời ngay
+        var thin = [Bool](repeating: false, count: n), any = false
+        for y in 0..<h { for x in 0..<w where solid[y * w + x] && sky[y * w + x] == 0 {
+            if ways.contains(where: { sees(x, y, $0.0, $0.1) && sees(x, y, -$0.0, -$0.1) }) { thin[y * w + x] = true; any = true }
+        } }
+        if !any { return d }
+        var o = d
+        func take(_ i: Int, _ x: Int, _ y: Int, _ s: Int) {
+            for (dx, dy) in [(-1, 0), (-1, -1), (0, -1), (1, -1)] {
+                let u = x + dx * s, v = y + dy * s; if u < 0 || v < 0 || u >= w || v >= h { continue }
+                let j = v * w + u, near = o[j]; if solid[j] && near > o[i] && d[i] > near * 0.4 { o[i] = near }
+            }
+        }
+        for _ in 0..<3 {
+            for y in 0..<h { for x in 0..<w where thin[y * w + x] { take(y * w + x, x, y, 1) } }
+            for y in stride(from: h - 1, through: 0, by: -1) { for x in stride(from: w - 1, through: 0, by: -1) where thin[y * w + x] { take(y * w + x, x, y, -1) } }
+        }
+        return o
     }
     /// Giá trị lớn nhất trong ô vuông cạnh 2r+1.
     private static func peak(_ s: [Float], _ w: Int, _ h: Int, _ r: Int) -> [Float] {
