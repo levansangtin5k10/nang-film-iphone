@@ -23,6 +23,9 @@ phoi)
   xcrun -sdk iphonesimulator swiftc -O -swift-version 5 -target $A-apple-ios17.0-simulator NangFilm/Engine/*.swift Tools/PhoiThu/main.swift -o /tmp/phoi 2>&1 | grep error: | sort -u | head -40
   for n in pho0 dem0 neon0; do f=$(ls /tmp/anh/$n.* 2>/dev/null | head -1); [ -z "$f" ] || xcrun simctl spawn $D /tmp/phoi "$PWD/NangFilm" "$f" /tmp/man/phoi_$n 2>&1 | grep -E 'PHOI|rror' | tee -a /tmp/man/phoi.log; done
   CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
+lien)
+  # chụp liên tiếp: hai tấm tráng phía sau, ô ảnh gần nhất hiện ở góc
+  may to iPhone-17-Pro; shot lien ${E}_SHOOT=1 ${E}_BURST=1; grep NF_BURST /tmp/man/lien.log; shot lien2 ${E}_SHOOT=1; NN=en shot lien3 ${E}_SHOOT=1 ;;
 nhip)
   may to iPhone-17-Pro; sleep 60; CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
 man)
