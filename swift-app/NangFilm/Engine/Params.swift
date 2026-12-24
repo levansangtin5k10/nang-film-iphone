@@ -113,7 +113,7 @@ extension Params {
         cam = c.id; look = s.look
         amt = s.amt ?? amt; grain = s.grain ?? grain; vig = s.vig ?? vig; hal = s.hal ?? hal; ana = s.ana ?? ana
         dust = s.dust ?? dust; fringe = s.fringe ?? fringe; flash = s.flash ?? flash; lks = s.lks ?? lks
-        shp = max(s.shp ?? d.shp, 0.22); neg = s.neg ?? 0; even = s.even ?? 0; gz = s.gz ?? 0.25
+        shp = max(s.shp ?? d.shp, 0.13); neg = s.neg ?? 0; even = s.even ?? 0; gz = s.gz ?? 0.25
         // máy lạnh như CCD cộng thêm độ lạnh vào cân trắng tự động
         warm = s.warm.map { aw + $0 } ?? aw
         date = s.date ?? false; ds = s.ds ?? ds; frame = s.frame ?? 0
