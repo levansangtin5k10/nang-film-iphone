@@ -12,6 +12,7 @@ final class Subject: @unchecked Sendable {
         var alpha: MTLTexture    // độ phủ, chỉ để xem thử
         var foot: Float          // chỗ chủ thể chạm đất (0..1 từ trên xuống), 2 = bị mép ảnh cắt ngang
         var depth: Float         // độ gần của chủ thể, 0..1
+        var lead: Float          // chỗ chân chạm đất gần hơn `depth` bao nhiêu: đất sát chân phải nét như chân
         var behind: MTLTexture?  // độ gần của phông, đã gỡ phần dính vào chủ thể
     }
     /// Những ngọn đèn và điểm lóe trong ảnh, theo ảnh gốc, để ống kính vẽ thành đốm có hình.
@@ -273,8 +274,19 @@ final class Subject: @unchecked Sendable {
             else if !depthPx.isEmpty { rear = Near.behind(depthPx, mask(dw, dh), dw, dh).map { UInt8($0 * 255) } }
         }
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
-        return Matte(texture: t, alpha: v, foot: Subject.foot(w, h) { a[$0] }, depth: depth,
+        let foot = Subject.foot(w, h) { a[$0] }
+        return Matte(texture: t, alpha: v, foot: foot, depth: depth, lead: lead(a, w, h, foot, depth),
                      behind: rear.isEmpty ? nil : GPU.shared.r8(rear, dw, dh))
+    }
+
+    /// Khối nhà hay bụi cây sâu nhiều lớp: chân ở gần hơn phần giữa. Không tính thì mặt đất mờ ngay sát hàng rào còn nét, trông như cắt dán.
+    private func lead(_ a: [Float], _ w: Int, _ h: Int, _ foot: Float, _ d0: Float) -> Float {
+        if foot > 1 || depthPx.isEmpty { return 0 }
+        // phần thấp nhất của chủ thể, 6% bề cao cuối cùng
+        var v: [Float] = []; let y1 = min(h - 1, Int(foot * Float(h))), y0 = max(0, y1 - h * 6 / 100)
+        for y in y0...y1 { for x in stride(from: 0, to: w, by: max(1, w / 256)) where a[y * w + x] > 0.6 { v.append(depth(at: CGPoint(x: (CGFloat(x) + 0.5) / CGFloat(w), y: (CGFloat(y) + 0.5) / CGFloat(h)))) } }
+        if v.count < 8 { return 0 }
+        v.sort(); return max(0, min(0.35, v[v.count * 3 / 4] - d0 - 0.02))
     }
 
     private func mean(_ ids: [Int]) -> Float {

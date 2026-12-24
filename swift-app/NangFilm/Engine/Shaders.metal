@@ -372,13 +372,14 @@ struct FocusU {
     float count, eye;                    // số điểm lấy mẫu của ống kính, độ dẹt của đốm ở góc ảnh
     float front, soft;                   // độ mờ của vật gần nhất phía trước, 1 = ép vùng chói cho đốm sáng còn thấy viền
     float fall;                          // phông tối dần ra góc khi mở khẩu lớn
+    float lead;                          // dải nét kéo thêm về phía trước, tới chỗ chân chủ thể chạm đất
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
 /// Vòng mờ của ống kính tỉ lệ thẳng với độ lệch độ gần. Phông xa nhất luôn mờ đủ, dù chủ thể đứng gần hay xa.
-static float lensCoc(float d0, float d) {
+static float lensCoc(float d0, float d, float lead) {
     float e = d0 - d, far = max(.2, d0 * .82);
-    float k = e > 0. ? (e - .035) / far : (-e - .06) / .5;
+    float k = e > 0. ? (e - .035) / far : (-e - .06 - lead) / .5;
     return clamp(k, 0., 1.);
 }
 /// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, tính từ màu theo hệ số của Matting
@@ -386,10 +387,10 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
                       texture2d<float> matte [[texture(1)]], texture2d<float> depth [[texture(2)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv, s = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty); float mn = min(z.x, z.y), m = 0., k, d = u.hasDepth > .5 ? depth.sample(lin, s).r : 0.;
     if (u.point > .5) {
-        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r);
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead);
         else k = smoothstep(.17, .62, length((p - float2(u.fx, u.fy)) * z) / mn);
     } else {
-        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r);
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead);
         else if (u.foot < 1.5) k = clamp(abs(s.y - u.foot) / (s.y > u.foot ? .3 : .42), .1, 1.);
         else k = 1.;
         if (u.hasMatte > .5) {
@@ -403,9 +404,9 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
             float t = float(i) * .5236, r = mn * (i % 2 ? .012 : .006); float2 q = p + float2(cos(t), sin(t)) * r / z;
             float v = depth.sample(lin, aff(q, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; hi = max(hi, v); lo = min(lo, v);
         }
-        if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi), lensCoc(u.d0, lo)));
+        if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi, u.lead), lensCoc(u.d0, lo, u.lead)));
     }
-    float near = u.hasDepth > .5 ? smoothstep(.07, .17, d - u.d0) * (1. - m) : 0.;      // vật đứng trước chủ thể
+    float near = u.hasDepth > .5 ? smoothstep(.07, .17, d - u.d0 - u.lead) * (1. - m) : 0.;      // vật đứng trước chủ thể
     return float4(k, m, near, d);
 }
 
