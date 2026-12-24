@@ -110,7 +110,12 @@ final class Tay: XCTestCase {
             if t == "Ánh sáng" || t == "Màu" { press("Chỉnh màu"); sleep(1) }; if t == "Cắt" { press("Cắt, khung"); sleep(1) }
             press(t); sleep(1); if t == "Ánh sáng" || t == "Hiệu ứng" || t == "Màu" { swipe(110, 0) }
             if t == "Điểm sáng" { mid.tap(); swipe(90, 0) }
-            if t == "Cắt" { press("4:5") }
+            if t == "Cắt" {
+                press("Tự do"); sleep(1); shot("cattudo0")
+                // kéo góc trên trái vào trong: ảnh đứng hay ngang thì góc ở chỗ khác nhau, nên kéo thử từ mép trái giữa ảnh trước
+                let l = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.4)); l.press(forDuration: 0.05, thenDragTo: l.withOffset(CGVector(dx: 110, dy: 0))); sleep(1); shot("cattudo1")
+                press("4:5")
+            }
             if t == "Khung" { press("Cuộn film") }
             sleep(1); shot(t.folding(options: .diacriticInsensitive, locale: nil).replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "D"))
         }

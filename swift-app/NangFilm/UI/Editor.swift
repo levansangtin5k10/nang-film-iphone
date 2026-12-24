@@ -105,6 +105,7 @@ final class Editor {
     var busy: String?
     var toast: String?
     var comparing = false
+    var cropBox: CGRect?                              // khung đang kéo góc, 0..1 trong phần ảnh đang thấy
     var tilting = false                               // đang chỉnh nghiêng: lưới dày hơn để dóng thẳng
     var dating = false                                // bảng đổi ngày in trên ảnh
     var about = false                                 // trang Cài đặt

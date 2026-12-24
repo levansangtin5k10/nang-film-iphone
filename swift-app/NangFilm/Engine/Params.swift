@@ -25,6 +25,7 @@ struct Params: Codable, Equatable {
     var bl = 0                   // ống kính, xem Lens
     // cắt
     var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
+    var fr: Float = 0            // tỉ lệ ngang trên cao khi cắt tự do, chỉ dùng khi ratio là Ratio.free
     // từng màu, đường cong, tông màu
     var qs = [Float](repeating: 0, count: 8), qk = [Float](repeating: 0, count: 8), ql = [Float](repeating: 0, count: 8)
     var sk: Float = 0            // máy tự hạ độ đậm cam của da cho hợp với màu film, không hiện ở thẻ Màu
@@ -62,7 +63,9 @@ func tr(_ s: String) -> String { Bundle.main.localizedString(forKey: s, value: s
 func tr(_ s: String, _ a: CVarArg...) -> String { String(format: tr(s), arguments: a) }
 
 enum Ratio {
-    static let all: [(name: String, value: Float)] = [("Gốc", 0), ("1:1", 1), ("4:5", 0.8), ("3:4", 0.75), ("2:3", 2.0 / 3), ("9:16", 0.5625), ("16:9", 16.0 / 9), ("3:2", 1.5)]
+    static let all: [(name: String, value: Float)] = [("Gốc", 0), ("1:1", 1), ("4:5", 0.8), ("3:4", 0.75), ("2:3", 2.0 / 3), ("9:16", 0.5625), ("16:9", 16.0 / 9), ("3:2", 1.5), ("Tự do", 0)]
+    static let free = 8
+    static func value(_ p: Params) -> CGFloat { p.ratio == free ? CGFloat(p.fr) : all.indices.contains(p.ratio) ? CGFloat(all[p.ratio].value) : 0 }
 }
 
 struct Look: Decodable, Identifiable {

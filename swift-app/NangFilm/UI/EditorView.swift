@@ -85,7 +85,8 @@ struct StageOverlay: View {
         ZStack {
             if m.tab == .spot && m.hasPhoto { SpotRing(rev: m.spotRev + m.rev) }
             if m.tab == .blur, let q = m.focusRing { FocusRing(at: q) }
-            if m.tab == .crop && m.hasPhoto { CropGrid(parts: m.tilting ? 9 : 3).stroke(.white.opacity(m.tilting ? 0.3 : 0.38), lineWidth: 0.6).frame(width: m.photoRect.width, height: m.photoRect.height).position(x: m.photoRect.midX, y: m.photoRect.midY) }
+            if m.tab == .crop && m.hasPhoto { CropFrame(rect: m.photoRect, box: m.cropBox) }
+            if m.tab == .crop && m.hasPhoto && m.cropBox == nil { CropGrid(parts: m.tilting ? 9 : 3).stroke(.white.opacity(m.tilting ? 0.3 : 0.38), lineWidth: 0.6).frame(width: m.photoRect.width, height: m.photoRect.height).position(x: m.photoRect.midX, y: m.photoRect.midY) }
             if let i = m.menu {
                 VStack(spacing: 0) {
                     ForEach(Array(m.tools.enumerated()), id: \.element.id) { n, t in
@@ -153,6 +154,27 @@ struct SpotRing: View {
             ZStack { Circle().stroke(.white.opacity(0.75), style: StrokeStyle(lineWidth: 1.2, dash: [6, 5])).frame(width: d, height: d); Circle().fill(Theme.sun).frame(width: 13, height: 13).overlay { Circle().stroke(.white, lineWidth: 2) } }
                 .position(x: r.minX + CGFloat(p.rx) * r.width, y: r.minY + CGFloat(p.ry) * r.height)
         }
+    }
+}
+
+/// Khung cắt: bốn góc để nắm kéo, phần sẽ bị cắt bỏ thì tối đi.
+struct CropFrame: View {
+    let rect: CGRect, box: CGRect?
+    var body: some View {
+        let r = rect, b = box ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        let q = CGRect(x: r.minX + b.minX * r.width, y: r.minY + b.minY * r.height, width: b.width * r.width, height: b.height * r.height)
+        ZStack {
+            if box != nil {
+                Path { $0.addRect(r); $0.addRect(q) }.fill(.black.opacity(0.58), style: FillStyle(eoFill: true))
+                CropGrid().stroke(.white.opacity(0.5), lineWidth: 0.6).frame(width: q.width, height: q.height).position(x: q.midX, y: q.midY)
+            }
+            Path { p in
+                let n = min(22, q.width / 3, q.height / 3)
+                for (x, y, dx, dy) in [(q.minX, q.minY, n, n), (q.maxX, q.minY, -n, n), (q.minX, q.maxY, n, -n), (q.maxX, q.maxY, -n, -n)] {
+                    p.move(to: CGPoint(x: x + dx, y: y)); p.addLine(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x, y: y + dy))
+                }
+            }.stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)).shadow(color: .black.opacity(0.4), radius: 2)
+        }.allowsHitTesting(false)
     }
 }
 
