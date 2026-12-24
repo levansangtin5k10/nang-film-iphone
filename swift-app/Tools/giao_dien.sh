@@ -27,7 +27,7 @@ nho)
   may nho iPhone-SE-3rd-generation && for NN in vi en; do for i in 0 1 2 4 5 7 8 9; do shot nho_$NN$i ${E}_TAB=$i; done; shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8; done
   NN=vi; may bang iPad-Air-11-inch-M3 && for i in 1 4; do CHO=30 shot ipad$i ${E}_TAB=$i; done ;;
 *)
-  may to iPhone-17-Pro; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
+  may to iPhone-17-Pro; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true; sleep 75     # máy giả lập vừa tạo còn bận sắp xếp dữ liệu, thử ngay thì chậm gấp mấy lần
   for t in $PHAN; do
     NOW=$(date +%s); TEST_RUNNER_NF_OUT=/tmp/tay xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 || echo "$t chua dat"
     grep -E '^TAY|error:|TEST (SUCC|FAIL)' /tmp/tay/$t.log | sort -u | head -14; echo "$t $(( $(date +%s) - NOW )) giay"

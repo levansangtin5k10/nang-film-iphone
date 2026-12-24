@@ -20,7 +20,7 @@ final class Tay: XCTestCase {
     private func note(_ s: String) { print("TAY", bai, s) }
 
     /// App rảnh khi nút Lưu bấm được.
-    private func idle(_ seconds: Double = 60) {
+    private func idle(_ seconds: Double = 150) {
         let b = app.buttons["Lưu"], end = Date().addingTimeInterval(seconds)
         while Date() < end { if b.exists && b.isEnabled { break }; usleep(300_000) }
         if Date() >= end { note("LOI: chờ quá \(Int(seconds)) giây") }
@@ -69,7 +69,7 @@ final class Tay: XCTestCase {
         dial(open); sleep(2); shot("mokhau")
         if let focus { app.coordinate(withNormalizedOffset: focus).tap(); sleep(4); shot("laynet") }
         press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
-        if ok.waitForExistence(timeout: 90) { note(ok.label) } else { note("LOI: không thấy báo đã lưu") }
+        if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: không thấy báo đã lưu") }
         shot("luu")
         // lưu xong nút Lưu thành Chia sẻ, đổi màu thì trở lại Lưu
         if !app.buttons["Chia sẻ"].waitForExistence(timeout: 5) { note("LOI: lưu xong không thấy nút Chia sẻ") }
@@ -95,7 +95,7 @@ final class Tay: XCTestCase {
         for (n, f) in [("5mun", "/tmp/anh/selfie0.jpg"), ("6mun", "/tmp/anh/munthat0.jpg"), ("7mat", "/tmp/anh/chandung20.jpg")] where FileManager.default.fileExists(atPath: f) {
             bai = n; step = 0; start(f); shot("mo"); press("Tự động"); usleep(400_000); idle(); sleep(3); shot("tudong")
             press("Da"); sleep(1); shot("da"); press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
-            if ok.waitForExistence(timeout: 90) { note(ok.label) } else { note("LOI: không thấy báo đã lưu") }
+            if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: không thấy báo đã lưu") }
         }
     }
 
