@@ -8,6 +8,7 @@ struct EditorView: View {
     @State private var share = false
     @State private var shoot = false
     @AppStorage("coach") private var coached = false
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,6 +31,11 @@ struct EditorView: View {
         .sheet(isPresented: Bindable(m).about) { AboutSheet { coached = false } }
         .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onChange(of: m.tab) { if !coached && m.hasPhoto && !m.isSample { withAnimation(.easeOut(duration: 0.25)) { coached = true } } }     // đã tự bấm vào mục khác thì khỏi che ảnh nữa
+        .onChange(of: phase) { _, v in if v == .inactive { m.rest() } }
+        .onOpenURL { u in
+            let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
+            if let k = try? Editor.keep(u) { shoot = false; library = false; m.open(k) } else { m.flash("Không đọc được file này.") }
+        }
         .onAppear {
             m.start()
             #if DEBUG
@@ -52,12 +58,13 @@ struct EditorView: View {
             if m.canRedo { Button { m.redo() } label: { Image(systemName: "arrow.uturn.forward").font(.system(size: 17, weight: .semibold)).frame(width: 36, height: 44) }.accessibilityLabel("Làm lại") }
             Spacer(minLength: 0)
             if m.isRaw && m.saved == nil { Text("RAW").font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 5).stroke(Theme.sun, lineWidth: 1) }.foregroundStyle(Theme.sun) }
-            if m.saved != nil && !m.canRedo { Button { share = true } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 44) }.accessibilityLabel("Chia sẻ ảnh vừa lưu") }
             Button { m.beautify() } label: { HStack(spacing: 5) { Image(systemName: "wand.and.stars"); Text("Tự động").lineLimit(1).minimumScaleFactor(0.8) }.font(.system(size: 14.5, weight: .semibold)).padding(.horizontal, 12).frame(height: 40).foregroundStyle(Theme.sun).overlay { Capsule().stroke(Theme.sun, lineWidth: 1.3) }.contentShape(Capsule()) }
                 .buttonStyle(.plain).disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Chỉnh cả ảnh cho đẹp bằng một chạm")
+            // lưu xong thì nút này thành Chia sẻ, chỉnh tiếp thì trở lại Lưu: khỏi lưu trùng và khỏi thêm một nút nữa
             Menu {
+                if m.saved != nil { Button { m.save() } label: { Label("Lưu thêm một bản", systemImage: "square.and.arrow.down") } }
                 Picker("Định dạng", selection: Bindable(m).format) { ForEach(Photo.Format.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-            } label: { Text("Lưu").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 17).frame(height: 40).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) } primaryAction: { m.save() }
+            } label: { Text(tr(m.saved == nil ? "Lưu" : "Chia sẻ")).font(.system(size: 16, weight: .semibold)).lineLimit(1).fixedSize().padding(.horizontal, m.saved == nil ? 17 : 13).frame(height: 40).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) } primaryAction: { if m.saved == nil { m.save() } else { share = true } }
                 .disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Giữ để chọn HEIC hoặc JPEG")
         }.padding(.horizontal, 14).padding(.vertical, 4)
     }

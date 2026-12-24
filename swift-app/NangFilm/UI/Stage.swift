@@ -72,6 +72,8 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     func load(_ s: Source, peek: Bool = false) { peeking = peek; source = s; rA = Self.renderer(); rB = Self.renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
     /// Đã cân màu xong: ảnh gốc tan dần sang ảnh film.
     func ready() { model.comparing = false; previous = plain; current = nil; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
+    /// Ảnh thật đã sẵn sàng sau bản chụp lúc rời app: tan dần từ bản đó sang.
+    func swapIn(_ s: Source) { let old = plain; load(s); model.comparing = false; previous = old; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
     func crossfade() { wantFade = true }
     func changed(final: Bool = false) { dirty = true; active = !final; wake() }
     /// Chủ thể vừa tách xong: ảnh tan dần sang bản đã xóa phông, không ngắt tay đang kéo.

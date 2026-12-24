@@ -5,5 +5,10 @@
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>NSCameraUsageDescription</key><string>Nắng Film dùng máy ảnh để bạn chụp ảnh film ngay trong app. Ảnh chỉ nằm trên máy của bạn.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key><string>Nắng Film cần quyền này để lưu ảnh bạn vừa chỉnh vào thư viện Ảnh.</string>
+	<key>CFBundleDocumentTypes</key><array><dict>
+		<key>CFBundleTypeName</key><string>Image</string><key>CFBundleTypeRole</key><string>Editor</string><key>LSHandlerRank</key><string>Alternate</string>
+		<key>LSItemContentTypes</key><array><string>public.image</string><string>public.camera-raw-image</string></array>
+	</dict></array>
+	<key>LSSupportsOpeningDocumentsInPlace</key><false/>
 	<key>UILaunchScreen</key><dict><key>UIColorName</key><string>Nen</string></dict>
 </dict></plist>

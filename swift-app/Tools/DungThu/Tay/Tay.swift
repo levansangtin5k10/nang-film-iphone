@@ -71,6 +71,9 @@ final class Tay: XCTestCase {
         press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
         if ok.waitForExistence(timeout: 90) { note(ok.label) } else { note("LOI: không thấy báo đã lưu") }
         shot("luu")
+        // lưu xong nút Lưu thành Chia sẻ, đổi màu thì trở lại Lưu
+        if !app.buttons["Chia sẻ"].waitForExistence(timeout: 5) { note("LOI: lưu xong không thấy nút Chia sẻ") }
+        press("Hoàn tác"); if !app.buttons["Lưu"].waitForExistence(timeout: 5) { note("LOI: đã chỉnh tiếp mà chưa thấy lại nút Lưu") }
     }
 
     /// Mở ảnh qua đúng bảng chọn ảnh của iPhone.

@@ -118,7 +118,7 @@ final class Editor {
     var plain: UIImage?                               // ảnh gốc thu nhỏ, hiện tạm khi ô màu chưa dựng xong
     var saved: URL?
     var photoRect = CGRect.zero                       // chỗ của ảnh trên màn hình, đơn vị point
-    var format = Photo.Format(rawValue: UserDefaults.standard.string(forKey: "format") ?? "") ?? .heic { didSet { UserDefaults.standard.set(format.rawValue, forKey: "format") } }
+    var format = Photo.Format(rawValue: UserDefaults.standard.string(forKey: "format") ?? "") ?? .heic { didSet { UserDefaults.standard.set(format.rawValue, forKey: "format"); if format != oldValue { saved = nil } } }
 
     /// Bản đọc cho giao diện: nối vào `rev` nên chip và nút tự vẽ lại sau mỗi lần chốt.
     var now: Params { _ = rev; return p }
@@ -311,16 +311,17 @@ final class Editor {
             do {
                 let work = Task.detached(priority: .userInitiated) { try Photo.open(url) }
                 // file RAW và ảnh rất lớn cần thời gian giải nén: hiện bản xem trước có sẵn trong file
-                if !sample, let q = await Task.detached(priority: .userInitiated, operation: { Photo.peek(url) }).value, id == loadID { stage?.load(q, peek: true); peeked = true }
+                let shot = restore == nil ? nil : Self.shot(of: url)      // mở lại bài đang làm: hiện ngay ảnh đã chỉnh chụp lúc rời app
+                if !sample, let q = await Task.detached(priority: .userInitiated, operation: { shot.flatMap { try? Photo.open($0) } ?? Photo.peek(url) }).value, id == loadID { stage?.load(q, peek: true); peeked = true }
                 let s = try await work.value
                 guard id == loadID else { return }
                 if !sample { Self.clean(keeping: url) }
-                source = s; beautyTurn = -1; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : nil
+                source = s; shotOf = nil; beautyTurn = -1; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
                 // đặt ngay thông số của ảnh mới, để ảnh không hiện tạm theo khung cắt của ảnh trước
                 p = q; last = q; past = []; ahead = []
-                stage?.load(s)
+                if !hold { stage?.load(s) }
                 let base = q
                 let r = await Task.detached(priority: .userInitiated) { () -> Params in
                     Photo.analyse(s); var q = base; if q.focus != nil { _ = s.focusSubject().matte(q.bs) }
@@ -329,7 +330,7 @@ final class Editor {
                 }.value
                 guard id == loadID else { return }
                 if restore == nil { p = r; last = r; past = []; ahead = [] }; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); suits = sample ? [] : Auto.suits(s.scene); busy = nil
-                publish(); stage?.ready(); Pace.open = Date().timeIntervalSince(began); persist(); makeThumbs(s, r, id)
+                publish(); if hold { stage?.swapIn(s) } else { stage?.ready() }; Pace.open = Date().timeIntervalSince(began); persist(); makeThumbs(s, r, id)
                 // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
                 Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { await Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) }.value } }
             } catch {
@@ -407,6 +408,17 @@ final class Editor {
     nonisolated private static func clean(keeping u: URL) {
         let fm = FileManager.default
         for f in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.hasPrefix("anh-") && f.lastPathComponent != u.lastPathComponent { try? fm.removeItem(at: f) }
+    }
+    nonisolated private static func shot(of u: URL) -> URL? { let v = u.appendingPathExtension("xem.jpg"); return FileManager.default.fileExists(atPath: v.path) ? v : nil }
+    @ObservationIgnored private var shotOf: Params?
+    /// Rời app thì chụp lại ảnh đang chỉnh, để lần sau mở lên là thấy ngay.
+    func rest() {
+        guard !isSample, busy == nil, let s = source, let u = s.url, u.path.hasPrefix(Self.folder.path), shotOf != p else { return }
+        let q = p; shotOf = q
+        Task.detached(priority: .userInitiated) {
+            guard let t = Renderer().still(s, q, maxSide: 1400), let i = Photo.ciImage(t) else { return }
+            try? Photo.ci.writeJPEGRepresentation(of: i, to: u.appendingPathExtension("xem.jpg"), colorSpace: Photo.p3, options: [:])
+        }
     }
     private struct Session: Codable { var file: String, p: Params }
     private func persist() {
