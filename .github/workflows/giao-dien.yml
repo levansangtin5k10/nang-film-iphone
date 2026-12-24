@@ -20,7 +20,8 @@ jobs:
       matrix:
         v:
           - { ten: phoi, phan: phoi }
-          - { ten: cham1, phan: 'test7DiHet' }
+          - { ten: cham1, phan: 'test7DiHet test2CaPhe' }
+          - { ten: man, phan: man }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

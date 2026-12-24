@@ -41,7 +41,7 @@ struct EditorView: View {
             #if DEBUG
             Demo.run(m)
             if let v = ProcessInfo.processInfo.environment["NF_LONG"], let n = Int(v) { UserDefaults.standard.set(n, forKey: "phoilau") }
-            if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { try? await Task.sleep(for: .seconds(8)); Demo.source = m.source; shoot = true } }
+            if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { await Demo.settle(m); Demo.source = m.source; shoot = true; try? await Task.sleep(for: .seconds(4)); print("NF_SAN") } }
             #endif
         }
     }
@@ -228,12 +228,17 @@ struct ShareSheet: UIViewControllerRepresentable {
 /// Cho máy giả lập: NF_TAB, NF_CAM, NF_PHOTO đặt sẵn màn hình cần chụp.
 @MainActor enum Demo {
     static var source: Source?
+    /// Chờ ảnh mở xong hẳn. Máy thử chậm nhanh rất khác nhau nên không đặt giờ cứng.
+    static func settle(_ m: Editor) async {
+        for _ in 0..<360 where m.busy != nil || !m.hasPhoto { try? await Task.sleep(for: .milliseconds(250)) }
+        try? await Task.sleep(for: .seconds(2))
+    }
     static func run(_ m: Editor) {
         let e = ProcessInfo.processInfo.environment
         if let f = e["NF_PHOTO"] { m.open(URL(fileURLWithPath: f)) }
         if let t = e["NF_TAB"], let i = Int(t), Tab.allCases.indices.contains(i) { m.tab = Tab.allCases[i] }
         Task {
-            try? await Task.sleep(for: .seconds(9))
+            await settle(m)
             if let c = e["NF_CAM"] { m.choose(c) }
             if m.tab == .spot { m.edit { $0.rex = 0.5; $0.rx = 0.4; $0.ry = 0.4; $0.rr = 0.5 } }
             if m.tab == .blur { m.focus(at: CGPoint(x: 0.5, y: 0.4)); try? await Task.sleep(for: .seconds(3)) }
@@ -247,6 +252,7 @@ struct ShareSheet: UIViewControllerRepresentable {
             if e["NF_TILT"] != nil { m.p.ang = 0.3; m.tilting = true; m.syncLive(); m.stage?.changed(final: true) }
             if e["NF_MENU"] != nil { m.menu = 3 }
             if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
+            if e["NF_SHOOT"] == nil { try? await Task.sleep(for: .seconds(2)); await settle(m); print("NF_SAN") }     // màn hình đã yên, chụp được
         }
     }
 }

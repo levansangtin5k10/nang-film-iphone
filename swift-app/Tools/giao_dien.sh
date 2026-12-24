@@ -10,13 +10,19 @@ APP=/tmp/ds/Build/Products/Debug-iphonesimulator/NangFilm.app
 RT=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+' | sort -V | tail -1); echo "$RT $A"
 may() { D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; }
 E=SIMCTL_CHILD_NF; NN=vi
-shot() { n=$1; shift; xcrun simctl terminate $D com.nangfilm.swift 2>/dev/null; env "$@" xcrun simctl launch --console-pty $D com.nangfilm.swift -AppleLanguages "($NN)" -AppleLocale $NN > /tmp/man/$n.log 2>&1 & sleep ${CHO:-20}; xcrun simctl io $D screenshot /tmp/man/$n.png > /dev/null 2>&1; }
+# Chụp khi app báo màn hình đã yên (NF_SAN), hoặc sau đúng CHO giây nếu có đặt.
+shot() {
+  n=$1; shift; xcrun simctl terminate $D com.nangfilm.swift 2>/dev/null
+  env "$@" xcrun simctl launch --console-pty $D com.nangfilm.swift -AppleLanguages "($NN)" -AppleLocale $NN > /tmp/man/$n.log 2>&1 &
+  if [ -n "$CHO" ]; then sleep $CHO; else for i in $(seq 100); do grep -q NF_SAN /tmp/man/$n.log && break; sleep 1; done; [ $i -lt 100 ] || echo "$n: chờ quá 100 giây"; sleep 1; fi
+  xcrun simctl io $D screenshot /tmp/man/$n.png > /dev/null 2>&1
+}
 case "$PHAN" in
 phoi)
   may to iPhone-17-Pro
   xcrun -sdk iphonesimulator swiftc -O -swift-version 5 -target $A-apple-ios17.0-simulator NangFilm/Engine/*.swift Tools/PhoiThu/main.swift -o /tmp/phoi 2>&1 | grep error: | sort -u | head -40
   for n in pho0 dem0 neon0; do f=$(ls /tmp/anh/$n.* 2>/dev/null | head -1); [ -z "$f" ] || xcrun simctl spawn $D /tmp/phoi "$PWD/NangFilm" "$f" /tmp/man/phoi_$n 2>&1 | grep -E 'PHOI|rror' | tee -a /tmp/man/phoi.log; done
-  CHO=90 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
+  CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
 man)
   may to iPhone-17-Pro
   # mở RAW: chụp sớm để thấy bản xem trước, rồi chụp lúc xong
@@ -25,12 +31,14 @@ man)
   NN=en; for i in 0 1 2 3 4 5 7 8 9; do shot en$i ${E}_TAB=$i; done; shot enchup ${E}_SHOOT=1 ${E}_LONG=3; shot encaidat ${E}_ABOUT=1 ;;
 nho)
   may nho iPhone-SE-3rd-generation && for NN in vi en; do for i in 0 1 2 4 5 7 8 9; do shot nho_$NN$i ${E}_TAB=$i; done; shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8; done
-  NN=vi; may bang iPad-Air-11-inch-M3 && for i in 1 4; do CHO=30 shot ipad$i ${E}_TAB=$i; done ;;
+  NN=vi; may bang iPad-Air-11-inch-M3 && for i in 1 4; do shot ipad$i ${E}_TAB=$i; done ;;
 *)
   may to iPhone-17-Pro; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
+  # app đứng lâu thì ghi lại luồng màn hình đang kẹt ở đâu
+  ( n=0; while sleep 25; do P=$(pgrep -f 'NangFilm.app/NangFilm' | head -1); [ -z "$P" ] || { n=$((n+1)); sudo sample $P 2 -file /tmp/tay/mau_$n.txt > /dev/null 2>&1; }; done ) & SOI=$!
   for t in $PHAN; do
     NOW=$(date +%s); TEST_RUNNER_NF_OUT=/tmp/tay xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 || echo "$t chua dat"
     grep -E '^TAY|error:|TEST (SUCC|FAIL)' /tmp/tay/$t.log | sort -u | head -14; echo "$t $(( $(date +%s) - NOW )) giay"
-  done ;;
+  done; kill $SOI; sudo chmod -R a+r /tmp/tay ;;
 esac
 cp ~/Library/Logs/DiagnosticReports/NangFilm* /tmp/man/ 2>/dev/null; ls /tmp/man | grep -i ips; true
