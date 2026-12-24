@@ -63,6 +63,10 @@ for f in sorted(os.listdir(a)):
     if e == '.jpg' and n.startswith(('chandung', 'caphe', 'danglong1', 'treem', 'selfie', 'cho0', 'hoa', 'doan', 'meo', 'xe', 'cuoi')):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .66}, **({'matte': f'{o}/{n}_matte.png'} if n.startswith('hoanghon') else {})})
         for i, l in enumerate(('nangtat', 'rungngoc', 'lamchieu')): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_moL{i}.png', 'look': l, 'auto': True, 'scene': True, 'side': 800, 'p': {'date': False, 'dust': 0, 'lks': 0, 'bo': .7}})
+# mọi màu film trên vài ảnh khác hẳn nhau, để soi màu nào còn yếu
+for n in ('caphe0', 'hoa1', 'pho0', 'xe1', 'khinhkhi0'):
+    if os.path.exists(f'{a}/{n}.jpg'):
+        for l in json.load(open(os.path.join(here, '../NangFilm/Resources/looks.json'))): J.append({'in': f'{a}/{n}.jpg', 'out': f"{o}/{n}_F{l['id']}.png", 'look': l['id'], 'auto': True, 'side': 480, 'p': {'date': False, 'dust': 0, 'lks': 0}})
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = [j for j in J if mo(j) == (sys.argv[3] == 'mo')]     # phần xóa phông dựng trước để xem sớm
 json.dump(J, sys.stdout)
