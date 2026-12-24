@@ -516,7 +516,7 @@ fragment float4 focusFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], 
     float3 B = pow(l, float3(1. / 2.2)), near = o;
     if (a > .001) {
         float4 s = back.sample(linM, in.uv, level(3.)); s += back.sample(linM, in.uv, level(5.)) * .05;
-        if (s.a > .004) near = mix(o, pow(min(s.rgb / s.a, float3(top)), float3(1. / 2.2)), smoothstep(0., .35, a));
+        if (s.a > .004) near = mix(o, pow(min(s.rgb / s.a, float3(top)), float3(1. / 2.2)), smoothstep(0., .35, a) * smoothstep(.004, .05, s.a));
     }
     float on = smoothstep(.35, 1.6, k.r * u.R);
     float3 r = max(o + (1. - a) * on * (B - near), 0.);

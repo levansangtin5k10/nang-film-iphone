@@ -34,11 +34,11 @@ final class Subject: @unchecked Sendable {
     private var person: [Float]?, guide: (px: [UInt8], w: Int, h: Int)?
     private var mattes: [[Int]: Matte] = [:], tried: Set<[Int]> = []
     private let quick = NSLock()              // chỉ giữ trong lúc đọc ghi bảng trên, nên màn hình hỏi được ngay cả khi đang tách
-    private let lock = NSLock(), source: MTLTexture, face: CGRect?      // mặt lớn nhất trong ảnh
+    private let lock = NSLock(), source: MTLTexture, scene: Scene, face: CGRect?      // mặt lớn nhất trong ảnh
     var hasSubject: Bool { !auto.isEmpty || person != nil }
 
     init(_ s: Source) {
-        source = s.texture; face = s.scene.faces.map(\.box).max { $0.height < $1.height }; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side); findBulbs()
+        source = s.texture; scene = s.scene; face = s.scene.faces.map(\.box).max { $0.height < $1.height }; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side); findBulbs()
         if let cg = Photo.cgImage(s.texture, maxSide: 2048) {
             if depth == nil { guess(cg) }
             let h = VNImageRequestHandler(cgImage: cg, options: [:]), q = VNGenerateForegroundInstanceMaskRequest()
@@ -112,7 +112,7 @@ final class Subject: @unchecked Sendable {
         }
         // ảnh ban ngày: chỉ những điểm lóe gần cháy trắng mới nở thành đốm. Khuôn mặt, áo sáng màu trong đám đông thì không.
         let open = Float(sky.filter { $0 }.count) / Float(n), half = lum.sorted()[n / 2]
-        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.27 * day, hi = 0.95 + 0.04 * day; sun = day
+        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.35 * day, hi = 0.95 + 0.045 * day; sun = day
         // đèn thật thì sáng hơn hầu hết các điểm quanh nó; mép áo hay nền cát chỉ sáng hơn một phía
         let rings: [[Int]] = [62, 34].map { (d: Int) -> [Int] in
             let r = Float(long) / Float(d)
@@ -274,7 +274,7 @@ final class Subject: @unchecked Sendable {
             if t > 0 { return !ids.contains(t) }
             return p > 0 && !ids.contains(p + Subject.human) && !whole.contains { ids.contains($0.key) && $0.value.contains(p) }
         }
-        guard let v = Near.complete(Matting.resize(a, w, h, W, H), Matting.resize(depthPx, dw, dh, W, H), others, W, H) else { return nil }
+        guard let v = Near.complete(Matting.resize(a, w, h, W, H), Matting.resize(depthPx, dw, dh, W, H), others, W, H, body: { [scene] i in scene.hasPerson && scene.maskAt((CGFloat(i % W) + 0.5) / CGFloat(W), (CGFloat(i / W) + 0.5) / CGFloat(H)) > 0.5 }) else { return nil }
         return (v, W, H)
     }
 
