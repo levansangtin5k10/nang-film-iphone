@@ -92,9 +92,9 @@ enum Grade {
         if f.id == "goc" { return G }
         // trắng của riêng film, không tính đường cong và hai tông người dùng tự chỉnh, để chỉnh tay vẫn có tác dụng đủ
         var q = p; q.cvs = Params().cvs; q.sa = 0; q.ha2 = 0
-        let w = tone(q)(.one, js(.one, f, Hue(hs: f.hs, hk: f.hk, hl: f.hl))), white = max(0.6, w.max()), cast = (w - SIMD3<Float>(repeating: lum(w))) * 0.7
-        let paper: Float = p.pw > 0 ? p.pw : ["hn88", "xua", "lien"].contains(f.id) ? 0.95 : 0.975
-        let lift = max(0, paper / white - 1), old = f.bw == 0 ? min(1, p.amt * 1.2) : 0
+        let w = tone(q)(.one, js(.one, f, Hue(hs: f.hs, hk: f.hk, hl: f.hl))), white = max(0.6, w.max()), cast = (w - SIMD3<Float>(repeating: lum(w))) * 0.95
+        let paper: Float = p.pw > 0 ? p.pw : ["hn88", "xua", "lien"].contains(f.id) ? 0.95 : 0.985
+        let lift = max(0, paper / white - 1), airy = min(1, p.amt * 1.2), old = f.bw == 0 ? airy : 0
         return { c, l in
             var o = G(c, l)
             if old > 0 {
@@ -106,7 +106,10 @@ enum Grade {
                 let keep: Float = 1 - 0.1 * z, dense: Float = 1 - 0.16 * z * cl(1.3 - 1.8 * l1)
                 o = (v + (o - v) * keep) * dense
             }
-            if lift > 0 { o *= 1 + lift * pow(cl(lum(o) / white), 1.2) }
+            let y = cl(lum(o) / white)
+            if lift > 0 { o *= 1 + lift * pow(y, 1.2) }
+            // vùng gần trắng của ảnh scan film thật sáng hẳn lên, không xám đục
+            let y5 = y * y * y * y * y; o *= 1 + airy * y5 * (1 - y)
             return o
         }
     }
