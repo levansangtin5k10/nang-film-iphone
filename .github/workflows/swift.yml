@@ -119,11 +119,14 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh mo /tmp/mo
   anh_mau:
-    name: Ảnh màu
+    name: Ảnh màu ${{ matrix.bo }}
     if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[giao dien]') }}
     runs-on: macos-15-intel
     timeout-minutes: 75
-    env: { BO: "${{ contains(github.event.head_commit.message, '[moi]') && 'anh_moi' || 'anh_mau' }}", TEN: "${{ contains(github.event.head_commit.message, '[moi]') && 'mau-moi' || 'mau' }}" }
+    strategy:      # [mau] = ảnh quen, [mau][moi] = ảnh lạ, [mau][hai bo] = cả hai
+      fail-fast: false
+      matrix: { bo: "${{ fromJSON(contains(github.event.head_commit.message, '[hai bo]') && '[\"anh_mau\",\"anh_moi\"]' || contains(github.event.head_commit.message, '[moi]') && '[\"anh_moi\"]' || '[\"anh_mau\"]') }}" }
+    env: { BO: "${{ matrix.bo }}", TEN: "${{ matrix.bo == 'anh_moi' && 'mau-moi' || 'mau' }}" }
     steps:
       - uses: actions/checkout@v4
       - name: Biên dịch lõi ảnh
