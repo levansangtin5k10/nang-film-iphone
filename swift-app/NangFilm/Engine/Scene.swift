@@ -344,10 +344,14 @@ enum Auto {
         // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu nâu ấm; dương bản, mềm dịu và xanh lam làm da xám xanh: thay bằng màu nâu ấm hoặc màu ảnh gia đình
         if !deep { return L }
         let swap: [String: (look: String, amt: Float)] = ["hanoi": ("chandung", 0.9), "nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("nauam", 0.85), "mem160": ("nauam", 0.85), "duongban": ("ngay200", 0.9), "lamchieu": ("ngay200", 0.9)]
-        // màu thay thế đã có sẵn trong danh sách thì dùng màu nâu ấm, để lần bấm nào cũng ra kiểu khác
+        // không màu nào được lặp lại, để lần bấm nào cũng ra kiểu khác
+        var used = Set(L.map(\.look).filter { swap[$0] == nil })
         return L.map { r in
             guard let q = swap[r.look] else { return r }
-            return L.contains { $0.look == q.look } ? (look: "nauam", amt: 0.85, neg: r.neg) : (look: q.look, amt: q.amt, neg: r.neg)
+            let spare: [(look: String, amt: Float)] = [q, ("nauam", 0.85), ("ngay200", 0.9), ("chandung", 0.9), ("vang200", 0.75)]
+            let pick = spare.first { !used.contains($0.look) } ?? q
+            used.insert(pick.look)
+            return (look: pick.look, amt: pick.amt, neg: r.neg)
         }
     }
 
