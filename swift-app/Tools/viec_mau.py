@@ -1,6 +1,7 @@
 # Danh sách ảnh cho nhánh màu film: ảnh gốc, bốn kiểu Tự động, và 10 máy ảnh (viec_mau.py <ảnh> <kết quả>).
 import json, os, sys
 a, o = sys.argv[1:3]
+SOI = ['duongban']     # màu film vừa sửa, cần xem ảnh dựng thật
 MAY = ['nang', 'dung', 'ky', 'he98', 'dem', 'bac', 'ccd', 'hn88', 'xua', 'rap']
 goc = dict(amt=0, neg=0, ana=0, shp=0, depth=0, grain=0, vig=0, hal=0, dust=0, lks=0, date=False)
 J = []
@@ -10,5 +11,6 @@ for f in sorted(os.listdir(a)):
     p = f'{a}/{f}'
     J.append({'in': p, 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'scene': True, 'side': 900, 'p': goc, 'nhin': f'{o}/{n}_nguoi.png'})
     for i in range(5): J.append({'in': p, 'out': f'{o}/{n}_td{i}.png', 'scene': True, 'beauty': i, 'side': 900, 'p': {'date': False}})
+    for l in SOI: J.append({'in': p, 'out': f'{o}/{n}_F{l}.png', 'look': l, 'auto': True, 'side': 600, 'p': {'date': False, 'dust': 0, 'lks': 0}})
     for c in MAY: J.append({'in': p, 'out': f'{o}/{n}_M{c}.png', 'cam': c, 'auto': True, 'side': 600, 'p': {'date': False}})
 json.dump(J, sys.stdout)
