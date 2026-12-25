@@ -332,7 +332,7 @@ final class Editor {
                 // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
                 Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { await Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) }.value } }
             } catch {
-                if id == loadID { busy = nil; if peeked, let old = source { stage?.load(old); stage?.ready() }; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
+                if id == loadID { busy = nil; if peeked, let old = source { stage?.load(old); stage?.ready() }; refill(id); flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
             }
         }
     }
@@ -364,7 +364,7 @@ final class Editor {
                 defer { try? FileManager.default.removeItem(at: u) }
                 guard id == loadID else { return }
                 open(try Self.keep(u))
-            } catch { if id == loadID { dropFilm(); busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được video này.") } }
+            } catch { if id == loadID { dropFilm(); busy = nil; refill(id); flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được video này.") } }
         }
     }
 
@@ -475,6 +475,8 @@ final class Editor {
         }
     }
 
+    /// Mở ảnh mới không được, ở lại ảnh cũ: dựng nốt các ô màu của ảnh cũ còn dở lúc nãy.
+    private func refill(_ id: Int) { if let s = source, hasPhoto { makeThumbs(s, p, id) } }
     /// Ảnh thu nhỏ cho hai dải máy ảnh và film. Những ô đang nằm trên màn hình làm trước, gấp; phần còn lại làm lúc rảnh.
     private func makeThumbs(_ s: Source, _ base: Params, _ id: Int) {
         thumbs = [:]; plain = nil; let film = tab == .film, cams = cameras, looks = allFilms, mine = styles, near = 6
@@ -554,17 +556,19 @@ final class Editor {
 
     func save() {
         guard let s = source, busy == nil else { return }
-        busy = "Đang tráng ảnh…"; let q = p, f = format
+        busy = "Đang tráng ảnh…"; let q = p, f = format, id = loadID, turn = waitID
+        // trong lúc lưu mà đã mở ảnh khác thì không đụng vào trạng thái của ảnh mới
+        func free() { if turn == waitID { busy = nil } }
         Task {
             do {
                 // hỏi quyền trước, để không phải chờ tráng ảnh xong mới thấy bảng hỏi
                 let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly), began = Date()
                 let r = try await Task.detached(priority: .userInitiated) { let r = try Photo.export(s, q, f); Photo.sweep(keeping: r.url); return r }.value
-                Pace.save = Date().timeIntervalSince(began); saved = r.url; ahead = []; canRedo = false; keepStyle(q)
-                guard ok == .authorized || ok == .limited else { busy = nil; flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
+                Pace.save = Date().timeIntervalSince(began); keepStyle(q); if id == loadID { if p == q { saved = r.url }; ahead = []; canRedo = false }
+                guard ok == .authorized || ok == .limited else { free(); flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
                 try await Self.toLibrary(r.url)
-                if s === source { loose = false; remember() }; busy = nil; Haptic.done(); flash(tr("Đã lưu vào Ảnh, %@ × %@", "\(r.w)", "\(r.h)"))
-            } catch { busy = nil; flash((error as? PhotoError)?.errorDescription ?? PhotoError.save.errorDescription!) }
+                if s === source { loose = false; remember() }; free(); Haptic.done(); flash(tr("Đã lưu vào Ảnh, %@ × %@", "\(r.w)", "\(r.h)"))
+            } catch { free(); flash((error as? PhotoError)?.errorDescription ?? PhotoError.save.errorDescription!) }
         }
     }
 
