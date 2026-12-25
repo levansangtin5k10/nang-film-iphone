@@ -354,6 +354,7 @@ final class Editor {
     @ObservationIgnored private var rests: [String: UIBackgroundTaskIdentifier] = [:]
     /// Chụp liên tiếp: số ảnh đang tráng và ảnh tráng xong gần nhất.
     private(set) var rolling = 0
+    @ObservationIgnored private(set) var rescued = 0      // số ảnh app đã tự lưu hộ, cho bài thử
     private(set) var lastShot: (url: URL, p: Params, thumb: UIImage)?
 
     /// Chụp liên tiếp: tráng ở phía sau rồi lưu vào Ảnh, từng tấm một để không tốn bộ nhớ.
@@ -402,7 +403,7 @@ final class Editor {
             for _ in 0..<80 where busy != nil { try? await Task.sleep(for: .milliseconds(250)) }      // nhường cho ảnh mới mở xong đã
             let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
             if ok == .authorized || ok == .limited, let u = try? await Task.detached(priority: .utility, operation: { try Self.burn(s, q, f) }).value {
-                if (try? await Self.toLibrary(u)) != nil { flash("Đã tự lưu ảnh vừa chụp vào Ảnh.") }
+                if (try? await Self.toLibrary(u)) != nil { rescued += 1; flash("Đã tự lưu ảnh vừa chụp vào Ảnh.") }
                 try? FileManager.default.removeItem(at: u)
             }
             held.remove(n)
