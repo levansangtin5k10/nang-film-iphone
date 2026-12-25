@@ -327,12 +327,15 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         if (ga > 0.) {
             float sw = 1. - smoothstep(.15, .7, v), f1 = vn(xoay(P, .79) * 1.9 + 13.) - .5, f3 = vn(xoay(P, .27) * .47 + 57.) - .5;
             float big = smoothstep(1300., 2600., mn), f0 = (vn(xoay(P, .61) * 4.3 + 71.) - .5) * .55 + (vn(xoay(P, 1.22) * 8.1 + 19.) - .5) * .4;
-            float gq = (f1 * .5 + hat(P) * .75 + f3 * .42 * sw + f0 * big) * .95;
-            float3 c3 = float3(vn(xoay(P, .35) * 1.1 + 101.), vn(xoay(P, .92) * 1.25 + 203.), vn(xoay(P, 1.31) * .9 + 307.)) - .5; c3 -= dot(c3, float3(.3333));
-            float3 no = float3(gq) + c3 * (u.skp < 0. ? 0. : .42) * (1. - v * .6);
-            // ảnh scan film: hạt lộ rõ ở vùng tối vừa, và nằm đều trên da lẫn nền thì mới ra một tấm film
-            float dark = .28 * smoothstep(0., .1, v) * (1. - smoothstep(.2, .5, v)) * old;
-            q += no * ga * .42 * (1. + .15 * old) * (.1 + 2.6 * v * (1. - v) + dark) * pow(max(mn / 800., 1.), .15) * (1. - (.3 - .2 * old) * k);
+            // Đo trên ảnh scan film thật: hạt có nhiều cỡ chồng nhau nên đốm to dần, đậm nhất ở vùng giữa, gần tắt ở vùng sáng.
+            float gq = (f1 * mix(.5, .42, old) + hat(P) * mix(.75, .8, old) + f3 * .42 * mix(sw, 1., old) + (vn(xoay(P, .52) * .24 + 83.) - .5) * .26 * old + f0 * big) * .95;
+            float3 c3 = float3(vn(xoay(P, .35) * 1.1 + 101.), vn(xoay(P, .92) * 1.25 + 203.), vn(xoay(P, 1.31) * .9 + 307.)) - .5;
+            if (old > 0.) c3 = mix(c3, c3 * .8 + (float3(vn(xoay(P, .7) * .55 + 151.), vn(xoay(P, .15) * .5 + 251.), vn(xoay(P, 1.1) * .6 + 351.)) - .5) * .55, old);
+            c3 -= dot(c3, float3(.3333));
+            float3 no = float3(gq) + c3 * (u.skp < 0. ? 0. : mix(.42, .62, old)) * (1. - v * mix(.6, .4, old));
+            float dark = .08 * smoothstep(0., .1, v) * (1. - smoothstep(.2, .5, v)) * old;
+            float amp = mix(1., mix(1.5, 1.05, smoothstep(.25, .55, ga)) * (1. - .55 * smoothstep(.6, .9, v)), old);     // máy vốn đã nhiều hạt thì không tăng nữa
+            q += no * ga * amp * .42 * (.1 + 2.6 * v * (1. - v) + dark) * pow(max(mn / 800., 1.), .15) * (1. - (.3 - .15 * old) * k);
         }
     }
     q = clamp(q * fm, 0., 1.);
