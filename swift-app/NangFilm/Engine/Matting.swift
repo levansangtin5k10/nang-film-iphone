@@ -55,7 +55,7 @@ enum Matting {
             fit(x, I, cells, w, r, area, &out)
             // mép liền thì bám theo đường vừa gọt, không bám theo màu: phông có vệt cùng màu da sẽ không mọc thành răng cưa
             for i in 0..<n where open[i] && hair[i] < 1 {
-                let q = 0.25 + 0.75 * hair[i]; var v: Float = 0
+                let q = 0.12 + 0.88 * hair[i]; var v: Float = 0
                 for c in 0..<3 { out.coef[i * 4 + c] *= Float16(q); v += Float(out.coef[i * 4 + c]) * I[i][c] }
                 let was = v / q + Float(out.coef[i * 4 + 3])
                 out.coef[i * 4 + 3] = Float16(max(0, min(1, was)) * q + x[i] * (1 - q) - v)
@@ -162,7 +162,7 @@ enum Matting {
         let hair = Near.box((0..<n).map { 4 * y[$0] * (1 - y[$0]) }, w, h, wide), soft = Near.box(Near.box(y, w, h, r), w, h, r)
         var out = [Float](repeating: 1, count: n)     // 1 là tóc, 0 là mép liền
         for i in 0..<n where open[i] {
-            let t = max(0, min(1, (hair[i] * k - 0.16) / 0.14)), keep = t * t * (3 - 2 * t)
+            let t = max(0, min(1, (hair[i] - 0.34) / 0.14)), keep = t * t * (3 - 2 * t)
             x[i] = y[i] * keep + max(0, min(1, (soft[i] - 0.5) * 2 + 0.5)) * (1 - keep); out[i] = keep
         }
         return out
