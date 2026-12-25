@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreHaptics
 import SwiftUI
 
 // Mặt máy của kiểu chụp "Máy phim": tự vẽ theo tinh thần máy gương lật cơ, không theo mẫu máy của hãng nào.
@@ -128,6 +129,7 @@ struct WindLever: View {
     @State private var turn = 0.0
     @State private var hand: Double?
     @State private var click = 0
+    @State private var gone = false              // lượt gạt này đã lên phim xong, tay chưa buông
     static let hub = CGPoint(x: 112, y: 60), size = CGSize(width: 176, height: 180), home = 157.0, full = 122.0
     private struct Arm: Shape {
         func path(in r: CGRect) -> Path {
@@ -150,14 +152,14 @@ struct WindLever: View {
         }.frame(width: Self.size.width, height: Self.size.height)
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 2).onChanged { d in
-            if hand == nil { hand = at(d.startLocation); click = 0 }
+            if hand == nil { hand = at(d.startLocation); click = 0; gone = false }; if gone { return }
             var s = hand! - at(d.location); if s < -180 { s += 360 }; if s > 180 { s -= 360 }
             if wound || !free { turn = min(9, max(0, s * 0.2)); return }      // phim đã lên rồi thì cần chỉ lỏng một chút
-            turn = min(Self.full, max(0, s)); let k = Int(turn / 10); if k > click { Clack.ratchet() }; click = max(click, k)
-            if turn >= Self.full - 5 { Clack.locked(); done() }
-        }.onEnded { _ in hand = nil; withAnimation(.spring(duration: 0.28, bounce: 0.12)) { turn = 0 } })
+            turn = min(Self.full, max(0, s)); let k = Int(turn / (Self.full - 5) * Double(Clack.cogs)); if k > click { Clack.cog(k - 1); click = k }
+            if turn >= Self.full - 5 { gone = true; Clack.locked(); done() }
+        }.onEnded { _ in hand = nil; if gone { Clack.back() }; withAnimation(.spring(duration: 0.28, bounce: 0.12)) { turn = 0 } })
         .onChange(of: swing) { _, _ in
-            withAnimation(.easeInOut(duration: 0.17)) { turn = Self.full } completion: { withAnimation(.easeOut(duration: 0.14)) { turn = 0 } }
+            withAnimation(.easeInOut(duration: 0.53)) { turn = Self.full } completion: { withAnimation(.easeOut(duration: 0.16)) { turn = 0 } }      // bằng đúng tiếng gạt thật
             Clack.wind()
         }
         .accessibilityElement().accessibilityLabel("Lên phim").accessibilityValue(tr("Còn %ld tấm", left)).accessibilityAddTraits(.isButton).accessibilityAction { if !wound && free { Clack.wind(); done() } }
@@ -165,25 +167,24 @@ struct WindLever: View {
 }
 
 /// Nút chụp mạ crôm có vành khía. Đang phơi sáng thì vành là vòng tiến độ.
+/// Ăn ngay lúc ngón tay ấn xuống như nút cơ, nhấc tay thì nút nảy lên.
 struct ReleaseButton: View {
     let exposed: Double?, press: () -> Void
-    private struct Push: ButtonStyle {
-        func makeBody(configuration c: Configuration) -> some View {
-            c.label.overlay { Circle().fill(RadialGradient(colors: [Color(white: 1), Color(white: 0.83), Color(white: 0.56)], center: .init(x: 0.6, y: 0.68), startRadius: 0, endRadius: 40)).frame(width: 56, height: 56).shadow(color: .black.opacity(c.isPressed ? 0.15 : 0.45), radius: c.isPressed ? 1 : 3, y: c.isPressed ? 0 : 2).scaleEffect(c.isPressed ? 0.93 : 1) }
-        }
-    }
+    @GestureState private var down = false
     var body: some View {
-        Button(action: press) {
-            ZStack {
-                Circle().fill(Color(white: 0.93)).shadow(color: .black.opacity(0.45), radius: 5, y: 4)
-                Canvas { c, z in
-                    let m = z.width / 2
-                    for i in 0..<60 { let t = Double(i) * .pi / 30; var p = Path(); p.move(to: CGPoint(x: m + cos(t) * (m - 7), y: m + sin(t) * (m - 7))); p.addLine(to: CGPoint(x: m + cos(t) * m, y: m + sin(t) * m)); c.stroke(p, with: .color(Color(white: 0.47)), lineWidth: 1.8) }
-                }
-                Circle().fill(Chrome.shine).padding(7)
-                if let exposed { Circle().trim(from: 0, to: exposed).stroke(Theme.sun, lineWidth: 7).rotationEffect(.degrees(-90)).padding(3.5) }
-            }.frame(width: 86, height: 86).contentShape(Circle())
-        }.buttonStyle(Push())
+        ZStack {
+            Circle().fill(Color(white: 0.93)).shadow(color: .black.opacity(0.45), radius: 5, y: 4)
+            Canvas { c, z in
+                let m = z.width / 2
+                for i in 0..<60 { let t = Double(i) * .pi / 30; var p = Path(); p.move(to: CGPoint(x: m + cos(t) * (m - 7), y: m + sin(t) * (m - 7))); p.addLine(to: CGPoint(x: m + cos(t) * m, y: m + sin(t) * m)); c.stroke(p, with: .color(Color(white: 0.47)), lineWidth: 1.8) }
+            }
+            Circle().fill(Chrome.shine).padding(7)
+            if let exposed { Circle().trim(from: 0, to: exposed).stroke(Theme.sun, lineWidth: 7).rotationEffect(.degrees(-90)).padding(3.5) }
+        }.frame(width: 86, height: 86).contentShape(Circle())
+        .overlay { Circle().fill(RadialGradient(colors: [Color(white: 1), Color(white: 0.83), Color(white: 0.56)], center: .init(x: 0.6, y: 0.68), startRadius: 0, endRadius: 40)).frame(width: 56, height: 56).shadow(color: .black.opacity(down ? 0.15 : 0.45), radius: down ? 1 : 3, y: down ? 0 : 2).scaleEffect(down ? 0.93 : 1).animation(.easeOut(duration: 0.06), value: down).allowsHitTesting(false) }
+        .gesture(DragGesture(minimumDistance: 0).updating($down) { _, s, _ in s = true })
+        .onChange(of: down) { _, d in if d { press() } else { Clack.letGo() } }
+        .accessibilityElement().accessibilityAddTraits(.isButton).accessibilityAction { press() }
     }
 }
 
@@ -233,44 +234,76 @@ struct Curtain: View {
     }
 }
 
-/// Tiếng máy cơ, tổng hợp từ tiếng ồn ngắn. Theo nút gạt im lặng của iPhone và không ngắt nhạc đang phát.
+/// Tiếng và rung của máy cơ. Tiếng cắt từ bản thu một máy ảnh cơ thật (Tools/tieng_may.py), rung đặt đúng các nhịp gõ trong bản thu.
+/// Theo nút gạt im lặng của iPhone và không ngắt nhạc đang phát.
 @MainActor enum Clack {
-    private static let engine = AVAudioEngine(), nodes = (0..<4).map { _ in AVAudioPlayerNode() }, format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
-    private static var next = 0, wired = false
+    private static let engine = AVAudioEngine(), nodes = (0..<5).map { _ in AVAudioPlayerNode() }
+    private static var next = 0, wired = false, turn = 0, haptic: CHHapticEngine?, beats: [String: CHHapticPatternPlayer] = [:]
     static var on = true                          // tắt tiếng thì vẫn rung
-    private struct Hit { let at, length, pitch, gain: Double }
-    private static func cook(_ hits: [Hit]) -> AVAudioPCMBuffer? {
-        let r = 44_100.0, n = Int((hits.map { $0.at + $0.length }.max() ?? 0) * r) + 1
-        guard let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n)), let o = b.floatChannelData?[0] else { return nil }
-        b.frameLength = AVAudioFrameCount(n); for i in 0..<n { o[i] = 0 }
-        for h in hits {
-            // tiếng ồn qua bộ lọc cộng hưởng: ra tiếng "tách" có cao độ
-            let w = 2 * Double.pi * h.pitch / r, q = 0.93, a1 = 2 * q * cos(w), a2 = -q * q; var y1 = 0.0, y2 = 0.0
-            let s = Int(h.at * r), m = Int(h.length * r)
-            for i in 0..<m where s + i < n { let e = exp(-6 * Double(i) / Double(m)), y = Double.random(in: -1...1) * e * (1 - q) * 2.2 + a1 * y1 + a2 * y2; y2 = y1; y1 = y; o[s + i] = max(-1, min(1, o[s + i] + Float(y * h.gain))) }
-        }
+    static let cogs = 12                          // số nấc bánh cóc trong một lần gạt cần
+    /// Vị trí từng tiếng trong tieng_may.wav, Tools/tieng_may.py in ra.
+    private static let cuts: [String: (Int, Int)] = [
+        "tick0": (0, 2690), "tick1": (2690, 2690), "tick2": (5380, 2690), "tick3": (8070, 2690), "tick4": (10760, 2690), "cog0": (13450, 2778), "cog1": (16228, 2117), "cog2": (18345, 1632),
+        "cog3": (19977, 1852), "cog4": (21829, 2910), "cog5": (24739, 1676), "cog6": (26415, 1720), "cog7": (28135, 2601), "cog8": (30736, 1940), "cog9": (32676, 2558), "cog10": (35234, 1543),
+        "cog11": (36777, 1896), "stroke": (38673, 23593), "lock": (62266, 4631), "back": (66897, 7718), "fire": (74615, 17861), "open": (92476, 3219), "shut": (95695, 14642)
+    ]
+    private static let tape: AVAudioPCMBuffer? = {
+        guard let u = Bundle.main.url(forResource: "tieng_may", withExtension: "wav"), let f = try? AVAudioFile(forReading: u), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { return nil }
         return b
-    }
-    private static let tickB = cook([Hit(at: 0, length: 0.016, pitch: 3400, gain: 0.45)])
-    private static let ratchetB = cook([Hit(at: 0, length: 0.014, pitch: 2500, gain: 0.5), Hit(at: 0.007, length: 0.02, pitch: 1100, gain: 0.3)])
-    private static let lockedB = cook([Hit(at: 0, length: 0.03, pitch: 900, gain: 0.9), Hit(at: 0.012, length: 0.03, pitch: 2100, gain: 0.5)])
-    private static let windB = cook((0..<11).map { Hit(at: Double($0) * 0.015, length: 0.014, pitch: 2500, gain: 0.4) } + [Hit(at: 0.17, length: 0.03, pitch: 900, gain: 0.8)])
-    private static let shutterB = cook([Hit(at: 0, length: 0.03, pitch: 2200, gain: 0.8), Hit(at: 0.01, length: 0.07, pitch: 480, gain: 1), Hit(at: 0.1, length: 0.035, pitch: 1800, gain: 0.7), Hit(at: 0.108, length: 0.08, pitch: 360, gain: 0.8)])
+    }()
+    private static let sounds: [String: AVAudioPCMBuffer] = {
+        guard let tape, let s = tape.floatChannelData?[0] else { return [:] }
+        return cuts.compactMapValues { at, n in
+            guard at + n <= Int(tape.frameLength), let b = AVAudioPCMBuffer(pcmFormat: tape.format, frameCapacity: AVAudioFrameCount(n)), let o = b.floatChannelData?[0] else { return nil }
+            b.frameLength = AVAudioFrameCount(n); o.update(from: s + at, count: n); return b
+        }
+    }()
+    private static let strokeKnocks: [(Double, Float, Float)] = {
+        var k: [(Double, Float, Float)] = []; for i in 0..<cogs { k.append((0.02 + Double(i) * 0.042, 0.3, 0.8)) }
+        k.append((0.535, 0.55, 0.6)); k.append((0.553, 0.85, 0.45)); return k
+    }()
+    /// Mỗi nhịp gõ: lúc nào (giây), mạnh bao nhiêu, đanh bao nhiêu.
+    private static let knocks: [String: [(Double, Float, Float)]] = [
+        "tick": [(0, 0.5, 0.95)], "cog": [(0, 0.32, 0.8)], "lock": [(0, 0.55, 0.6), (0.018, 0.85, 0.45)], "back": [(0.02, 0.25, 0.7), (0.09, 0.2, 0.7), (0.14, 0.3, 0.6)],
+        "stroke": strokeKnocks,
+        "fire": [(0, 0.55, 0.9), (0.04, 1, 0.35), (0.08, 0.95, 0.25), (0.1, 0.5, 0.5)],      // chốt nhả, gương lật lên cùng màn trập, gương sập xuống
+        "soft": [(0, 0.35, 0.9), (0.04, 0.4, 0.4)],      // tốc độ chậm: rung nhẹ để khỏi nhòe ảnh
+        "shut": [(0, 0.95, 0.25), (0.02, 0.5, 0.5)], "dead": [(0, 0.4, 0.2)], "up": [(0, 0.22, 0.6)]]
     static func start() {
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers); try? AVAudioSession.sharedInstance().setActive(true)
-        if !wired { wired = true; for n in nodes { engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: format) } }
+        let a = AVAudioSession.sharedInstance(); try? a.setCategory(.ambient, options: .mixWithOthers); try? a.setPreferredIOBufferDuration(0.005); try? a.setActive(true)
+        if haptic == nil, CHHapticEngine.capabilitiesForHardware().supportsHaptics, let h = try? CHHapticEngine() {
+            h.playsHapticsOnly = true; h.isAutoShutdownEnabled = true; h.resetHandler = { Task { @MainActor in haptic = nil; beats = [:]; if engine.isRunning { start() } } }; haptic = h
+            beats = knocks.compactMapValues { k in
+                let e = k.map { CHHapticEvent(eventType: .hapticTransient, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: $0.1), CHHapticEventParameter(parameterID: .hapticSharpness, value: $0.2)], relativeTime: $0.0) }
+                return (try? CHHapticPattern(events: e, parameters: [])).flatMap { try? h.makePlayer(with: $0) }
+            }
+        }
+        try? haptic?.start()
+        guard let tape else { return }
+        if !wired { wired = true; for n in nodes { engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: tape.format) } }
         guard !engine.isRunning, (try? engine.start()) != nil else { return }; nodes.forEach { $0.play() }
     }
-    static func stop() { if engine.isRunning { nodes.forEach { $0.stop() }; engine.stop() } }
-    private static func play(_ b: AVAudioPCMBuffer?) {
-        guard on, let b, wired else { return }; if !engine.isRunning { start() }; guard engine.isRunning else { return }      // cuộc gọi hay tai nghe có thể đã dừng tiếng
-        let n = nodes[next]; next = (next + 1) % nodes.count; if !n.isPlaying { n.play() }; n.scheduleBuffer(b, at: nil, options: .interrupts)
+    static func stop() { if engine.isRunning { nodes.forEach { $0.stop() }; engine.stop() }; haptic?.stop() }
+    private static func play(_ names: String...) {
+        guard on, wired else { return }; if !engine.isRunning { start() }; guard engine.isRunning else { return }      // cuộc gọi hay tai nghe có thể đã dừng tiếng
+        let n = nodes[next]; next = (next + 1) % nodes.count; if !n.isPlaying { n.play() }
+        for (i, s) in names.enumerated() { if let b = sounds[s] { n.scheduleBuffer(b, at: nil, options: i == 0 ? .interrupts : []) } }
     }
-    static func tick() { play(tickB); Haptic.tick() }
-    static func ratchet() { play(ratchetB); Haptic.tick() }
-    static func locked() { play(lockedB); Haptic.done() }
-    static func wind() { play(windB); Haptic.tap() }
-    static func shutter() { play(shutterB) }
+    private static func knock(_ s: String, or plain: () -> Void = {}) {
+        guard let haptic, let b = beats[s] else { plain(); return }
+        do { try haptic.start(); try b.start(atTime: CHHapticTimeImmediate) } catch { plain() }
+    }
+    static func tick() { turn = (turn + 1) % 5; play("tick\(turn)"); knock("tick") { Haptic.tick() } }
+    static func cog(_ i: Int) { play("cog\(min(cogs - 1, max(0, i)))"); knock("cog") { Haptic.tick() } }
+    static func locked() { play("lock"); knock("lock") { Haptic.done() } }
+    static func back() { play("back"); knock("back") }
+    static func wind() { play("stroke", "lock"); knock("stroke") { Haptic.tap() } }
+    static func shutter(sound: Bool = true, soft: Bool = false) { if sound { play("fire") }; knock(soft ? "soft" : "fire") { Haptic.done() } }
+    /// Phơi sáng: gương lật lên lúc bắt đầu, sập xuống lúc xong.
+    static func open() { play("open"); knock("soft") { Haptic.tap() } }
+    static func shut() { play("shut"); knock("shut") { Haptic.done() } }
+    static func dead() { knock("dead") { Haptic.tick() } }      // chưa lên phim: nút cứng, không kêu
+    static func letGo() { knock("up") }
 }
 
 extension Camera {

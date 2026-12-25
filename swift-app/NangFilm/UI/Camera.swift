@@ -247,12 +247,13 @@ final class Finder: MTKView, MTKViewDelegate {
     var params = Params()
     var split: CGFloat?, apart: CGFloat = 0  // kiểu Máy phim: đường kính vòng bắt nét, và hai nửa đang lệch nhau bao nhiêu (point)
     private var drift: CGFloat = 0
+    var snappy = false                       // kiểu Máy phim: nút âm lượng ăn ngay lúc ấn xuống, như nút chụp trên màn hình
     var press: (() -> Void)?                 // nút âm lượng hay nút Điều khiển camera trên thân máy
     init() {
         super.init(frame: .zero, device: GPU.chip); delegate = self; colorPixelFormat = GPU.displayFormat; preferredFramesPerSecond = 60
         clearColor = MTLClearColor(red: 0.063, green: 0.049, blue: 0.043, alpha: 1); isPaused = true; enableSetNeedsDisplay = false
         (layer as? CAMetalLayer)?.colorspace = Photo.p3
-        if #available(iOS 17.2, *) { addInteraction(AVCaptureEventInteraction { [weak self] e in if e.phase == .ended { self?.press?() } }) }
+        if #available(iOS 17.2, *) { addInteraction(AVCaptureEventInteraction { [weak self] e in guard let self else { return }; if snappy { if e.phase == .began { press?() } else { Clack.letGo() } } else if e.phase == .ended { press?() } }) }
     }
     required init(coder: NSCoder) { fatalError() }
     func show(_ s: Source, _ b: CVPixelBuffer?) { frame0 = (s, b); fresh = true; if isPaused { isPaused = false } }
@@ -444,7 +445,7 @@ struct CameraScreen: View {
     }
     /// Đặt máy ảnh theo kiểu chụp đang dùng.
     private func readyFilm() {
-        finder.split = film ? FocusScreen.hole : nil; finder.apart = 0; Clack.on = sound
+        finder.snappy = film; finder.split = film ? FocusScreen.hole : nil; finder.apart = 0; Clack.on = sound
         shooter.speed(film && long == 0 && speed > 0 ? 1 / (Double(SpeedDial.marks[speed]) ?? 60) : nil); if film { Clack.start() } else { Clack.stop() }
     }
     private func setDial(_ i: Int) {
@@ -535,10 +536,10 @@ struct CameraScreen: View {
     }
     /// Bấm chụp: có hẹn giờ thì đếm ngược, bấm lần nữa để thôi.
     private func press() {
-        if exposed != nil { shooter.endLong(); Haptic.tap(); return }
+        if exposed != nil { shooter.endLong(); if !film { Haptic.tap() }; return }
         if busy || denied { return }
         if left > 0 { waiting?.cancel(); left = 0; Haptic.tick(); return }
-        if film && !wound { Clack.tick(); note = tr("Gạt cần để lên phim"); fade(); return }
+        if film && !wound { Clack.dead(); note = tr("Gạt cần để lên phim"); fade(); return }
         if delay == 0 { snap(); return }
         left = delay
         waiting = Task {
@@ -592,12 +593,12 @@ struct CameraScreen: View {
         if film, Demo.source != nil { curtain += 1; Clack.shutter(); spend(); return }      // máy giả lập không có máy ảnh: chỉ thử phần thao tác
         #endif
         if long > 0 {
-            busy = true; Haptic.done(); exposed = 0
-            shooter.expose(Double(long)) { u in DispatchQueue.main.async { busy = false; exposed = nil; if let u { Haptic.done(); took(u, false) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
+            busy = true; exposed = 0; if film { Clack.open() } else { Haptic.done() }
+            shooter.expose(Double(long)) { u in DispatchQueue.main.async { busy = false; exposed = nil; if film { Clack.shut() }; if let u { if !film { Haptic.done() }; took(u, false) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
             return
         }
-        busy = true; Haptic.done(); let own = film && sound && shooter.canHush
-        if film { curtain += 1; if own { Clack.shutter() } } else { blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false } }
+        busy = true; let own = film && sound && shooter.canHush
+        if film { curtain += 1; Clack.shutter(sound: own, soft: speed > 4) } else { Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false } }
         shooter.shoot(flash: flash, hush: own) { u in DispatchQueue.main.async { busy = false; if let u { took(u, portrait && canDepth) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
     }
 }
