@@ -378,7 +378,7 @@ enum Auto {
         // nắng ngược hắt vào ống kính: cả chỗ tối nhất cũng xám. Gỡ lớp màn đó để mặt và tóc có lại chiều sâu.
         if !y.isEmpty && m != .night { let veil = max(0, min(1, (y[y.count / 50] / 255 - 0.17) / 0.12)); p.dh = max(p.dh, Float(0.7 * veil)) }
         // hai tông: vùng sáng ngả vàng nắng, vùng tối ngả nâu. Ảnh vốn đã rực thì không thêm, film xanh lam cũng không vì nâu chồng lên xanh thành tím.
-        let tone = r.look == "lamchieu" || r.look == "bac" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.6 * tone
+        let tone = r.look == "lamchieu" || r.look == "bac" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.3 * tone     // vùng sáng chỉ ấm nhẹ: mây và tường trắng trong ảnh film thật không ngả vàng
         p.pw = m == .night ? 0.95 : m == .golden || m == .sky ? 0.97 : 0.985
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0
         if s.hasPerson && big > 0.05 { p.smooth = big > 0.12 ? 0.32 : 0.22; p.bright = 0.08; p.rosy = 0.1; p.even = 0.22 } else { p.smooth = 0; p.bright = 0; p.rosy = 0; p.even = 0 }
@@ -388,7 +388,10 @@ enum Auto {
             // dựng thử, đo rồi chỉnh tiếp cho tới khi độ sáng và độ đậm màu vừa mắt
             let bright = y.map { $0 / 255 }, own = bright.isEmpty ? 0 : bright.reduce(0, +) / Double(bright.count)
             let room = m == .indoor && lamp(s) > 0.55     // phòng ánh đèn vẫn phải là buổi tối, không kéo sáng như ban ngày
-            let goal = m == .night ? 0.27 : room ? 0.33 : m == .golden ? 0.42 : 0.46 + keyed(bright) * max(0, min(0.24, own * 0.94 - 0.46))      // nền trắng thì giữ trắng, không kéo về xám
+            // ảnh film chụp ngoài trời ban ngày sáng và thoáng: ảnh tối thì nâng lên, ảnh vốn sáng thì giữ độ sáng, không kéo về xám
+            let base = m == .indoor || m == .person ? 0.46 : max(0.5, min(0.72, own * 0.97))
+            let white = 0.46 + keyed(bright) * max(0, min(0.24, own * 0.94 - 0.46))      // nền trắng thì giữ trắng
+            let goal = m == .night ? 0.27 : room ? 0.33 : m == .golden ? 0.42 : max(base, white)
             for _ in 0..<2 {
                 var q = p; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.bo = 0
                 guard let t = rd.still(src, q, maxSide: 360, flat: true) else { break }
