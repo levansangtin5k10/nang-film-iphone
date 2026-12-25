@@ -181,5 +181,7 @@ final class Tay: XCTestCase {
         bai = "11roiapp"; step = 0; start("/tmp/anh/danglong1.jpg"); app.buttons["Lưu"].firstMatch.tap(); usleep(300_000); XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20) || app.state == .runningBackgroundSuspended, "app chưa ra nền"); sleep(8); app.activate()
         XCTAssertTrue(app.buttons["Chia sẻ"].waitForExistence(timeout: 240), "quay lại mà ảnh chưa được lưu"); shot("quaylai")
+        // mở ảnh rồi rời app ngay: quay lại ảnh vẫn mở xong
+        app.terminate(); app.launchEnvironment = ["NF_PHOTO": "/tmp/anh/caphe0.jpg"]; app.launch(); usleep(500_000); XCUIDevice.shared.press(.home); sleep(6); app.activate(); idle(); shot("moxong")
     }
 }

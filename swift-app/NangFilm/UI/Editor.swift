@@ -315,7 +315,7 @@ final class Editor {
         Task {
             var peeked = false
             do {
-                let work = Task.detached(priority: .userInitiated) { try Photo.open(url) }
+                let work = Task { try await awake(.userInitiated) { try Photo.open(url) } }
                 // file RAW và ảnh rất lớn cần thời gian giải nén: hiện bản xem trước có sẵn trong file
                 let shot = restore == nil ? nil : Self.shot(of: url)      // mở lại bài đang làm: hiện ngay ảnh đã chỉnh chụp lúc rời app
                 if !sample, let q = await Task.detached(priority: .userInitiated, operation: { shot.flatMap { try? Photo.open($0) } ?? Photo.peek(url) }).value, id == loadID { stage?.load(q, peek: true); peeked = true }
@@ -329,7 +329,7 @@ final class Editor {
                 p = q; last = q; past = []; ahead = []; publish()      // dải máy ảnh và thanh kéo theo ảnh mới ngay, không đợi đọc cảnh xong
                 if !hold { stage?.load(s) }
                 let base = q
-                let r = await Task.detached(priority: .userInitiated) { Self.prepare(s, base, light: restore == nil) }.value
+                let r = try await awake(.userInitiated, whole: true) { Self.prepare(s, base, light: restore == nil) }
                 guard id == loadID else { return }
                 if restore == nil { p = r; last = r; past = []; ahead = [] }; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); suits = sample ? [] : Auto.suits(s.scene); busy = nil
                 publish(); if hold { stage?.swapIn(s) } else { stage?.ready() }; Pace.open = Date().timeIntervalSince(began); persist(); makeThumbs(s, r, id)
@@ -559,12 +559,13 @@ final class Editor {
     private static var left = 0
     private static let watchLeaving = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { left += 1 } }
     /// Làm một việc cần GPU. Người dùng rời app giữa chừng thì iOS cắt GPU và việc đó hỏng: đợi họ quay lại rồi làm lại từ đầu, thay vì báo lỗi.
-    private func awake<T>(_ rank: TaskPriority, asleep: () -> Void = {}, _ work: @escaping () throws -> T) async throws -> T {
+    /// `whole`: việc không báo lỗi khi mất GPU mà chỉ ra kết quả thiếu, nên cứ rời app là làm lại.
+    private func awake<T>(_ rank: TaskPriority, whole: Bool = false, asleep: () -> Void = {}, _ work: @escaping () throws -> T) async throws -> T {
         _ = Self.watchLeaving
         while true {
             if UIApplication.shared.applicationState == .background { asleep(); while UIApplication.shared.applicationState == .background { try? await Task.sleep(for: .milliseconds(300)) } }
             let n = Self.left
-            do { return try await Task.detached(priority: rank) { try work() }.value } catch { if n == Self.left { throw error } }
+            do { let r = try await Task.detached(priority: rank) { try work() }.value; if !whole || n == Self.left { return r } } catch { if n == Self.left { throw error } }
         }
     }
     nonisolated private static func toLibrary(_ u: URL) async throws {
