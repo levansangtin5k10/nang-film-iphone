@@ -223,7 +223,9 @@ enum Auto {
         // mặt nhỏ ở xa: bù rất nhẹ, tránh đốm sáng tối loang lổ trong đám đông
         let cap = L.map { o -> Double in 0.15 + 0.85 * max(0, min(1, (Double(o.f.box.height) - 0.05) / 0.1)) }
         // đo trên ảnh đầy đủ, chưa cắt, không khung, không ngày
-        let top = max(0.55, Double(R.exp))          // không nâng cả ảnh quá tay chỉ vì mặt tối, phần còn lại để bù riêng ở mặt
+        // không nâng cả ảnh quá tay chỉ vì mặt tối, phần còn lại để bù riêng ở mặt. Quanh mặt có nhiều vải vàng, cam sáng thì nâng ít hơn nữa, kẻo vải nhạt thành màu kem.
+        let gold = brightGold(s), top = gold > 0.02 ? 0.55 - 0.5 * min(1, gold / 0.2) : max(0.55, Double(R.exp))
+        if gold > 0.02 { R.exp = min(R.exp, Float(top)) }
         // da sẫm giữa phông tối: hạ sáng cả ảnh trước, bù riêng ở mặt càng ít thì trán và chân tóc càng tự nhiên
         let spare = L.contains { $0.dk } ? 0.15 : 0.45
         for _ in 0..<5 {
@@ -242,6 +244,17 @@ enum Auto {
             let ne = min(top, max(-0.6, Double(R.exp) + gg / 1.65)); gg = (ne - Double(R.exp)) * 1.65; R.exp = Float((ne * 100).rounded() / 100)
             for i in L.indices { let a = A[i] - gg, b = B[i] - gg, l = a > 0 ? a : b < 0 ? b : 0; R.fcg[i][4] = Float((max(-0.9 * cap[i], min(0.75 * cap[i], Double(R.fcg[i][4]) + l * 1.15)) * 100).rounded() / 100) }
         }
+    }
+
+    /// Phần ảnh có màu vàng, cam vừa sáng vừa rực, từ 0 tới 1.
+    private static func brightGold(_ s: Scene) -> Double {
+        let O = s.thumb, count = O.count / 4; if count == 0 { return 0 }
+        var n = 0
+        for i in 0..<count {
+            let r = Double(O[i * 4]) / 255, g = Double(O[i * 4 + 1]) / 255, b = Double(O[i * 4 + 2]) / 255, d = r - min(g, b)
+            if r > 0.72 && r >= g && r >= b && d > 0.4 * r { let h = 60 * (g - b) / d; if h > 12 && h < 66 { n += 1 } }
+        }
+        return Double(n) / Double(count)
     }
 
     /// Da sau khi lên film không được đậm cam hơn da thật quá nhiều: quá thì hạ riêng độ đậm màu cam.
