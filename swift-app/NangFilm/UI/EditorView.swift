@@ -257,8 +257,8 @@ struct ShareSheet: UIViewControllerRepresentable {
             if e["NF_BENCH"] != nil, let s = m.source { Bench.run(s, m.p) }
             if e["NF_TILT"] != nil { m.p.ang = 0.3; m.tilting = true; m.syncLive(); m.stage?.changed(final: true) }
             if e["NF_RESUME"] != nil { print("NF_RESUME chờ", m.rolling); for _ in 0..<480 where m.rolling > 0 { try? await Task.sleep(for: .milliseconds(250)) }; print("NF_RESUME còn", m.rolling, m.lastShot == nil ? "LOI" : "xong") }
-            if e["NF_LOOSE"] != nil, let u = m.source?.url, let a = try? Editor.keep(u), let b = try? Editor.keep(u) {
-                m.open(a, camera: "ky"); await settle(m); m.open(b); await settle(m)      // tấm a chưa lưu, app phải tự lưu
+            if e["NF_LOOSE"] != nil, let u = m.source?.url, let a = try? Editor.keep(u) {
+                m.open(a, camera: "ky"); await settle(m); if let b = try? Editor.keep(u) { m.open(b) }; await settle(m)      // tấm a chưa lưu, app phải tự lưu
                 for _ in 0..<480 where m.toast == nil { try? await Task.sleep(for: .milliseconds(250)) }; print("NF_LOOSE", m.toast ?? "LOI")
             }
             if let v = e["NF_CROP"], let src = m.source {
