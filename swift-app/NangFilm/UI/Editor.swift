@@ -337,6 +337,22 @@ final class Editor {
         }
     }
 
+    /// Gộp một video thành ảnh phơi sáng rồi mở ra chỉnh như ảnh thường. `url` là bản chép tạm, làm xong thì xóa.
+    func openFilm(_ url: URL) {
+        loadID += 1; let id = loadID; busy = "Đang gộp video…"
+        Task {
+            defer { try? FileManager.default.removeItem(at: url) }
+            do {
+                let u = try await Task.detached(priority: .userInitiated) { [weak self] in
+                    try await LongFilm.merge(url) { v in Task { @MainActor in if let self, id == self.loadID, self.busy != nil { self.busy = tr("Đang gộp video…") + " \(Int(v * 100))%" } } }
+                }.value
+                defer { try? FileManager.default.removeItem(at: u) }
+                guard id == loadID else { return }
+                open(try Self.keep(u))
+            } catch { if id == loadID { busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được video này.") } }
+        }
+    }
+
     /// Đọc cảnh, tách chủ thể nếu cần, rồi cân sáng cho ảnh mới.
     nonisolated private static func prepare(_ s: Source, _ base: Params, light: Bool) -> Params {
         Photo.analyse(s); var q = base; if q.focus != nil { _ = s.focusSubject().matte(q.bs) }

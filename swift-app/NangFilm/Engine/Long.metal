@@ -3,7 +3,7 @@ using namespace metal;
 
 // Chụp phơi sáng: cộng dồn nhiều khung hình theo ánh sáng thật (tuyến tính), rồi tráng ra một ảnh.
 struct LongU { float a, b, x, y; uint w, h, tw, th; };
-struct LongD { float n, cut; uint w, h, tw, th; };
+struct LongD { float n, cut; uint w, h, tw, th; float secs; };     // secs: đã phơi bao nhiêu giây
 
 static inline float3 toLin(float3 c) { return select(pow((c + 0.055) / 1.055, 2.4), c / 12.92, c <= 0.04045); }
 static inline float3 toGam(float3 c) { return select(1.055 * pow(max(c, 1e-6), 1.0 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
@@ -47,7 +47,7 @@ kernel void longDevCS(texture2d<float, access::write> out [[texture(0)]], device
     float3 A = t.rgb; float mA = max3(A.r, A.g, A.b);
     // chỗ sáng đều suốt lúc chụp (biển hiệu, đèn đường) thì trung bình đã đúng, phần dư bằng 0; chỉ đèn vụt qua mới thêm sáng.
     // Phơi lâu hơn thì một chiếc xe chiếm ít thời gian hơn, bù lại một phần để vệt không chìm mất.
-    float more = max(0.0, t.a - over(mA) - 0.004) * 3.0 * sqrt(u.n / 240.0);
+    float more = max(0.0, t.a - over(mA) - 0.004) * 3.0 * sqrt(max(u.secs, 0.1) / 8.0);
     if (more > 0) {
         float2 g = max((at + 0.5) * 0.5 - 0.5, 0.0), f = fract(g); int2 q = int2(g), e = int2(u.tw, u.th) - 1; float3 c = 0;
         for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { int2 r = min(q + int2(i, j), e); c += float3(tint[r.y * int(u.tw) + r.x].rgb) * (i ? f.x : 1 - f.x) * (j ? f.y : 1 - f.y); }

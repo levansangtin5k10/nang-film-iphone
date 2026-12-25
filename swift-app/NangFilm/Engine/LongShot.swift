@@ -20,7 +20,7 @@ final class LongShot {
 
     let seconds: Double
     private(set) var count = 0, skipped = 0
-    private var w = 0, h = 0, tw = 0, th = 0, sum: MTLBuffer?, tint: MTLBuffer?, began: Double?
+    private var w = 0, h = 0, tw = 0, th = 0, sum: MTLBuffer?, tint: MTLBuffer?, began: Double?, latest = 0.0
     private let steady = Steady(), gate = DispatchSemaphore(value: 3)
     private var drift: Float = 0               // lệch xa nhất đã bù, để cắt mép
     private static let most: Float = 0.06      // lệch quá mức này thì bỏ khung, không cắt mất nhiều ảnh
@@ -39,7 +39,7 @@ final class LongShot {
             e.fill(buffer: a, range: 0..<a.length, value: 0); e.fill(buffer: b, range: 0..<b.length, value: 0); e.endEncoding(); cb.commit(); sum = a; tint = b
         }
         guard let sum, let tint, tex.width == w, tex.height == h else { return false }
-        if began == nil { began = t }
+        if began == nil { began = t }; latest = t
         CVPixelBufferLockBaseAddress(pb, .readOnly)
         let g = CVPixelBufferGetBaseAddress(pb).map { Steady.gray($0.assumingMemoryBound(to: UInt8.self), w, h, CVPixelBufferGetBytesPerRow(pb)) }
         CVPixelBufferUnlockBaseAddress(pb, .readOnly)
@@ -65,8 +65,8 @@ final class LongShot {
         // mép ảnh là chỗ có khung thiếu dữ liệu do bù rung: ảnh cuối cắt bỏ, đều hai chiều để giữ tỉ lệ
         let edge = side == nil ? min(Self.most, drift) : 0, z = CGSize(width: Double(w) * Double(1 - 2 * edge), height: Double(h) * Double(1 - 2 * edge)), k = side.map { min(1, CGFloat($0) / max(z.width, z.height)) } ?? 1
         guard let t = GPU.shared.texture(Int(z.width * k), Int(z.height * k), usage: [.shaderRead, .shaderWrite]), let cb = GPU.shared.queue.makeCommandBuffer(), let e = cb.makeComputeCommandEncoder() else { return nil }
-        var u: (Float, Float, UInt32, UInt32, UInt32, UInt32) = (Float(count), edge, UInt32(w), UInt32(h), UInt32(tw), UInt32(th))
-        e.setComputePipelineState(kit.dev); e.setTexture(t, index: 0); e.setBuffer(sum, offset: 0, index: 0); e.setBuffer(tint, offset: 0, index: 1); e.setBytes(&u, length: 24, index: 2)
+        var u: (Float, Float, UInt32, UInt32, UInt32, UInt32, Float) = (Float(count), edge, UInt32(w), UInt32(h), UInt32(tw), UInt32(th), Float(latest - (began ?? latest)))
+        e.setComputePipelineState(kit.dev); e.setTexture(t, index: 0); e.setBuffer(sum, offset: 0, index: 0); e.setBuffer(tint, offset: 0, index: 1); e.setBytes(&u, length: 28, index: 2)
         Self.go(e, kit.dev, t.width, t.height); e.endEncoding(); cb.commit()
         if wait { cb.waitUntilCompleted(); if cb.error != nil { return nil } }
         return t

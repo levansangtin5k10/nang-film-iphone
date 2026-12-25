@@ -255,3 +255,7 @@
 "Cần cho phép lưu vào Ảnh trong Cài đặt" = "Allow saving to Photos in Settings";
 "Mở ảnh vừa chụp" = "Open last shot";
 "Đã tự lưu ảnh vừa chụp vào Ảnh." = "Your last shot was saved to Photos.";
+"Video thành ảnh phơi sáng" = "Video to long exposure";
+"Đang gộp video…" = "Merging video…";
+"Không đọc được video này." = "Couldn't read this video.";
+"Video quá ngắn hoặc rung quá nhiều, chưa gộp được." = "This video is too short or too shaky to merge.";
