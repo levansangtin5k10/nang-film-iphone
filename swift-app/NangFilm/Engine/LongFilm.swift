@@ -7,10 +7,11 @@ import Metal
 enum LongFilm {
     static let most = 20.0            // video dài hơn thì chỉ lấy ngần này giây đầu
     enum Fail: LocalizedError {
-        case unreadable, short
+        case unreadable, short, left
         var errorDescription: String? {
             switch self {
             case .unreadable: tr("Không đọc được video này.")
+            case .left: tr("Chưa gộp xong vì bạn rời app. Mở lại video để gộp nhé.")
             case .short: tr("Video quá ngắn hoặc rung quá nhiều, chưa gộp được.")
             }
         }
@@ -39,14 +40,14 @@ enum LongFilm {
                 let t = CMSampleBufferGetPresentationTimeStamp(s).seconds; var m: CVMetalTexture?
                 CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .bgra8Unorm, CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb), 0, &m)
                 guard let m, let x = CVMetalTextureGetTexture(m), long.add(pb, x, at: t, hold: (m, s)) else { throw PhotoError.memory }
-                n += 1; if n % 10 == 0 { told(min(1, t / length)) }
+                if long.broken { throw Fail.left }; n += 1; if n % 10 == 0 { told(min(1, t / length)) }
                 return true
             }
             if !more { break }
         }
-        if reader.status == .failed { throw Fail.unreadable }
+        if reader.status == .failed { throw (reader.error as? AVError)?.code == .operationInterrupted ? Fail.left : Fail.unreadable }
         // quá nửa số khung bị bỏ vì máy lia đi chỗ khác: gộp ra cũng nhòe
-        guard long.count >= 8, long.count > long.skipped, let t = long.develop(side: nil, wait: true) else { throw Fail.short }
+        guard long.count >= 8, long.count > long.skipped, let t = long.develop(side: nil, wait: true) else { throw long.broken ? Fail.left : Fail.short }
         guard let i = CIImage(mtlTexture: t, options: [.colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])?.transformed(by: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: CGFloat(t.height))) else { throw PhotoError.memory }
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("gop-\(UUID().uuidString).heic")
         try Photo.ci.writeHEIF10Representation(of: i, to: u, colorSpace: Photo.p3, options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.95])

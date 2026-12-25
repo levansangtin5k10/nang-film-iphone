@@ -21,6 +21,10 @@ final class LongShot {
     let seconds: Double
     private(set) var count = 0, skipped = 0
     private var w = 0, h = 0, tw = 0, th = 0, sum: MTLBuffer?, tint: MTLBuffer?, began: Double?, latest = 0.0
+    /// GPU bỏ dở một khung, thường do app bị chuyển ra sau: ảnh gộp thiếu ánh sáng nên không dùng được.
+    private final class Flag: @unchecked Sendable { var on = false }
+    private let fault = Flag()
+    var broken: Bool { fault.on }
     private let steady = Steady(), gate = DispatchSemaphore(value: 3)
     private var drift: Float = 0               // lệch xa nhất đã bù, để cắt mép
     private static let most: Float = 0.06      // lệch quá mức này thì bỏ khung, không cắt mất nhiều ảnh
@@ -52,7 +56,7 @@ final class LongShot {
         guard let cb = GPU.shared.queue.makeCommandBuffer(), let e = cb.makeComputeCommandEncoder() else { gate.signal(); return false }
         e.setTexture(tex, index: 0); e.setBytes(&u, length: 32, index: 1)
         for (p, b, x, y) in [(kit.add, sum, w, h), (kit.tint, tint, tw, th)] { e.setComputePipelineState(p); e.setBuffer(b, offset: 0, index: 0); Self.go(e, p, x, y) }
-        e.endEncoding(); let gate = gate; cb.addCompletedHandler { _ in withExtendedLifetime(hold) {}; gate.signal() }
+        e.endEncoding(); let gate = gate, fault = fault; cb.addCompletedHandler { b in withExtendedLifetime(hold) {}; if b.error != nil { fault.on = true }; gate.signal() }
         cb.commit(); count += 1; return true
     }
     private static func go(_ e: MTLComputeCommandEncoder, _ p: MTLComputePipelineState, _ x: Int, _ y: Int) {
@@ -68,7 +72,7 @@ final class LongShot {
         var u: (Float, Float, UInt32, UInt32, UInt32, UInt32, Float) = (Float(count), edge, UInt32(w), UInt32(h), UInt32(tw), UInt32(th), Float(latest - (began ?? latest)))
         e.setComputePipelineState(kit.dev); e.setTexture(t, index: 0); e.setBuffer(sum, offset: 0, index: 0); e.setBuffer(tint, offset: 0, index: 1); e.setBytes(&u, length: 28, index: 2)
         Self.go(e, kit.dev, t.width, t.height); e.endEncoding(); cb.commit()
-        if wait { cb.waitUntilCompleted(); if cb.error != nil { return nil } }
+        if wait { cb.waitUntilCompleted(); if cb.error != nil || broken { return nil } }
         return t
     }
 }

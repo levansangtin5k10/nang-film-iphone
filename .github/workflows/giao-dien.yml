@@ -20,6 +20,7 @@ jobs:
       matrix:
         v:
           - { ten: phim, phan: phim }
+          - { ten: thuvien, phan: test1ThuVien }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

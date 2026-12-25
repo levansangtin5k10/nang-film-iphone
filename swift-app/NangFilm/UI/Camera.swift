@@ -344,7 +344,9 @@ struct CameraScreen: View {
             #endif
             shooter.start { ok in DispatchQueue.main.async { denied = !ok } }
         }
-        .onDisappear { waiting?.cancel(); shooter.close(); finder.press = nil }
+        .onDisappear { waiting?.cancel(); shooter.close(); finder.press = nil; UIApplication.shared.isIdleTimerDisabled = false }
+        // hẹn giờ 10 giây rồi phơi 20 giây là đủ lâu để màn hình tự khóa, khi đó tấm đang phơi bị mất
+        .onChange(of: left > 0 || exposed != nil) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onChange(of: phase) { _, p in if p == .active { shooter.start { _ in } } else if p == .background { shooter.stop() } }
     }
     private struct Frame: @unchecked Sendable { let s: Source, b: CVPixelBuffer }
