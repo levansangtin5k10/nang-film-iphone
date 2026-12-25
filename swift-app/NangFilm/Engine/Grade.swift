@@ -111,8 +111,20 @@ enum Grade {
             if lift > 0 { o *= 1 + lift * pow(y, 1.2) }
             // vùng gần trắng của ảnh scan film thật sáng hẳn lên, không xám đục
             let y5 = y * y * y * y * y; o *= 1 + airy * y5 * (1 - y)
-            return old > 0 ? keepGold(c, o, old) : o
+            return old > 0 ? inkBlue(keepGold(c, o, old), old) : o
         }
+    }
+
+    private static func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let q = cl((x - a) / (b - a)); return q * q * (3 - 2 * q) }
+
+    /// Trời đêm và đồ xanh sẫm: cảm biến điện thoại cho ra xanh tím chói, film thì trầm như mực. Chỉ bớt rực ở màu xanh vừa tối vừa rực.
+    private static func inkBlue(_ o: SIMD3<Float>, _ a: Float) -> SIMD3<Float> {
+        let t = o.max(), d = t - o.min()
+        if t != o.z || d < 0.5 * t || t < 1e-4 { return o }
+        let h = 240 + 60 * (o.x - o.y) / d, y = lum(o)
+        let w = ramp(0.5, 0.8, d / t) * ramp(212, 230, h) * (1 - ramp(262, 285, h)) * (1 - ramp(0.25, 0.5, y)) * a
+        let v = SIMD3<Float>(repeating: y)
+        return v + (o - v) * (1 - 0.38 * w) + SIMD3(0, 0.09 * w * d, 0)
     }
 
     /// Vải vàng, hoa vàng, đồ ăn cam: phần kéo sáng ở trên làm kênh đỏ chạm trần trước nên màu nhạt thành kem.
@@ -120,7 +132,6 @@ enum Grade {
     private static func keepGold(_ c: SIMD3<Float>, _ o: SIMD3<Float>, _ a: Float) -> SIMD3<Float> {
         let t = c.max(), d = t - c.min()
         if t != c.x || t < 0.55 || d < 0.3 * t { return o }
-        func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let q = cl((x - a) / (b - a)); return q * q * (3 - 2 * q) }
         let s = d / t, h = 60 * (c.y - c.z) / d
         let w = ramp(0.3, 0.5, s) * ramp(0.55, 0.8, t) * ramp(12, 25, h) * (1 - ramp(56, 66, h)) * (1 - 0.7 * skin(c)) * a
         let m = max(o.max(), 1e-4), k = 1 + w * (min(1.6, max(1, 0.95 * s * m / max(m - o.min(), 1e-4))) - 1)
