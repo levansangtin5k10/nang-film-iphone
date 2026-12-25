@@ -55,6 +55,21 @@ enum ProPlan: String, CaseIterable, Identifiable {
         if unlocked { return true }
         showing = true; return false
     }
+    /// Ống kính xóa phông thuộc Pro (id trong Lens.all). Miễn phí: 0 Tròn mềm, 3 Điện ảnh.
+    static let proLenses: Set<Int> = [1, 2, 4, 5, 6, 7, 8, 9, 10]
+    /// Những phần Pro mà ảnh đang dùng: máy, màu film, ống kính. Rỗng = ảnh miễn phí.
+    func proParts(_ p: Params) -> [String] {
+        var r: [String] = []
+        if let c = Catalog.cam(p.cam), c.p != 0 { r.append(c.title) }
+        if let l = Catalog.looks.first(where: { $0.id == p.look }), l.p != 0 { r.append(l.title) }
+        if p.bo > 0.005, Self.proLenses.contains(p.bl) { r.append(tr(Lens.at(p.bl).name)) }
+        return r
+    }
+    /// Chặn lưu khi ảnh dùng phần Pro mà chưa mua: thử thoải mái, chỉ hỏi mua lúc lưu.
+    func allowsSave(_ p: Params) -> Bool {
+        if unlocked || proParts(p).isEmpty { return true }
+        showing = true; return false
+    }
     /// Máy ảnh và màu film có đánh dấu Pro trong cams.json / looks.json.
     func allows(camera c: Camera) -> Bool { c.p == 0 || unlocked }
     func allows(look l: Look) -> Bool { l.p == 0 || unlocked }

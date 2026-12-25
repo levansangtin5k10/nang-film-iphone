@@ -356,6 +356,7 @@ final class Editor {
     private func dropFilm() { if merging == nil { return }; merging?.cancel(); merging = nil; UIApplication.shared.isIdleTimerDisabled = false }
     /// Gộp một video thành ảnh phơi sáng rồi mở ra chỉnh như ảnh thường. `url` là bản chép tạm, làm xong thì xóa.
     func openFilm(_ url: URL) {
+        guard Store.shared.need() else { try? FileManager.default.removeItem(at: url); return }      // video thành ảnh phơi sáng thuộc Pro
         waitID += 1; dropFilm(); loadID += 1; let id = loadID; busy = "Đang gộp video…"
         UIApplication.shared.isIdleTimerDisabled = true      // video dài gộp lâu, màn hình tự khóa thì GPU bị dừng
         merging = Task {
@@ -560,6 +561,7 @@ final class Editor {
 
     func save() {
         guard let s = source, busy == nil else { return }
+        guard Store.shared.allowsSave(p) else { return }      // ảnh có phần Pro mà chưa mua: mở màn hình mua (khóa đang tắt)
         busy = "Đang tráng ảnh…"; let q = p, f = format, id = loadID, turn = waitID
         // trong lúc lưu mà đã mở ảnh khác thì không đụng vào trạng thái của ảnh mới
         func free() { if turn == waitID { busy = nil } }
