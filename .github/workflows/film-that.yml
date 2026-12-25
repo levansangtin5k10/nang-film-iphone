@@ -1,0 +1,16 @@
+# Tải ảnh scan film thật làm mốc đo. Chạy trên Linux, không dùng máy Mac. Kết quả ở bản phát hành nháp ban-thu-swift-film-that.
+name: Ảnh film thật
+on:
+  push: { branches: [film-that] }
+permissions: { contents: write }
+jobs:
+  tai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: swift-app } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Tools/lay_film.py /tmp/film
+      - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash Tools/gui.sh film-that /tmp/film
