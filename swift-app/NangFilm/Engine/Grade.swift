@@ -94,7 +94,8 @@ enum Grade {
         var q = p; q.cvs = Params().cvs; q.sa = 0; q.ha2 = 0
         let w = tone(q)(.one, js(.one, f, Hue(hs: f.hs, hk: f.hk, hl: f.hl))), white = max(0.6, w.max()), cast = (w - SIMD3<Float>(repeating: lum(w))) * 0.95
         let paper: Float = p.pw > 0 ? p.pw : ["hn88", "xua", "lien"].contains(f.id) ? 0.95 : 0.985
-        let lift = max(0, paper / white - 1), airy = min(1, p.amt * 1.2), old = f.bw == 0 ? airy : 0
+        let lift = max(0, paper / white - 1), full = min(1, p.amt * 1.2), old = f.bw == 0 ? full : 0
+        let airy = full * cl((1 - white) / 0.06)      // film vốn đã trắng tinh thì không đẩy sáng thêm kẻo cháy
         return { c, l in
             var o = G(c, l)
             if old > 0 {
