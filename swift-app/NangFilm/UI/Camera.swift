@@ -277,7 +277,9 @@ final class Finder: MTKView, MTKViewDelegate {
         guard fresh, let (s, b) = frame0, drawableSize.width > 10, gate.wait(timeout: .now()) == .success else { return }
         guard let cb = GPU.shared.queue.makeCommandBuffer(), let d = currentDrawable, let rp = currentRenderPassDescriptor else { gate.signal(); return }
         fresh = false; var p = params; p.date = false; p.shp = 0
-        let l = r.encode(cb, s, p, maxSide: min(1440, max(drawableSize.width, drawableSize.height)), into: layer0, keepBases: 1, topMax: 1024)
+        // máy nóng thì khung ngắm vẽ nhỏ lại cho mát, ảnh chụp ra không đổi
+        let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        let l = r.encode(cb, s, p, maxSide: min(hot ? 900 : 1440, max(drawableSize.width, drawableSize.height)), into: layer0, keepBases: 1, topMax: 1024)
         if let e = cb.makeRenderCommandEncoder(descriptor: rp) {
             if let l {
                 layer0 = l; let k = min(drawableSize.width / l.canvas.width, drawableSize.height / l.canvas.height), w = l.canvas.width * k, h = l.canvas.height * k
