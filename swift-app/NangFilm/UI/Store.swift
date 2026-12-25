@@ -55,6 +55,25 @@ enum ProPlan: String, CaseIterable, Identifiable {
         if unlocked { return true }
         showing = true; return false
     }
+    /// Ống kính xóa phông thuộc Pro (id trong Lens.all). Miễn phí: 0 Tròn mềm, 3 Điện ảnh.
+    static let proLenses: Set<Int> = [1, 2, 4, 5, 6, 7, 8, 9, 10]
+    /// Màu film do nút Tự động chọn cho ảnh nào (Editor.loadID). Tự động là miễn phí, nên màu Pro nó chọn
+    /// vẫn được lưu miễn phí trên chính ảnh đó; người dùng tự chọn màu Pro khác thì mới hỏi mua.
+    var autoGift: (photo: Int, look: String)?
+    /// Những phần Pro mà ảnh đang dùng: máy, màu film, ống kính. Rỗng = ảnh miễn phí.
+    func proParts(_ p: Params, photo: Int = -1) -> [String] {
+        var r: [String] = []
+        if let c = Catalog.cam(p.cam), c.p != 0 { r.append(c.title) }
+        let gift = autoGift.map { $0.photo == photo && $0.look == p.look } ?? false
+        if !gift, let l = Catalog.looks.first(where: { $0.id == p.look }), l.p != 0 { r.append(l.title) }
+        if p.bo > 0.005, Self.proLenses.contains(p.bl) { r.append(tr(Lens.at(p.bl).name)) }
+        return r
+    }
+    /// Chặn lưu khi ảnh dùng phần Pro mà chưa mua: thử thoải mái, chỉ hỏi mua lúc lưu.
+    func allowsSave(_ p: Params, photo: Int) -> Bool {
+        if unlocked || proParts(p, photo: photo).isEmpty { return true }
+        showing = true; return false
+    }
     /// Máy ảnh và màu film có đánh dấu Pro trong cams.json / looks.json.
     func allows(camera c: Camera) -> Bool { c.p == 0 || unlocked }
     func allows(look l: Look) -> Bool { l.p == 0 || unlocked }
