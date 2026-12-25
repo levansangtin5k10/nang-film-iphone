@@ -99,6 +99,7 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, '[giao dien]') && !contains(github.event.head_commit.message, '[mau]') }}
     runs-on: macos-15-intel
     timeout-minutes: 50
+    env: { BO: "${{ contains(github.event.head_commit.message, '[moi]') && 'anh_moi' || 'anh_thu' }}", LA: "${{ contains(github.event.head_commit.message, '[moi]') && '1' || '' }}" }     # [mo][moi]: xóa phông trên bộ ảnh lạ
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -109,15 +110,15 @@ jobs:
           swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
           test -x /tmp/render && xcrun coremlcompiler compile NangFilm/Resources/XaGan.mlpackage /tmp
       - uses: actions/cache@v4
-        with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-mo', restore-keys: anh- }
-      - run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
+        with: { path: /tmp/anh, key: "${{ env.LA && format('anhmau-{0}-{1}', hashFiles('swift-app/Tools/anh_moi.json'), github.run_id) || format('anh-{0}-mo', github.run_id) }}", restore-keys: "${{ env.LA && format('anhmau-{0}-', hashFiles('swift-app/Tools/anh_moi.json')) || 'anh-' }}" }
+      - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json
       - name: Dựng ảnh
         env: { NHANH: 1 }
         run: mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt | tail -20
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() }}
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: bash Tools/gui.sh mo /tmp/mo
+        run: bash Tools/gui.sh $([ -n "$LA" ] && echo mo-moi || echo mo) /tmp/mo
   anh_mau:
     name: Ảnh màu ${{ matrix.bo }}
     if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[giao dien]') }}

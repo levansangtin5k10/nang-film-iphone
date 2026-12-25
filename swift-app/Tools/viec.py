@@ -67,6 +67,17 @@ for f in sorted(os.listdir(a)):
 for n in ('caphe0', 'hoa1', 'pho0', 'xe1', 'khinhkhi0', 'treem0', 'cho0'):
     if os.path.exists(f'{a}/{n}.jpg'):
         for l in json.load(open(os.path.join(here, '../NangFilm/Resources/looks.json'))): J.append({'in': f'{a}/{n}.jpg', 'out': f"{o}/{n}_F{l['id']}.png", 'look': l['id'], 'auto': True, 'side': 480, 'p': {'date': False, 'dust': 0, 'lks': 0}})
+LA = ('cogai', 'ongcu', 'dachau', 'embe', 'giadinh', 'nguoitrong', 'bacsi', 'dem', 'chobuoitoi', 'monan', 'phongkhach', 'hoa', 'cho', 'damcuoi')     # bộ ảnh lạ: chỉ để chấm, không chỉnh theo
+if os.environ.get('LA'):
+    J = []
+    for f in sorted(os.listdir(a)):
+        n, e = os.path.splitext(f)
+        if e != '.jpg' or not n.startswith(LA): continue
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'p': goc})
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'matte': f'{o}/{n}_matte.png'})
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .66}})
+    json.dump(J, sys.stdout); sys.exit()
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = sorted((j for j in J if mo(j) == (sys.argv[3] == 'mo')), key=lambda j: '_F' not in j['out'])     # phần xóa phông dựng trước để xem sớm
 if os.environ.get('NHANH'):     # bộ rút gọn cho máy Intel
