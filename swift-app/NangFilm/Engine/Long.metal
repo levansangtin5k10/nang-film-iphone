@@ -44,10 +44,16 @@ kernel void longDevCS(texture2d<float, access::write> out [[texture(0)]], device
     t /= float(k * k) * u.n;
     float3 A = t.rgb; float mA = max3(A.r, A.g, A.b);
     // chỗ vốn sáng đều thì trung bình đã đúng; chỉ chỗ có đèn vụt qua mới thêm phần sáng dư
-    float more = max(0.0, t.a - spare(mA) - 0.004) * (1 - smoothstep(0.25, 0.6, mA));
+    float more = max(0.0, t.a - spare(mA) - 0.006) * (1 - smoothstep(0.25, 0.6, mA));
+    // đèn xe sáng gấp hàng nghìn lần mặt đường: phơi càng lâu, phần chia trung bình càng nhỏ, phải bù lại để vệt vẫn rực chứ không xám
+    more *= 4.0 * pow(max(1.0, u.n / 90.0), 0.7);
     if (more > 0) {
-        uint2 q = min(uint2(at) / 2, uint2(u.tw - 1, u.th - 1)); float3 c = float3(tint[q.y * u.tw + q.x].rgb); float m = max3(c.r, c.g, c.b);
-        c = m > 1e-4 ? c / m : float3(1); A = A + (1 - A) * (1 - exp(-c * more));
+        // ngay viền vệt, ô màu nửa cỡ có thể trống: hỏi cả các ô bên cạnh, nếu không viền lấm tấm chấm trắng
+        int2 q = int2(at) / 2, e = int2(u.tw, u.th) - 1; float3 c = 0;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { int2 r = clamp(q + int2(i, j), int2(0), e); c += float3(tint[r.y * int(u.tw) + r.x].rgb) * (i == 0 && j == 0 ? 8.0 : 1.0); }
+        float m = max3(c.r, c.g, c.b);
+        // đèn hậu phải ra đỏ đậm: từng khung đã bị cháy nên màu nhạt hơn thật, làm đậm lại một chút
+        c = m > 1e-4 ? pow(c / m, 1.6) : float3(1); A = A + (1 - A) * (1 - exp(-c * more));
     }
     out.write(float4(toGam(saturate(A)), 1), id);
 }

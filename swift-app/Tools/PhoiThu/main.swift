@@ -1,6 +1,6 @@
 // Thử kiểu chụp phơi sáng trên máy Mac: từ một ảnh thật, tạo chuỗi khung hình có rung tay, nhiễu và đèn xe chạy qua,
 // gộp bằng đúng lõi của app rồi đo xem nền có đứng yên và sạch nhiễu, vệt đèn có liền và sáng không.
-//   phoi <thư mục NangFilm> <ảnh> <đầu tên file ra>
+//   phoi <thư mục NangFilm> <ảnh> <đầu tên file ra> [duong]     "duong": đèn xe chạy theo chiều sâu con đường, để xem bằng mắt
 import CoreGraphics
 import CoreVideo
 import Foundation
@@ -15,6 +15,14 @@ let W = BW * 8 / 10, H = BH * 8 / 10, S = Float(min(W, H)), cx = Float(W) / 2, c
 func write(_ g: CGImage, _ n: String) { let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: args[3] + n) as CFURL, "public.png" as CFString, 1, nil)!; CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
 var noise = [Float](repeating: 0, count: 1 << 16), rng = SystemRandomNumberGenerator(); for i in noise.indices { noise[i] = (Float.random(in: -1...1, using: &rng) + Float.random(in: -1...1, using: &rng)) * 9 }
 
+let road = args.count > 4
+/// Khoảng cách tới đoạn đường mà đèn đi được trong lúc màn trập mở. Khung thật mở gần hết 1/30 giây nên đèn là một vệt ngắn, không phải một chấm.
+func reach(_ x: Float, _ y: Float, _ a: SIMD2<Float>, _ b: SIMD2<Float>) -> Float {
+    let d = b - a, q = SIMD2(x, y) - a, k = max(0, min(1, (q.x * d.x + q.y * d.y) / max(1e-6, d.x * d.x + d.y * d.y))), e = q - d * k; return (e.x * e.x + e.y * e.y).squareRoot()
+}
+/// Đèn trên đường: `s` từ 0 (cuối phố) tới 1 (sát máy), `side` là làn đường, `lamp` là đèn trái hay phải.
+func lampAt(_ s: Float, _ side: Float, _ lamp: Float) -> SIMD2<Float> { let z = s * s; return SIMD2(S * (0.06 + side * 0.62 * z + lamp * 0.13 * z), S * (0.09 + 0.38 * z)) }
+
 /// Một khung hình BGRA. `t` từ 0 đến 1.
 func frame(_ f: Int, _ t: Float, shake: Bool) -> CVPixelBuffer {
     var pb: CVPixelBuffer?; CVPixelBufferCreate(nil, W, H, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &pb)
@@ -25,7 +33,12 @@ func frame(_ f: Int, _ t: Float, shake: Bool) -> CVPixelBuffer {
             let u = Float(x) + 0.5 - cx - tx * S, v = Float(y) + 0.5 - cy - ty * S, X = (u + b * v) / det, Y = (v - b * u) / det
             let q = X + Float(BW) / 2 - 0.5, r = Y + Float(BH) / 2 - 0.5, i = max(0, min(BW - 2, Int(q))), j = max(0, min(BH - 2, Int(r))), a = q - Float(i), c = r - Float(j), o = (j * BW + i) * 4
             // hai đèn đỏ chạy sang phải, hai đèn trắng chạy sang trái
-            let red = min(hypot(X + S * 0.9 - t * S * 1.8, Y - S * 0.2), hypot(X + S * 0.84 - t * S * 1.8, Y - S * 0.2)), white = min(hypot(X - S * 0.9 + t * S * 1.8, Y - S * 0.3), hypot(X - S * 0.82 + t * S * 1.8, Y - S * 0.3)), R = S * 0.011
+            var red: Float, white: Float, R = S * 0.011
+            if road {
+                red = 1e9; white = 1e9; let s0 = 1.15 - t * 1.15, s1 = s0 - 1.15 / 90, w0 = t * 1.15, w1 = w0 + 1.15 / 90
+                for lamp in [Float(-1), 1] { red = min(red, reach(X, Y, lampAt(s0, 0.55, lamp), lampAt(s1, 0.55, lamp)) / (0.12 + s0 * s0)); white = min(white, reach(X, Y, lampAt(w0, -0.75, lamp), lampAt(w1, -0.75, lamp)) / (0.12 + w0 * w0)) }
+            } else {
+            red = min(hypot(X + S * 0.9 - t * S * 1.8, Y - S * 0.2), hypot(X + S * 0.84 - t * S * 1.8, Y - S * 0.2)); white = min(hypot(X - S * 0.9 + t * S * 1.8, Y - S * 0.3), hypot(X - S * 0.82 + t * S * 1.8, Y - S * 0.3)) }; if road { R = S * 0.012 }
             for ch in 0..<3 {
                 var l = (Float(base.px[o + ch]) * (1 - a) + Float(base.px[o + 4 + ch]) * a) * (1 - c) + (Float(base.px[o + BW * 4 + ch]) * (1 - a) + Float(base.px[o + BW * 4 + 4 + ch]) * a) * c
                 if red < R { l = ch == 0 ? 255 : 70 }; if white < R { l = [255, 250, 235][ch] }
@@ -49,6 +62,7 @@ for shake in [false, true] {
     }
     guard let t = l.develop(side: nil, wait: true) else { print("PHOI LOI: không tráng được"); exit(1) }
     write(Photo.cgImage(t)!, shake ? "_rung.png" : "_yen.png")
+    if road { continue }
     // nền ở nửa trên ảnh, không có đèn chạy qua: so với ảnh gốc
     let r = Photo.pixels(t, maxSide: 99999)!, ox = (BW - r.w) / 2, oy = (BH - r.h) / 2; var e = 0, m = 0, trail = 0, plain = 0
     for y in 4..<r.h * 45 / 100 { for x in 4..<r.w - 4 { for ch in 0..<3 { e += abs(Int(r.px[(y * r.w + x) * 4 + ch]) - Int(base.px[((y + oy) * BW + x + ox) * 4 + ch])); m += 1 } } }
