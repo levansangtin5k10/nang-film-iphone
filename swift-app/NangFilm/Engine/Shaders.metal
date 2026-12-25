@@ -333,8 +333,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             if (old > 0.) c3 = mix(c3, c3 * .8 + (float3(vn(xoay(P, .7) * .55 + 151.), vn(xoay(P, .15) * .5 + 251.), vn(xoay(P, 1.1) * .6 + 351.)) - .5) * .55, old);
             c3 -= dot(c3, float3(.3333));
             float3 no = float3(gq) + c3 * (u.skp < 0. ? 0. : mix(.42, .82, old)) * (1. - v * mix(.6, .4, old)) * (1. - .5 * k * old);     // trên da bớt hạt màu, má không loang
-            float dark = .22 * smoothstep(0., .1, v) * (1. - smoothstep(.2, .5, v)) * old;
-            float amp = mix(1., mix(1.38, .93, smoothstep(.22, .6, ga)) * (1. - .55 * smoothstep(.6, .9, v)), old);     // máy vốn đã nhiều hạt thì không tăng nữa
+            float dark = .22 * (1. - .8 * smoothstep(.3, .5, ga)) * smoothstep(0., .1, v) * (1. - smoothstep(.2, .5, v)) * old;
+            float amp = mix(1., mix(1.38, .84, smoothstep(.22, .58, ga)) * (1. - .55 * smoothstep(.6, .9, v)), old);     // máy vốn đã nhiều hạt thì không tăng nữa
             q += no * ga * amp * .42 * (.1 + 2.6 * v * (1. - v) + dark) * pow(max(mn / 800., 1.), .15) * (1. - (.3 - .08 * old) * k);
         }
     }
