@@ -107,7 +107,7 @@ def render(path,p,side=900,look=None,mask=None,save=None):
     if k['id']=='goc': v['amt']=0
     v['cool']=.85*min(1,p['amt']*1.2) if k['id']=='lamchieu' else 0
     one=np.ones((1,1,4),np.float32);M=one;fm=one
-    if mask is not None: M=rgba(np.repeat(np.asarray(Image.open(mask).convert('L'))[...,None],3,-1)/255.);v['hasMask']=1
+    if mask is not None: M=rgba(np.repeat(np.asarray(Image.open(mask).convert('RGB'))[...,:1],3,-1)/255.);v['hasMask']=1
     else: v['pop']=0
     if p['fcg']: fm=facemap(p['fcg'],W,H);v['hasFace']=1
     u=al(np.array([float(v[x]) for x in U]));assert len(u)==lib.usize(),(len(u),lib.usize())
