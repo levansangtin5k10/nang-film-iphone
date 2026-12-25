@@ -84,8 +84,32 @@ enum Grade {
         return { G($0, js($0, f, fh)) }
     }
 
-    /// Phần sau màu film gốc: nhận màu ảnh và màu film đã tính sẵn của nó (`js`).
+    /// Phần sau màu film gốc: nhận màu ảnh và màu film đã tính sẵn của nó (`js`), rồi in ra giấy ảnh.
+    /// Trắng của film hay xám và ngả vàng, còn ảnh scan film thật có trắng gần bằng giấy, gần như không ám:
+    /// kéo vùng sáng lên trắng giấy, gỡ bớt sắc ám ở đó, vùng tối và vùng giữa giữ nguyên màu film.
     private static func after(_ p: Params) -> (SIMD3<Float>, SIMD3<Float>) -> SIMD3<Float> {
+        let f = Catalog.look(p.look), G = tone(p)
+        if f.id == "goc" { return G }
+        // trắng của riêng film, không tính đường cong và hai tông người dùng tự chỉnh, để chỉnh tay vẫn có tác dụng đủ
+        var q = p; q.cvs = Params().cvs; q.sa = 0; q.ha2 = 0
+        let w = tone(q)(.one, js(.one, f, Hue(hs: f.hs, hk: f.hk, hl: f.hl))), white = max(0.6, w.max()), cast = (w - SIMD3<Float>(repeating: lum(w))) * 0.7
+        let paper: Float = p.pw > 0 ? p.pw : ["hn88", "xua", "lien"].contains(f.id) ? 0.95 : 0.975
+        let lift = max(0, paper / white - 1), old = f.bw == 0 ? min(1, p.amt * 1.2) : 0
+        return { c, l in
+            var o = G(c, l)
+            if old > 0 {
+                let y = cl(lum(o) / white); o -= cast * (y * y * y)
+                // màu càng rực càng bị thuốc nhuộm film chặn lại và sẫm xuống, không chói như màn hình
+                let z0 = cl((o.max() - o.min() - 0.15) / 0.5), z = z0 * z0 * (3 - 2 * z0) * old
+                let v = SIMD3<Float>(repeating: lum(o)), keep: Float = 1 - 0.22 * z, dense: Float = 1 - 0.06 * z
+                o = (v + (o - v) * keep) * dense
+            }
+            if lift > 0 { o *= 1 + lift * pow(cl(lum(o) / white), 1.2) }
+            return o
+        }
+    }
+
+    private static func tone(_ p: Params) -> (SIMD3<Float>, SIMD3<Float>) -> SIMD3<Float> {
         let f = Catalog.look(p.look)
         let U = Hue(hs: p.qs.map { $0 * 32 }, hk: p.qk.enumerated().map { 1 + $1 + ($0 == 1 ? p.sk : 0) }, hl: p.ql.map { $0 * 0.7 })
         let hsl = p.sk != 0 || (p.qs + p.qk + p.ql).contains { $0 != 0 }
@@ -97,10 +121,6 @@ enum Grade {
             return c - lum(c)
         }
         let S = tintOf(p.sc), H = tintOf(p.hc), bt = f.bt.map { SIMD3($0[0], $0[1], $0[2]) } ?? .zero
-        // trắng của film thường xám đi một chút: kéo riêng vùng sáng lên trắng giấy, giữ nguyên sắc ấm
-        var white: Float = 1
-        if p.pw > 0 { var q = p; q.pw = 0; white = max(0.6, make(q)(.one).max()) }
-        let lift = p.pw > 0 ? max(0, p.pw / white - 1) : 0
         return { c, l in
             var o: SIMD3<Float>
             if f.id == "goc" { o = c } else if f.bw != 0 {
@@ -119,7 +139,6 @@ enum Grade {
                 let y = cl(lum(o)), w0 = 1 - cl(y / 0.32), w = w0 * w0, m = 1 - w * f.bn
                 o = SIMD3(repeating: y) + (o - y) * m + bt * w
             }
-            if lift > 0 { let y = cl(lum(o) / white); o *= 1 + lift * y * y }
             return o
         }
     }

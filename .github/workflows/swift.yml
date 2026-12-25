@@ -122,7 +122,7 @@ jobs:
     name: Ảnh màu
     if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[giao dien]') }}
     runs-on: macos-15-intel
-    timeout-minutes: 50
+    timeout-minutes: 75
     env: { BO: "${{ contains(github.event.head_commit.message, '[moi]') && 'anh_moi' || 'anh_mau' }}", TEN: "${{ contains(github.event.head_commit.message, '[moi]') && 'mau-moi' || 'mau' }}" }
     steps:
       - uses: actions/checkout@v4

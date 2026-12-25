@@ -356,6 +356,8 @@ enum Auto {
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
         let s = src.scene, m = mood(s), L = choices(s, m), r = L[turn % L.count]
         light(&p, s); p.warm = p.aw
+        // vùng tối kéo sáng trưng và vùng sáng ép xám là dấu vết rõ nhất của ảnh điện thoại: film để tối ra tối, trắng ra trắng
+        p.sh *= 0.65; p.hi *= 0.4
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg
         if r.look == "lamchieu" { p.tint -= m == .grey ? 0.32 : 0.12 }     // nền xám ngả đỏ gặp xanh lam sẽ thành tím
@@ -363,7 +365,7 @@ enum Auto {
         if m == .golden && p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 }
         if m == .night {
             // đêm dịu: vùng tối còn thấy người và mái nhà, đèn đường vàng gắt bớt cam, trời đêm xanh sâu chứ không tím điện
-            p.con = min(0.1, p.con); p.sh = max(0.35, p.sh); p.bk = max(0.15, p.bk); p.warm -= Float(max(0, min(0.25, (cast(s) - 0.15) * 1.5)))
+            p.con = min(0.1, p.con); p.sh = max(0.28, p.sh); p.bk = max(0.15, p.bk); p.warm -= Float(max(0, min(0.25, (cast(s) - 0.15) * 1.5)))
             if r.look != "demngoc" && r.look != "nangtat" && p.qk[6] == 0 && p.qs[6] == 0 { p.qk[6] = -0.5; p.qs[6] = -0.45
                 if p.qk[5] == 0 && p.qs[5] == 0 { p.qk[5] = -0.3; p.qs[5] = -0.2 } }     // trời đêm xanh mực, không xanh điện
         }
@@ -395,7 +397,7 @@ enum Auto {
                 Y /= n; C /= n; W /= n
                 let e = m == .golden && Y > goal ? min(0, st(0.56, Y)) : st(goal, Y);     // hoàng hôn rực thì giữ nguyên độ rực
                 p.exp = lim(Double(p.exp) + max(-0.22, min(0.25, e * 0.45)), -0.55, m == .night ? 0.4 : room ? 0.3 : 0.6)
-                if W > 0.03 { p.hi = max(-0.6, p.hi - Float(min(0.2, W * 1.5))) }
+                if W > 0.03 { p.hi = max(-0.6, p.hi - Float(min(0.08, W * 0.6))) }
                 let rich = m == .golden ? 0.46 : 0.3
                 if C > rich { p.sat = max(-0.3, p.sat - Float(C - rich)) } else if C < 0.12 && m != .grey { p.sat = min(0.2, p.sat + Float(0.12 - C)) }
             }
