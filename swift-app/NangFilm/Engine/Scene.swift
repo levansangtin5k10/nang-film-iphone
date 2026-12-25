@@ -316,14 +316,14 @@ enum Auto {
         switch m {
         // mỗi kiểu một tính cách khác hẳn nhau, để bấm lần nữa là thấy ảnh đổi thật: nắng ấm, xanh két và cam, trong mát, dịu kiểu phim, đen trắng
         case .night: [("demngoc", 0.85, 0.3), ("nangtat", 0.8, 0.3), ("dem800", 0.7, 0.3), ("bac", 0.9, 0.3)]
-        case .golden: [("chieu", 0.95, 0.4), ("nangtat", 0.85, 0.35), ("hophach", 0.7, 0.4), ("bac", 0.9, 0.35)]
-        case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.65, 0.3), ("xanh200", 0.85, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
-        case .person: [("chieu", 0.7, 0.3), ("nangtat", 0.6, 0.3), ("xanh200", 0.85, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]
-        case .sky: [("vang200", 0.85, 0.35), ("nangtat", 0.75, 0.35), ("xanh200", 0.9, 0.35), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
+        case .golden: [("chieu", 0.95, 0.4), ("nangtat", 0.85, 0.35), ("mem160", 0.9, 0.35), ("bac", 0.9, 0.35)]
+        case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.65, 0.3), ("xanh200", 0.85, 0.3), ("hn88", 0.75, 0.25), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
+        case .person: [("chieu", 0.7, 0.3), ("nangtat", 0.6, 0.3), ("xanh200", 0.85, 0.3), ("hn88", 0.75, 0.25), ("bac", 0.9, 0.3)]
+        case .sky: [("vang200", 0.85, 0.35), ("nangtat", 0.75, 0.35), ("xanh200", 0.9, 0.35), ("duongban", 0.75, 0.3), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
         case .green: [("rungngoc", 0.7, 0.35), ("chieu", 0.8, 0.4), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
-        case .indoor where warm: [("dienanh50", 0.85, 0.3), ("nangtat", 0.65, 0.3), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
-        case .indoor: [("chieu", 0.75, 0.35), ("nangtat", 0.65, 0.3), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
-        case .grey: [("dienanh50", 0.9, 0.4), ("lamchieu", 0.6, 0.3), ("chieu", 0.8, 0.4), ("bac", 0.9, 0.35)]
+        case .indoor where warm: [("dienanh50", 0.85, 0.3), ("nangtat", 0.65, 0.3), ("ngay200", 0.9, 0.35), ("bac", 0.9, 0.35)]
+        case .indoor: [("chieu", 0.75, 0.35), ("nangtat", 0.65, 0.3), ("ngay200", 0.9, 0.35), ("bac", 0.9, 0.35)]
+        case .grey: [("dienanh50", 0.9, 0.4), ("lamchieu", 0.6, 0.3), ("ngay200", 0.9, 0.35), ("bac", 0.9, 0.35)]
         case .day: [("chieu", 0.85, 0.4), ("rungngoc", 0.65, 0.35), ("nangtat", 0.75, 0.35), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
         }
     }
@@ -341,10 +341,10 @@ enum Auto {
         // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu ảnh in cũ, da nâu ấm
         if !deep { return L }
         let swap: [String: (look: String, amt: Float)] = ["nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("hn88", 0.65)]
-        // màu thay thế đã có sẵn trong danh sách thì dùng màu nắng nhẹ, để lần bấm nào cũng ra kiểu khác
+        // màu thay thế đã có sẵn trong danh sách thì dùng màu mềm nhẹ, để lần bấm nào cũng ra kiểu khác
         return L.map { r in
             guard let q = swap[r.look] else { return r }
-            return L.contains { $0.look == q.look } ? (look: "ngay200", amt: 0.75, neg: r.neg) : (look: q.look, amt: q.amt, neg: r.neg)
+            return L.contains { $0.look == q.look } ? (look: "mem160", amt: 0.85, neg: r.neg) : (look: q.look, amt: q.amt, neg: r.neg)
         }
     }
 
