@@ -51,7 +51,15 @@ enum Matting {
             }
             attach(&x, open, w, h)
             calm(&x, I, open, w, h, k)
+            let hair = trim(&x, open, w, h, k)
             fit(x, I, cells, w, r, area, &out)
+            // mép liền thì bám theo đường vừa gọt, không bám theo màu: phông có vệt cùng màu da sẽ không mọc thành răng cưa
+            for i in 0..<n where open[i] && hair[i] < 1 {
+                let q = 0.25 + 0.75 * hair[i]; var v: Float = 0
+                for c in 0..<3 { out.coef[i * 4 + c] *= Float16(q); v += Float(out.coef[i * 4 + c]) * I[i][c] }
+                let was = v / q + Float(out.coef[i * 4 + 3])
+                out.coef[i * 4 + 3] = Float16(max(0, min(1, was)) * q + x[i] * (1 - q) - v)
+            }
             // đốm lẻ nằm ngoài mặt nạ, quanh nó hầu như toàn phông: bỏ
             let around = Near.box(x, w, h, max(2, Int(3 * k)))
             for i in 0..<n where open[i] && outside[i] > 0 {
@@ -145,6 +153,19 @@ enum Matting {
             let t = max(0, min(1, (gap.squareRoot() - 0.28) / 0.35)), keep = t * t * (3 - 2 * t)
             let even = max(0, min(1, (soft[i] - 0.5) * 2.2 + 0.5)); x[i] = y[i] * keep + even * (1 - keep)
         }
+    }
+
+    /// Mép da, mép áo là một đường liền: răng cưa cỡ một hai điểm ở đó là lỗi, gọt cho êm.
+    /// Tóc và lông có nhiều điểm nửa trong nửa đục quanh nhau, nên nhận ra được và để yên.
+    private static func trim(_ x: inout [Float], _ open: [Bool], _ w: Int, _ h: Int, _ k: Float) -> [Float] {
+        let n = x.count, y = x, r = max(1, Int((2 * k).rounded())), wide = max(3, Int(7 * k))
+        let hair = Near.box((0..<n).map { 4 * y[$0] * (1 - y[$0]) }, w, h, wide), soft = Near.box(Near.box(y, w, h, r), w, h, r)
+        var out = [Float](repeating: 1, count: n)     // 1 là tóc, 0 là mép liền
+        for i in 0..<n where open[i] {
+            let t = max(0, min(1, (hair[i] * k - 0.16) / 0.14)), keep = t * t * (3 - 2 * t)
+            x[i] = y[i] * keep + max(0, min(1, (soft[i] - 0.5) * 2 + 0.5)) * (1 - keep); out[i] = keep
+        }
+        return out
     }
 
     /// Bỏ các mảnh vụn rời khỏi chủ thể: vệt phông tối giống màu tóc nằm lơ lửng ngoài viền.
