@@ -21,8 +21,8 @@ struct EditorView: View {
             Dock().frame(height: 204)
         }
         .background(Theme.bg.ignoresSafeArea()).foregroundStyle(Theme.ink).tint(Theme.sun)
-        .sheet(isPresented: $library) { LibraryPicker { url in library = false; if let url { m.open(url) } else { m.flash("Không lấy được ảnh từ thư viện.") } } cancel: { library = false }.ignoresSafeArea() }
-        .sheet(isPresented: $films) { LibraryPicker(film: true) { url in films = false; if let url { m.openFilm(url) } else { m.flash("Không đọc được video này.") } } cancel: { films = false }.ignoresSafeArea() }
+        .sheet(isPresented: $library) { LibraryPicker { library = false; return m.fetching(film: false) } pick: { m.fetched($0, film: false, $1) } cancel: { library = false }.ignoresSafeArea() }
+        .sheet(isPresented: $films) { LibraryPicker(film: true) { films = false; return m.fetching(film: true) } pick: { m.fetched($0, film: true, $1) } cancel: { films = false }.ignoresSafeArea() }
         .fileImporter(isPresented: $files, allowedContentTypes: [.image, .rawImage]) { r in
             guard case .success(let u) = r else { return }
             let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
@@ -211,7 +211,7 @@ struct Coach: View {
 
 struct LibraryPicker: UIViewControllerRepresentable {
     var film = false       // chọn video để gộp thành ảnh phơi sáng
-    let pick: (URL?) -> Void, cancel: () -> Void
+    let begin: () -> Int, pick: (URL?, Int) -> Void, cancel: () -> Void      // begin: vừa chọn xong, trả về số thứ tự của lần chọn
     func makeCoordinator() -> C { C(self) }
     func makeUIViewController(context: Context) -> PHPickerViewController {
         var c = PHPickerConfiguration(); c.filter = film ? .videos : .images; c.selectionLimit = 1; c.preferredAssetRepresentationMode = .current     // giữ đúng file gốc, kể cả RAW
@@ -222,16 +222,17 @@ struct LibraryPicker: UIViewControllerRepresentable {
         let o: LibraryPicker; init(_ o: LibraryPicker) { self.o = o }
         func picker(_ picker: PHPickerViewController, didFinishPicking r: [PHPickerResult]) {
             guard let p = r.first?.itemProvider else { o.cancel(); return }
+            let id = o.begin()
             if o.film {
                 let done = o.pick
                 p.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { u, _ in
                     let k = u.flatMap { u -> URL? in let t = FileManager.default.temporaryDirectory.appendingPathComponent("phim-\(UUID().uuidString)").appendingPathExtension(u.pathExtension); return (try? FileManager.default.copyItem(at: u, to: t)) == nil ? nil : t }
-                    DispatchQueue.main.async { done(k) }
+                    DispatchQueue.main.async { done(k, id) }
                 }
                 return
             }
             let t = p.registeredTypeIdentifiers.compactMap { UTType($0) }, type = t.first { $0.conforms(to: .rawImage) } ?? t.first { $0.conforms(to: .image) } ?? .image, done = o.pick
-            p.loadFileRepresentation(forTypeIdentifier: type.identifier) { u, _ in let k = u.flatMap { try? Editor.keep($0) }; DispatchQueue.main.async { done(k) } }
+            p.loadFileRepresentation(forTypeIdentifier: type.identifier) { u, _ in let k = u.flatMap { try? Editor.keep($0) }; DispatchQueue.main.async { done(k, id) } }
         }
     }
 }

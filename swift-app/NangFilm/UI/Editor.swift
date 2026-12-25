@@ -306,7 +306,7 @@ final class Editor {
 
     func open(_ url: URL, sample: Bool = false, restore: Params? = nil, camera: String? = nil, portrait: Bool = false, loose fresh: Bool = false) {
         if loose, let s = source, s.url != url { rescue(s, p) }; loose = false; if lastShot?.url != url { lastShot = nil }
-        loadID += 1; let id = loadID, began = Date()
+        waitID += 1; dropFilm(); loadID += 1; let id = loadID, began = Date()
         busy = Photo.isRaw(url) ? "Đang rửa file RAW…" : "Đang mở ảnh…"; saved = nil
         Task {
             var peeked = false
@@ -337,19 +337,34 @@ final class Editor {
         }
     }
 
+    @ObservationIgnored private var waitID = 0
+    /// Đã chọn trong thư viện: đóng bảng chọn ngay và báo đang lấy, vì file nằm trên iCloud có thể mất lâu mới tải xong.
+    func fetching(film: Bool) -> Int { waitID += 1; busy = film ? "Đang lấy video…" : "Đang lấy ảnh…"; return waitID }
+    /// File đã về. Trong lúc chờ mà đã mở ảnh khác thì bỏ file này.
+    func fetched(_ url: URL?, film: Bool, _ id: Int) {
+        guard id == waitID else { if let url { try? FileManager.default.removeItem(at: url) }; return }
+        guard let url else { busy = nil; flash(film ? "Không đọc được video này." : "Không lấy được ảnh từ thư viện."); return }
+        if film { openFilm(url) } else { open(url) }
+    }
+
+    @ObservationIgnored private var merging: Task<Void, Never>?
+    /// Thôi gộp video đang dở, trả lại chế độ tự khóa màn hình.
+    private func dropFilm() { if merging == nil { return }; merging?.cancel(); merging = nil; UIApplication.shared.isIdleTimerDisabled = false }
     /// Gộp một video thành ảnh phơi sáng rồi mở ra chỉnh như ảnh thường. `url` là bản chép tạm, làm xong thì xóa.
     func openFilm(_ url: URL) {
-        loadID += 1; let id = loadID; busy = "Đang gộp video…"
-        Task {
+        waitID += 1; dropFilm(); loadID += 1; let id = loadID; busy = "Đang gộp video…"
+        UIApplication.shared.isIdleTimerDisabled = true      // video dài gộp lâu, màn hình tự khóa thì GPU bị dừng
+        merging = Task {
             defer { try? FileManager.default.removeItem(at: url) }
             do {
-                let u = try await Task.detached(priority: .userInitiated) { [weak self] in
+                let work = Task.detached(priority: .userInitiated) { [weak self] in
                     try await LongFilm.merge(url) { v in Task { @MainActor in if let self, id == self.loadID, self.busy != nil { self.busy = tr("Đang gộp video…") + " \(Int(v * 100))%" } } }
-                }.value
+                }
+                let u = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
                 defer { try? FileManager.default.removeItem(at: u) }
                 guard id == loadID else { return }
                 open(try Self.keep(u))
-            } catch { if id == loadID { busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được video này.") } }
+            } catch { if id == loadID { dropFilm(); busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được video này.") } }
         }
     }
 
