@@ -38,7 +38,7 @@ toc)
   sleep 20; /tmp/do "$PWD/NangFilm" $(ls /tmp/anh/{danglong1,treem0,pho0,caphe0}.* 2>/dev/null) 2>&1 | grep -E '^DO|rror' | tee /tmp/man/toc.log ;;
 phim)
   # video thành ảnh phơi sáng: quay chính màn hình máy giả lập đang đổi ảnh, rồi cho app gộp video đó
-  may to iPhone-17-Pro; sleep 60; shot moi ${E}_TAB=0
+  may to iPhone-17-Pro; sleep 60; shot moi ${E}_TAB=0; shot may0 ${E}_SHOOT=1 ${E}_LONG=0; shot may8 ${E}_SHOOT=1 ${E}_LONG=8; NN=en; shot mayen ${E}_SHOOT=1 ${E}_LONG=0; NN=vi; shot moi ${E}_TAB=0
   xcrun simctl io $D recordVideo --codec h264 --force /tmp/thu.mov & P=$!; sleep 9; kill -INT $P; wait $P; ls -la /tmp/thu.mov
   LAU=300 shot phim ${E}_FILM=/tmp/thu.mov; for i in $(seq 200); do grep -q NF_FILM /tmp/man/phim.log && break; sleep 1; done; sleep 3; xcrun simctl io $D screenshot /tmp/man/phim_xong.png > /dev/null 2>&1; grep NF_FILM /tmp/man/phim.log ;;
 treo)

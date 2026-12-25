@@ -33,7 +33,7 @@
 "Khung ngắm" = "Viewfinder";
 "Nắng Film chưa được dùng máy ảnh." = "Nắng Film can’t use the camera yet.";
 "Mở Cài đặt" = "Open Settings";
-"Phơi sáng %+.1f" = "Exposure %+.1f";
+"Độ sáng %+.1f" = "Exposure %+.1f";
 "Mở thư viện ảnh" = "Open photo library";
 "Chụp" = "Take photo";
 "Đổi máy trước, sau" = "Switch camera";
@@ -91,7 +91,8 @@
 "Chất máy cơ" = "Analog feel";
 "Hạt film" = "Grain";
 "Quầng sáng đỏ" = "Halation";
-"Phơi sáng" = "Exposure";
+"Phơi sáng" = "Long exp.";
+"Độ sáng" = "Exposure";
 "Tương phản" = "Contrast";
 "Vùng sáng" = "Highlights";
 "Vùng tối" = "Shadows";
@@ -259,3 +260,4 @@
 "Đang gộp video…" = "Merging video…";
 "Không đọc được video này." = "Couldn't read this video.";
 "Video quá ngắn hoặc rung quá nhiều, chưa gộp được." = "This video is too short or too shaky to merge.";
+"Liên tiếp" = "Burst";
