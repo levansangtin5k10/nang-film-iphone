@@ -80,7 +80,13 @@ enum Grade {
     }
 
     static func make(_ p: Params) -> (SIMD3<Float>) -> SIMD3<Float> {
-        let f = Catalog.look(p.look), fh = Hue(hs: f.hs, hk: f.hk, hl: f.hl)
+        let f = Catalog.look(p.look), fh = Hue(hs: f.hs, hk: f.hk, hl: f.hl), G = after(p)
+        return { G($0, js($0, f, fh)) }
+    }
+
+    /// Phần sau màu film gốc: nhận màu ảnh và màu film đã tính sẵn của nó (`js`).
+    private static func after(_ p: Params) -> (SIMD3<Float>, SIMD3<Float>) -> SIMD3<Float> {
+        let f = Catalog.look(p.look)
         let U = Hue(hs: p.qs.map { $0 * 32 }, hk: p.qk.enumerated().map { 1 + $1 + ($0 == 1 ? p.sk : 0) }, hl: p.ql.map { $0 * 0.7 })
         let hsl = p.sk != 0 || (p.qs + p.qk + p.ql).contains { $0 != 0 }
         func isId(_ c: [Float]) -> Bool { zip(c, Params.Curves.id).allSatisfy { abs($0 - $1) < 0.004 } }
@@ -95,11 +101,11 @@ enum Grade {
         var white: Float = 1
         if p.pw > 0 { var q = p; q.pw = 0; white = max(0.6, make(q)(.one).max()) }
         let lift = p.pw > 0 ? max(0, p.pw / white - 1) : 0
-        return { c in
+        return { c, l in
             var o: SIMD3<Float>
             if f.id == "goc" { o = c } else if f.bw != 0 {
-                let y = lum(c), l = js(c, f, fh), a = max(p.amt, 0.5); o = SIMD3(repeating: y) + (l - y) * a
-            } else { let l = js(c, f, fh); o = c + (l - c) * (p.amt * (1 - 0.3 * skin(c))) }
+                let y = lum(c), a = max(p.amt, 0.5); o = SIMD3(repeating: y) + (l - y) * a
+            } else { o = c + (l - c) * (p.amt * (1 - 0.3 * skin(c))) }
             if p.neg != 0 && f.bw == 0 { o = negf(o, p.neg * (1 - 0.5 * skin(c)), p.push) }
             if p.deep != 0 { o *= 1 - p.deep * 0.42 * pow(max(0, o.max() - o.min()), 1.4) }
             if hsl { o = mixHue(simd_clamp(o, .zero, .one), U) }
@@ -120,18 +126,36 @@ enum Grade {
 
     /// RGBA16Float, đỏ chạy nhanh nhất. Chia đều cho các nhân CPU, khoảng 1 đến 3 ms trên iPhone.
     static func table(_ p: Params) -> [Float16] {
-        let G = make(p), N = N
+        let G = after(p), N = N, F = film(p.look)
         var out = [Float16](repeating: 1, count: N * N * N * 4)
         out.withUnsafeMutableBufferPointer { buf in
             let b0 = UnsafeSendable(buf.baseAddress!)
             DispatchQueue.concurrentPerform(iterations: N) { b in
                 for g in 0..<N { for r in 0..<N {
-                    let o = simd_clamp(G(SIMD3(Float(r), Float(g), Float(b)) / 32), .zero, .one), j = ((b * N + g) * N + r) * 4
+                    let i = (b * N + g) * N + r, j = i * 4, o = simd_clamp(G(SIMD3(Float(r), Float(g), Float(b)) / 32, F[i]), .zero, .one)
                     b0.p[j] = Float16(o.x); b0.p[j + 1] = Float16(o.y); b0.p[j + 2] = Float16(o.z)
                 } }
             }
         }
         return out
     }
-    struct UnsafeSendable: @unchecked Sendable { let p: UnsafeMutablePointer<Float16>; init(_ p: UnsafeMutablePointer<Float16>) { self.p = p } }
+    struct UnsafeSendable<T>: @unchecked Sendable { let p: UnsafeMutablePointer<T>; init(_ p: UnsafeMutablePointer<T>) { self.p = p } }
+
+    /// Màu film gốc chỉ phụ thuộc loại film, lại là phần tính nặng nhất. Giữ vài film gần đây để kéo độ đậm hay từng màu khỏi tính lại mỗi khung hình.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var films: [(id: String, px: [SIMD3<Float>])] = []
+    private static func film(_ id: String) -> [SIMD3<Float>] {
+        lock.lock(); let kept = films.first { $0.id == id }?.px; lock.unlock()
+        if let kept { return kept }
+        let f = Catalog.look(id), fh = Hue(hs: f.hs, hk: f.hk, hl: f.hl), N = N
+        var px = [SIMD3<Float>](repeating: .zero, count: N * N * N)
+        px.withUnsafeMutableBufferPointer { buf in
+            let q = UnsafeSendable(buf.baseAddress!)
+            DispatchQueue.concurrentPerform(iterations: N) { b in
+                for g in 0..<N { for r in 0..<N { q.p[(b * N + g) * N + r] = js(SIMD3(Float(r), Float(g), Float(b)) / 32, f, fh) } }
+            }
+        }
+        lock.lock(); if !films.contains(where: { $0.id == id }) { films.append((id, px)); if films.count > 4 { films.removeFirst() } }; lock.unlock()
+        return px
+    }
 }

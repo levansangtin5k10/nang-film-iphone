@@ -4,6 +4,7 @@ import SwiftUI
 struct EditorView: View {
     @Environment(Editor.self) private var m
     @State private var library = false
+    @State private var films = false
     @State private var files = false
     @State private var share = false
     @State private var shoot = false
@@ -21,6 +22,7 @@ struct EditorView: View {
         }
         .background(Theme.bg.ignoresSafeArea()).foregroundStyle(Theme.ink).tint(Theme.sun)
         .sheet(isPresented: $library) { LibraryPicker { url in library = false; if let url { m.open(url) } else { m.flash("Không lấy được ảnh từ thư viện.") } } cancel: { library = false }.ignoresSafeArea() }
+        .sheet(isPresented: $films) { LibraryPicker(film: true) { url in films = false; if let url { m.openFilm(url) } else { m.flash("Không đọc được video này.") } } cancel: { films = false }.ignoresSafeArea() }
         .fileImporter(isPresented: $files, allowedContentTypes: [.image, .rawImage]) { r in
             guard case .success(let u) = r else { return }
             let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
@@ -57,6 +59,7 @@ struct EditorView: View {
             Menu {
                 Button { library = true } label: { Label("Thư viện Ảnh", systemImage: "photo.on.rectangle") }
                 Button { files = true } label: { Label("Tệp, ảnh RAW", systemImage: "folder") }
+                Button { films = true } label: { Label("Video thành ảnh phơi sáng", systemImage: "video") }
                 Button { m.about = true } label: { Label("Cài đặt", systemImage: "gearshape") }
             } label: { Image(systemName: "photo.badge.plus").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) } primaryAction: { library = true }
                 .accessibilityLabel("Mở ảnh")
@@ -207,10 +210,11 @@ struct Coach: View {
 }
 
 struct LibraryPicker: UIViewControllerRepresentable {
+    var film = false       // chọn video để gộp thành ảnh phơi sáng
     let pick: (URL?) -> Void, cancel: () -> Void
     func makeCoordinator() -> C { C(self) }
     func makeUIViewController(context: Context) -> PHPickerViewController {
-        var c = PHPickerConfiguration(); c.filter = .images; c.selectionLimit = 1; c.preferredAssetRepresentationMode = .current     // giữ đúng file gốc, kể cả RAW
+        var c = PHPickerConfiguration(); c.filter = film ? .videos : .images; c.selectionLimit = 1; c.preferredAssetRepresentationMode = .current     // giữ đúng file gốc, kể cả RAW
         let v = PHPickerViewController(configuration: c); v.delegate = context.coordinator; return v
     }
     func updateUIViewController(_ v: PHPickerViewController, context: Context) {}
@@ -218,6 +222,14 @@ struct LibraryPicker: UIViewControllerRepresentable {
         let o: LibraryPicker; init(_ o: LibraryPicker) { self.o = o }
         func picker(_ picker: PHPickerViewController, didFinishPicking r: [PHPickerResult]) {
             guard let p = r.first?.itemProvider else { o.cancel(); return }
+            if o.film {
+                let done = o.pick
+                p.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { u, _ in
+                    let k = u.flatMap { u -> URL? in let t = FileManager.default.temporaryDirectory.appendingPathComponent("phim-\(UUID().uuidString)").appendingPathExtension(u.pathExtension); return (try? FileManager.default.copyItem(at: u, to: t)) == nil ? nil : t }
+                    DispatchQueue.main.async { done(k) }
+                }
+                return
+            }
             let t = p.registeredTypeIdentifiers.compactMap { UTType($0) }, type = t.first { $0.conforms(to: .rawImage) } ?? t.first { $0.conforms(to: .image) } ?? .image, done = o.pick
             p.loadFileRepresentation(forTypeIdentifier: type.identifier) { u, _ in let k = u.flatMap { try? Editor.keep($0) }; DispatchQueue.main.async { done(k) } }
         }
@@ -242,6 +254,10 @@ struct ShareSheet: UIViewControllerRepresentable {
     static func run(_ m: Editor) {
         let e = ProcessInfo.processInfo.environment
         if let f = e["NF_PHOTO"] { m.open(URL(fileURLWithPath: f)) }
+        if let f = e["NF_FILM"] { Task {
+            await settle(m); let t = FileManager.default.temporaryDirectory.appendingPathComponent("thu.mov"), old = m.source?.url; try? FileManager.default.removeItem(at: t); try? FileManager.default.copyItem(atPath: f, toPath: t.path)
+            m.openFilm(t); await settle(m); print("NF_FILM", m.source?.url == old ? "LOI" : "xong", m.source?.size ?? .zero, m.toast ?? "")
+        } }
         if let t = e["NF_TAB"], let i = Int(t), Tab.allCases.indices.contains(i) { m.tab = Tab.allCases[i] }
         Task {
             await settle(m)

@@ -24,7 +24,7 @@ enum Tab: String, CaseIterable, Identifiable {
                     Tool(id: "flash", name: "Đèn flash", icon: "bolt", key: \.flash), Tool(id: "fe", name: "Mắt cá", icon: "circle.circle", key: \.fe), Tool(id: "pr", name: "Lăng kính", icon: "triangle", key: \.pr)]
         case .film: [Tool(id: "amt", name: "Độ đậm film", icon: "circle.lefthalf.filled", key: \.amt), Tool(id: "neg", name: "Chất âm bản", icon: "film.stack", key: \.neg), Tool(id: "ana", name: "Chất máy cơ", icon: "camera.aperture", key: \.ana),
                      Tool(id: "grain", name: "Hạt film", icon: "circle.dotted", key: \.grain), Tool(id: "hal", name: "Quầng sáng đỏ", icon: "light.max", key: \.hal)]
-        case .light: [Tool(id: "exp", name: "Phơi sáng", icon: "plusminus.circle", key: \.exp, lo: -1), Tool(id: "con", name: "Tương phản", icon: "circle.righthalf.filled", key: \.con, lo: -1), Tool(id: "hi", name: "Vùng sáng", icon: "sun.max", key: \.hi, lo: -1),
+        case .light: [Tool(id: "exp", name: "Độ sáng", icon: "plusminus.circle", key: \.exp, lo: -1), Tool(id: "con", name: "Tương phản", icon: "circle.righthalf.filled", key: \.con, lo: -1), Tool(id: "hi", name: "Vùng sáng", icon: "sun.max", key: \.hi, lo: -1),
                       Tool(id: "sh", name: "Vùng tối", icon: "moon", key: \.sh, lo: -1), Tool(id: "warm", name: "Ấm lạnh", icon: "thermometer.medium", key: \.warm, lo: -1), Tool(id: "tint", name: "Sắc hồng", icon: "drop", key: \.tint, lo: -1),
                       Tool(id: "sat", name: "Độ đậm màu", icon: "paintpalette", key: \.sat, lo: -1), Tool(id: "wh", name: "Điểm trắng", icon: "circle", key: \.wh, lo: -1), Tool(id: "bk", name: "Điểm đen", icon: "circle.fill", key: \.bk, lo: -1),
                       Tool(id: "pop", name: "Nổi chủ thể", icon: "person.and.background.dotted", key: \.pop), Tool(id: "dh", name: "Khử mờ", icon: "cloud.fog", key: \.dh, lo: -1), Tool(id: "nr", name: "Giảm nhiễu", icon: "wand.and.rays", key: \.nr)]
@@ -334,6 +334,22 @@ final class Editor {
             } catch {
                 if id == loadID { busy = nil; if peeked, let old = source { stage?.load(old); stage?.ready() }; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
             }
+        }
+    }
+
+    /// Gộp một video thành ảnh phơi sáng rồi mở ra chỉnh như ảnh thường. `url` là bản chép tạm, làm xong thì xóa.
+    func openFilm(_ url: URL) {
+        loadID += 1; let id = loadID; busy = "Đang gộp video…"
+        Task {
+            defer { try? FileManager.default.removeItem(at: url) }
+            do {
+                let u = try await Task.detached(priority: .userInitiated) { [weak self] in
+                    try await LongFilm.merge(url) { v in Task { @MainActor in if let self, id == self.loadID, self.busy != nil { self.busy = tr("Đang gộp video…") + " \(Int(v * 100))%" } } }
+                }.value
+                defer { try? FileManager.default.removeItem(at: u) }
+                guard id == loadID else { return }
+                open(try Self.keep(u))
+            } catch { if id == loadID { busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được video này.") } }
         }
     }
 

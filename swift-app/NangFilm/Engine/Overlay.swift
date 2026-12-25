@@ -49,6 +49,8 @@ enum Overlay {
 
     // MARK: bụi và xước
 
+    /// Số hạt bụi, sợi tóc, vết xước. Hình bụi chỉ đổi khi một trong ba số này đổi, nên kéo chậm không phải vẽ lại mỗi khung.
+    static func dustCount(_ v: Float) -> [Int] { let o = Double(v); return [Int((o * 90).rounded()), Int((o * 6).rounded()), o > 0.4 ? Int(((o - 0.4) * 5).rounded()) : 0] }
     static func dust(_ p: Params, _ W: Double, _ H: Double, _ pm: Protect?, _ gpu: GPU) -> MTLTexture? {
         guard let bm = Bitmap(Int(W), Int(H)) else { return nil }
         let c = bm.c, m = min(W, H), o = Double(p.dust), r = Renderer.rng(p.lk * 97 + 3)

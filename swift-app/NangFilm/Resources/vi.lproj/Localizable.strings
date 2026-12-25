@@ -33,7 +33,7 @@
 "Khung ngắm" = "Khung ngắm";
 "Nắng Film chưa được dùng máy ảnh." = "Nắng Film chưa được dùng máy ảnh.";
 "Mở Cài đặt" = "Mở Cài đặt";
-"Phơi sáng %+.1f" = "Phơi sáng %+.1f";
+"Độ sáng %+.1f" = "Độ sáng %+.1f";
 "Mở thư viện ảnh" = "Mở thư viện ảnh";
 "Chụp" = "Chụp";
 "Đổi máy trước, sau" = "Đổi máy trước, sau";
@@ -92,6 +92,7 @@
 "Hạt film" = "Hạt film";
 "Quầng sáng đỏ" = "Quầng sáng đỏ";
 "Phơi sáng" = "Phơi sáng";
+"Độ sáng" = "Độ sáng";
 "Tương phản" = "Tương phản";
 "Vùng sáng" = "Vùng sáng";
 "Vùng tối" = "Vùng tối";
@@ -255,3 +256,8 @@
 "Cần cho phép lưu vào Ảnh trong Cài đặt" = "Cần cho phép lưu vào Ảnh trong Cài đặt";
 "Mở ảnh vừa chụp" = "Mở ảnh vừa chụp";
 "Đã tự lưu ảnh vừa chụp vào Ảnh." = "Đã tự lưu ảnh vừa chụp vào Ảnh.";
+"Video thành ảnh phơi sáng" = "Video thành ảnh phơi sáng";
+"Đang gộp video…" = "Đang gộp video…";
+"Không đọc được video này." = "Không đọc được video này.";
+"Video quá ngắn hoặc rung quá nhiều, chưa gộp được." = "Video quá ngắn hoặc rung quá nhiều, chưa gộp được.";
+"Liên tiếp" = "Liên tiếp";

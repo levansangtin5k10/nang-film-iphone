@@ -311,7 +311,7 @@ struct CameraScreen: View {
                     if pinching { return }
                     if abs(d.translation.height) > abs(d.translation.width) || bias0 != nil {
                         if bias0 == nil { bias0 = bias }; bias = min(2, max(-2, bias0! - Float(d.translation.height / 150))); if abs(bias) < 0.08 { bias = 0 }
-                        shooter.bias(bias); note = tr("Phơi sáng %+.1f", Double(bias))
+                        shooter.bias(bias); note = tr("Độ sáng %+.1f", Double(bias))
                     }
                 }.onEnded { d in if bias0 != nil { bias0 = nil; fade() } else if !pinching && abs(d.translation.width) > 40 { step(d.translation.width < 0 ? 1 : -1) } })
                 .simultaneousGesture(MagnifyGesture().onChanged { v in if !pinching { pinching = true; shooter.zoomBegan() }; shooter.zoom(v.magnification) }.onEnded { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { pinching = false; note = nil } })
@@ -390,6 +390,11 @@ struct CameraScreen: View {
             }.frame(width: 46, height: 46).contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(m.lastShot == nil).accessibilityLabel("Mở ảnh vừa chụp").accessibilityValue(m.rolling > 0 ? tr("Đang tráng ảnh…") : "")
     }
+    /// Nút trong khung ngắm có kèm tên: chỉ có hình thì người dùng không đoán ra.
+    private func named(_ icon: String, _ name: String, on: Bool) -> some View {
+        VStack(spacing: 2) { Image(systemName: icon).font(.system(size: 16, weight: .medium)); Text(name).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize() }
+            .frame(minWidth: 58, minHeight: 46).padding(.horizontal, 5).background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 13)).foregroundStyle(on ? Theme.sun : Theme.ink).contentShape(Rectangle())
+    }
     private var burstButton: some View {
         Button {
             Haptic.tick()
@@ -399,7 +404,7 @@ struct CameraScreen: View {
                 if ok == .authorized || ok == .limited { burst = true; note = tr("Chụp liên tiếp, ảnh tự lưu vào Ảnh") } else { note = tr("Cần cho phép lưu vào Ảnh trong Cài đặt") }; fade()
             }
         } label: {
-            Image(systemName: burst ? "square.stack.fill" : "square.stack").font(.system(size: 16, weight: .medium)).frame(width: 38, height: 38).background(.black.opacity(0.45), in: Circle()).foregroundStyle(burst ? Theme.sun : Theme.ink).frame(width: 44, height: 44).contentShape(Rectangle())
+            named(burst ? "square.stack.fill" : "square.stack", tr("Liên tiếp"), on: burst)
         }.buttonStyle(.plain).accessibilityLabel("Chụp liên tiếp").accessibilityValue(tr(burst ? "Bật" : "Tắt"))
     }
     /// Có ảnh rồi: mở ra chỉnh, hoặc ở lại chụp tiếp.
@@ -413,8 +418,7 @@ struct CameraScreen: View {
             long = long == 0 ? 3 : long == 3 ? 8 : long == 8 ? 20 : 0; Haptic.tick(); shooter.setLong(long > 0); shooter.setPortrait(portrait && long == 0)
             note = long == 0 ? tr("Tắt phơi sáng") : tr("Phơi sáng %ld giây, giữ chắc tay", long); fade()
         } label: {
-            HStack(spacing: 3) { Image(systemName: "timelapse").font(.system(size: 16, weight: .medium)); if long > 0 { Text("\(long)s").font(.system(size: 13, weight: .semibold)).monospacedDigit() } }
-                .frame(minWidth: 38, minHeight: 38).padding(.horizontal, long > 0 ? 8 : 0).background(.black.opacity(0.45), in: Capsule()).foregroundStyle(long > 0 ? Theme.sun : Theme.ink).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            named("timelapse", long == 0 ? tr("Phơi sáng") : tr("%ld giây", long), on: long > 0)
         }.buttonStyle(.plain).accessibilityLabel("Phơi sáng dài").accessibilityValue(long == 0 ? tr("Tắt") : tr("%ld giây", long))
     }
     private func snap() {

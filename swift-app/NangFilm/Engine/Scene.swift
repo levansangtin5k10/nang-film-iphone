@@ -40,9 +40,10 @@ struct Scene {
         s.tw = max(1, Int((Double(img.width) * k).rounded())); s.th = max(1, Int((Double(img.height) * k).rounded()))
         s.thumb = pixels(img, s.tw, s.th); s.square = pixels(img, 96, 96)
         let seg = VNGeneratePersonSegmentationRequest(); seg.qualityLevel = .accurate; seg.outputPixelFormat = kCVPixelFormatType_OneComponent8
-        let fl = VNDetectFaceLandmarksRequest(), H = VNImageRequestHandler(cgImage: img, options: [:])
-        try? H.perform([seg]); try? H.perform([fl])
-        let kind = VNClassifyImageRequest(); try? H.perform([kind]); for o in kind.results ?? [] where o.confidence > 0.05 { s.tags[o.identifier] = o.confidence }
+        let fl = VNDetectFaceLandmarksRequest(), kind = VNClassifyImageRequest(), all: [VNRequest] = [seg, fl, kind]
+        // lần lượt từng việc: đã thử chạy cùng lúc, đo trên máy Mac chậm hơn 14 đến 100%
+        let H = VNImageRequestHandler(cgImage: img, options: [:]); for r in all { try? H.perform([r]) }
+        for o in kind.results ?? [] where o.confidence > 0.05 { s.tags[o.identifier] = o.confidence }
         if let pb = seg.results?.first?.pixelBuffer {
             CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
             let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), rb = CVPixelBufferGetBytesPerRow(pb), d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self)
