@@ -45,7 +45,7 @@ enum LongFilm {
             }
             if !more { break }
         }
-        if reader.status == .failed { throw (reader.error as? AVError)?.code == .operationInterrupted ? Fail.left : Fail.unreadable }
+        if reader.status == .failed { throw (reader.error as NSError?)?.code == -11847 ? Fail.left : Fail.unreadable }     // AVError.operationInterrupted, macOS không có tên này
         // quá nửa số khung bị bỏ vì máy lia đi chỗ khác: gộp ra cũng nhòe
         guard long.count >= 8, long.count > long.skipped, let t = long.develop(side: nil, wait: true) else { throw long.broken ? Fail.left : Fail.short }
         guard let i = CIImage(mtlTexture: t, options: [.colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])?.transformed(by: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: CGFloat(t.height))) else { throw PhotoError.memory }
