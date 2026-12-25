@@ -56,6 +56,10 @@ man)
   R=$(ls /tmp/anh/raw0.* 2>/dev/null | head -1); [ -z "$R" ] || { CHO=7 shot raw1 ${E}_PHOTO=$R; sleep 20; xcrun simctl io $D screenshot /tmp/man/raw2.png > /dev/null 2>&1; }
   shot nghieng ${E}_TAB=8 ${E}_TILT=1; shot caidat ${E}_ABOUT=1; shot chupphoi ${E}_SHOOT=1 ${E}_LONG=8; shot chupthuong ${E}_SHOOT=1 ${E}_LONG=0
   NN=en; for i in 0 1 2 3 4 5 7 8 9; do shot en$i ${E}_TAB=$i; done; shot enchup ${E}_SHOOT=1 ${E}_LONG=3; shot encaidat ${E}_ABOUT=1 ;;
+mayphim)
+  # kiểu chụp Máy phim trên máy to, máy nhỏ nhất, hai thứ tiếng
+  may to iPhone-17-Pro; shot mp_vi ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0; shot mp_gon ${E}_SHOOT=1 ${E}_LONG=0; NN=en; shot mp_en ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=8; NN=vi
+  xcrun simctl shutdown $D; may nho iPhone-SE-3rd-generation && shot mp_nho ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0 ;;
 nho)
   may nho iPhone-SE-3rd-generation && for NN in vi en; do for i in 0 1 2 4 5 7 8 9; do shot nho_$NN$i ${E}_TAB=$i; done; shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8; done
   NN=vi; may bang iPad-Air-11-inch-M3 && for i in 1 4; do shot ipad$i ${E}_TAB=$i; done ;;
