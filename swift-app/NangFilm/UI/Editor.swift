@@ -332,7 +332,7 @@ final class Editor {
                 // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
                 Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { await Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) }.value } }
             } catch {
-                if id == loadID { busy = nil; if peeked, let old = source { stage?.load(old); stage?.ready() }; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
+                if id == loadID { busy = nil; if peeked, let old = source { stage?.load(old); stage?.ready() }; refill(id); flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
             }
         }
     }
@@ -364,7 +364,7 @@ final class Editor {
                 defer { try? FileManager.default.removeItem(at: u) }
                 guard id == loadID else { return }
                 open(try Self.keep(u))
-            } catch { if id == loadID { dropFilm(); busy = nil; flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được video này.") } }
+            } catch { if id == loadID { dropFilm(); busy = nil; refill(id); flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được video này.") } }
         }
     }
 
@@ -476,6 +476,8 @@ final class Editor {
     }
 
     /// Ảnh thu nhỏ cho hai dải máy ảnh và film. Những ô đang nằm trên màn hình làm trước, gấp; phần còn lại làm lúc rảnh.
+    /// Mở ảnh mới không được, ở lại ảnh cũ: dựng nốt các ô màu của ảnh cũ còn dở lúc nãy.
+    private func refill(_ id: Int) { if let s = source, hasPhoto { makeThumbs(s, p, id) } }
     private func makeThumbs(_ s: Source, _ base: Params, _ id: Int) {
         thumbs = [:]; plain = nil; let film = tab == .film, cams = cameras, looks = allFilms, mine = styles, near = 6
         Task.detached(priority: .userInitiated) {
