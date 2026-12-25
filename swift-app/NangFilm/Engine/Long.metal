@@ -44,7 +44,9 @@ kernel void longDevCS(texture2d<float, access::write> out [[texture(0)]], device
     t /= float(k * k) * u.n;
     float3 A = t.rgb; float mA = max3(A.r, A.g, A.b);
     // chỗ vốn sáng đều thì trung bình đã đúng; chỉ chỗ có đèn vụt qua mới thêm phần sáng dư
-    float more = max(0.0, t.a - spare(mA) - 0.004) * (1 - smoothstep(0.25, 0.6, mA));
+    float more = max(0.0, t.a - spare(mA) - 0.006) * (1 - smoothstep(0.25, 0.6, mA));
+    // đèn xe sáng gấp hàng nghìn lần mặt đường: phơi càng lâu, phần chia trung bình càng nhỏ, phải bù lại để vệt vẫn rực chứ không xám
+    more *= 4.0 * pow(max(1.0, u.n / 90.0), 0.7);
     if (more > 0) {
         uint2 q = min(uint2(at) / 2, uint2(u.tw - 1, u.th - 1)); float3 c = float3(tint[q.y * u.tw + q.x].rgb); float m = max3(c.r, c.g, c.b);
         c = m > 1e-4 ? c / m : float3(1); A = A + (1 - A) * (1 - exp(-c * more));
