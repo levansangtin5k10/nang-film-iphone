@@ -27,9 +27,12 @@ enum Matting {
         // vùng mặt nạ lưỡng lự nhưng nằm sâu trong lòng chủ thể (cánh hoa lốm đốm, áo hoa văn) vẫn là chủ thể
         let deep = distance(w, h) { mask[$0] <= 0.35 }
         let rin = max(3, 8 * k), rout = max(2, 4 * k)
-        var x = mask, open = [Bool](repeating: false, count: n), box = (x0: w, y0: h, x1: -1, y1: -1)
+        // chân, tay, cành mảnh hơn dải viền: giữ đường giữa làm chỗ chắc chắn, kẻo cả chân bị giải nhầm thành phông khi hai bên cùng tối
+        let widest = peak(inside, w, h, Int(rin)), thin = 3 * k
+        func spine(_ i: Int) -> Bool { inside[i] > thin && inside[i] <= rin && widest[i] <= rin && inside[i] >= 0.75 * widest[i] && mask[i] > 0.9 }
+        var x = mask, open = [Bool](repeating: false, count: n), slim = open, box = (x0: w, y0: h, x1: -1, y1: -1)
         for i in 0..<n {
-            if inside[i] > rin || deep[i] > rin * 2.2 { x[i] = 1 } else if outside[i] > rout { x[i] = 0 } else {
+            if inside[i] > rin || deep[i] > rin * 2.2 { x[i] = 1 } else if spine(i) { x[i] = 1; slim[i] = true } else if outside[i] > rout { x[i] = 0 } else {
                 open[i] = true; let u = i % w, v = i / w
                 box = (min(box.x0, u), min(box.y0, v), max(box.x1, u), max(box.y1, v))
             }
@@ -49,7 +52,7 @@ enum Matting {
             for i in 0..<n where open[i] && outside[i] > 0 {
                 let t = max(0, min(1, (outside[i] - 1.5 * k) / (rout - 1.5 * k))); x[i] *= 1 - t * t * (3 - 2 * t)
             }
-            attach(&x, open, w, h)
+            attach(&x, open, slim, w, h)
             calm(&x, I, open, w, h, k)
             let hair = trim(&x, open, w, h, k)
             fit(x, I, cells, w, r, area, &out)
@@ -168,17 +171,17 @@ enum Matting {
         return out
     }
 
-    /// Bỏ các mảnh vụn rời khỏi chủ thể: vệt phông tối giống màu tóc nằm lơ lửng ngoài viền.
-    private static func attach(_ x: inout [Float], _ open: [Bool], _ w: Int, _ h: Int) {
+    /// Bỏ các mảnh vụn rời khỏi chủ thể: vệt phông tối giống màu tóc nằm lơ lửng ngoài viền, mẩu mảnh (`slim`) không nối được tới phần thân dày.
+    private static func attach(_ x: inout [Float], _ open: [Bool], _ slim: [Bool], _ w: Int, _ h: Int) {
         var on = [Bool](repeating: false, count: x.count), Q: [Int] = []
-        for i in x.indices where !open[i] && x[i] > 0.5 { on[i] = true; Q.append(i) }
+        for i in x.indices where !open[i] && !slim[i] && x[i] > 0.5 { on[i] = true; Q.append(i) }
         var k = 0
         while k < Q.count {
             let i = Q[k], u = i % w, v = i / w; k += 1
             func go(_ j: Int) { if !on[j] && x[j] > 0.4 { on[j] = true; Q.append(j) } }
             if u > 0 { go(i - 1) }; if u < w - 1 { go(i + 1) }; if v > 0 { go(i - w) }; if v < h - 1 { go(i + w) }
         }
-        for i in x.indices where open[i] && !on[i] && x[i] > 0.3 { x[i] = 0 }
+        for i in x.indices where (open[i] || slim[i]) && !on[i] && x[i] > 0.3 { x[i] = 0 }
     }
 
     /// Đổi kết quả thành hệ số theo màu, để ảnh đủ độ phân giải vẫn có mép nét từng sợi.
@@ -197,6 +200,14 @@ enum Matting {
             var s = sum[i]; s.w += (area - min(area, hit[i])) * x[i]; s /= max(area, hit[i])
             for j in 0..<4 { out.coef[i * 4 + j] = Float16(s[j]) }
         }
+    }
+
+    /// Giá trị lớn nhất trong ô vuông bán kính r quanh mỗi điểm.
+    private static func peak(_ a: [Float], _ w: Int, _ h: Int, _ r: Int) -> [Float] {
+        var t = a, o = a
+        for y in 0..<h { for x in 0..<w { var m: Float = 0; for u in max(0, x - r)...min(w - 1, x + r) { m = max(m, a[y * w + u]) }; t[y * w + x] = m } }
+        for y in 0..<h { for x in 0..<w { var m: Float = 0; for v in max(0, y - r)...min(h - 1, y + r) { m = max(m, t[v * w + x]) }; o[y * w + x] = m } }
+        return o
     }
 
     /// Khoảng cách gần đúng tới điểm gần nhất thỏa điều kiện.
