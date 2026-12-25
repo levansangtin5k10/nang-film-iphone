@@ -310,7 +310,7 @@ final class Renderer {
         u.ex = p.exp; u.con = p.con; u.hi = p.hi; u.sh = p.sh; u.wh = p.wh; u.bk = p.bk; u.warm = p.warm; u.tint = p.tint; u.sat = p.sat; u.dh = p.dh; u.nr = p.nr
         u.grain = plainFX ? 0 : p.grain * (1 + 0.6 * max(0, p.push)) * (1 - 0.35 * max(0, -p.push)); u.gz = p.gz
         u.vig = p.vig; u.hal = p.hal; u.leak = p.leak; u.depth = p.depth; u.pop = sc.hasPerson ? p.pop : 0; u.shp = p.shp
-        if p.bo > 0.005 { u.shp -= 0.6 * min(0.13, max(0, p.shp)) }     // phông đã mờ thì chủ thể tự nổi, làm nét thêm chỉ thấy gắt
+        if p.bo > 0.005 { u.shp -= 0.95 * min(0.13, max(0, p.shp)) }     // phông đã mờ thì chủ thể tự nổi, làm nét thêm chỉ thấy gắt
         u.skp = f.skp; u.ana = p.ana; u.fr = p.fringe; u.fe = p.fe; u.pr = p.pr; u.fd = p.fd; u.bm = p.bm; u.cool = p.look == "lamchieu" ? 0.85 * min(1, p.amt * 1.2) : 0
         if p.rex != 0 || p.rwm != 0 || p.rsat != 0 { u.rr = p.rr == 0 ? 0.45 : p.rr }
         u.rcx = p.rx; u.rcy = p.ry; u.rex = p.rex; u.rwm = p.rwm; u.rsat = p.rsat; u.rinv = p.rinv ? 1 : 0
