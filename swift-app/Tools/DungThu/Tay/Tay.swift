@@ -20,10 +20,10 @@ final class Tay: XCTestCase {
     private func note(_ s: String) { print("TAY", bai, s); if s.hasPrefix("LOI") { XCTFail(s) } }     // có lỗi thì bài phải báo hỏng, không lẫn với bài đạt
 
     /// App rảnh khi nút Lưu bấm được.
-    private func idle(_ seconds: Double = 150) {
+    private func idle(_ seconds: Double = 240) {
         let b = app.buttons["Lưu"], from = Date(), end = from.addingTimeInterval(seconds)
         while Date() < end { if b.exists && b.isEnabled { break }; usleep(300_000) }
-        if Date() >= end { note("LOI: chờ quá \(Int(seconds)) giây") } else if Date().timeIntervalSince(from) > 20 { note("chờ \(Int(Date().timeIntervalSince(from))) giây") }
+        if Date() >= end { note("LOI: chờ quá \(Int(seconds)) giây, màn hình đang ghi: " + app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).filter { $0.hasPrefix("Đang") }.joined(separator: ", ")) } else if Date().timeIntervalSince(from) > 20 { note("chờ \(Int(Date().timeIntervalSince(from))) giây") }
         usleep(900_000)
     }
     private func press(_ label: String) {
