@@ -75,22 +75,6 @@ enum Photo {
         return s
     }
 
-    /// Bản xem trước nằm sẵn trong file RAW hay ảnh rất lớn. Ảnh thường mở đã nhanh nên trả về nil.
-    static func peek(_ url: URL) -> Source? {
-        guard let q = CGImageSourceCreateWithURL(url as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(q, 0, nil) as? [CFString: Any] else { return nil }
-        let w = p[kCGImagePropertyPixelWidth] as? Double ?? 0, h = p[kCGImagePropertyPixelHeight] as? Double ?? 0
-        guard isRaw(url) || w * h > 20e6 else { return nil }
-        let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: false, kCGImageSourceCreateThumbnailFromImageIfAbsent: false, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1600]
-        guard let g = CGImageSourceCreateThumbnailAtIndex(q, 0, o as CFDictionary), max(g.width, g.height) >= 300, let t = try? texture(CIImage(cgImage: g), maxSide: 1600, mips: true, raw: false) else { return nil }
-        return Source(texture: t, headroom: 1)
-    }
-
-    /// Dọn các bản đã lưu lần trước trong thư mục tạm, để app không phình dần theo số ảnh.
-    static func sweep(keeping u: URL) {
-        let fm = FileManager.default
-        for f in (try? fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.hasPrefix("NangFilm-") && f.lastPathComponent != u.lastPathComponent { try? fm.removeItem(at: f) }
-    }
-
     /// Tìm người, mặt và đo sáng. Tách riêng để ảnh hiện lên trước.
     static func analyse(_ s: Source) {
         guard let cg = cgImage(s.texture, maxSide: 1280) else { return }

@@ -8,7 +8,6 @@ struct EditorView: View {
     @State private var share = false
     @State private var shoot = false
     @AppStorage("coach") private var coached = false
-    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,23 +30,11 @@ struct EditorView: View {
         .sheet(isPresented: Bindable(m).about) { AboutSheet { coached = false } }
         .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onChange(of: m.tab) { if !coached && m.hasPhoto && !m.isSample { withAnimation(.easeOut(duration: 0.25)) { coached = true } } }     // đã tự bấm vào mục khác thì khỏi che ảnh nữa
-        .onChange(of: phase) { _, v in if v == .inactive { m.rest() } }
-        .onOpenURL { u in
-            let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
-            if let k = try? Editor.keep(u) { shoot = false; library = false; m.open(k) } else { m.flash("Không đọc được file này.") }
-        }
         .onAppear {
             m.start()
             #if DEBUG
             Demo.run(m)
-            if let v = ProcessInfo.processInfo.environment["NF_LONG"], let n = Int(v) { UserDefaults.standard.set(n, forKey: "phoilau") }
-            if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { await Demo.settle(m); Demo.source = m.source; shoot = true
-                if ProcessInfo.processInfo.environment["NF_BURST"] != nil, let u = m.source?.url {
-                    UserDefaults.standard.set(true, forKey: "lientiep"); for _ in 0..<2 { if let k = try? Editor.keep(u) { m.develop(k, camera: "ky", portrait: false) } }
-                    print("NF_BURST bắt đầu"); let t = Date(); for _ in 0..<1200 where m.rolling > 0 { try? await Task.sleep(for: .milliseconds(250)) }
-                    print("NF_BURST", m.lastShot == nil || m.rolling > 0 ? "LOI" : "xong", String(format: "%.1f giây", Date().timeIntervalSince(t)), m.toast ?? "")
-                }
-                 try? await Task.sleep(for: .seconds(4)); print("NF_SAN") } }
+            if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { try? await Task.sleep(for: .seconds(8)); Demo.source = m.source; shoot = true } }
             #endif
         }
     }
@@ -65,13 +52,12 @@ struct EditorView: View {
             if m.canRedo { Button { m.redo() } label: { Image(systemName: "arrow.uturn.forward").font(.system(size: 17, weight: .semibold)).frame(width: 36, height: 44) }.accessibilityLabel("Làm lại") }
             Spacer(minLength: 0)
             if m.isRaw && m.saved == nil { Text("RAW").font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 5).stroke(Theme.sun, lineWidth: 1) }.foregroundStyle(Theme.sun) }
+            if m.saved != nil && !m.canRedo { Button { share = true } label: { Image(systemName: "square.and.arrow.up").font(.system(size: 18, weight: .medium)).frame(width: 40, height: 44) }.accessibilityLabel("Chia sẻ ảnh vừa lưu") }
             Button { m.beautify() } label: { HStack(spacing: 5) { Image(systemName: "wand.and.stars"); Text("Tự động").lineLimit(1).minimumScaleFactor(0.8) }.font(.system(size: 14.5, weight: .semibold)).padding(.horizontal, 12).frame(height: 40).foregroundStyle(Theme.sun).overlay { Capsule().stroke(Theme.sun, lineWidth: 1.3) }.contentShape(Capsule()) }
                 .buttonStyle(.plain).disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Chỉnh cả ảnh cho đẹp bằng một chạm")
-            // lưu xong thì nút này thành Chia sẻ, chỉnh tiếp thì trở lại Lưu: khỏi lưu trùng và khỏi thêm một nút nữa
             Menu {
-                if m.saved != nil { Button { m.save() } label: { Label("Lưu thêm một bản", systemImage: "square.and.arrow.down") } }
                 Picker("Định dạng", selection: Bindable(m).format) { ForEach(Photo.Format.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-            } label: { Text(tr(m.saved == nil ? "Lưu" : "Chia sẻ")).font(.system(size: 16, weight: .semibold)).lineLimit(1).fixedSize().padding(.horizontal, m.saved == nil ? 17 : 13).frame(height: 40).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) } primaryAction: { if m.saved == nil { m.save() } else { share = true } }
+            } label: { Text("Lưu").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 17).frame(height: 40).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) } primaryAction: { m.save() }
                 .disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Giữ để chọn HEIC hoặc JPEG")
         }.padding(.horizontal, 14).padding(.vertical, 4)
     }
@@ -91,8 +77,7 @@ struct StageOverlay: View {
         ZStack {
             if m.tab == .spot && m.hasPhoto { SpotRing(rev: m.spotRev + m.rev) }
             if m.tab == .blur, let q = m.focusRing { FocusRing(at: q) }
-            if m.tab == .crop && m.hasPhoto { CropFrame(rect: m.photoRect, box: m.cropBox) }
-            if m.tab == .crop && m.hasPhoto && m.cropBox == nil { CropGrid(parts: m.tilting ? 9 : 3).stroke(.white.opacity(m.tilting ? 0.3 : 0.38), lineWidth: 0.6).frame(width: m.photoRect.width, height: m.photoRect.height).position(x: m.photoRect.midX, y: m.photoRect.midY) }
+            if m.tab == .crop && m.hasPhoto { CropGrid().stroke(.white.opacity(0.38), lineWidth: 0.6).frame(width: m.photoRect.width, height: m.photoRect.height).position(x: m.photoRect.midX, y: m.photoRect.midY) }
             if let i = m.menu {
                 VStack(spacing: 0) {
                     ForEach(Array(m.tools.enumerated()), id: \.element.id) { n, t in
@@ -163,32 +148,10 @@ struct SpotRing: View {
     }
 }
 
-/// Khung cắt: bốn góc để nắm kéo, phần sẽ bị cắt bỏ thì tối đi.
-struct CropFrame: View {
-    let rect: CGRect, box: CGRect?
-    var body: some View {
-        let r = rect, b = box ?? CGRect(x: 0, y: 0, width: 1, height: 1)
-        let q = CGRect(x: r.minX + b.minX * r.width, y: r.minY + b.minY * r.height, width: b.width * r.width, height: b.height * r.height)
-        ZStack {
-            if box != nil {
-                Path { $0.addRect(r); $0.addRect(q) }.fill(.black.opacity(0.58), style: FillStyle(eoFill: true))
-                CropGrid().stroke(.white.opacity(0.5), lineWidth: 0.6).frame(width: q.width, height: q.height).position(x: q.midX, y: q.midY)
-            }
-            Path { p in
-                let n = min(22, q.width / 3, q.height / 3)
-                for (x, y, dx, dy) in [(q.minX, q.minY, n, n), (q.maxX, q.minY, -n, n), (q.minX, q.maxY, n, -n), (q.maxX, q.maxY, -n, -n)] {
-                    p.move(to: CGPoint(x: x + dx, y: y)); p.addLine(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x, y: y + dy))
-                }
-            }.stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)).shadow(color: .black.opacity(0.4), radius: 2)
-        }.allowsHitTesting(false)
-    }
-}
-
 struct CropGrid: Shape {
-    var parts = 3
     func path(in r: CGRect) -> Path {
         var p = Path(r)
-        for i in 1..<parts { let t = CGFloat(i) / CGFloat(parts); p.move(to: CGPoint(x: r.width * t, y: 0)); p.addLine(to: CGPoint(x: r.width * t, y: r.height)); p.move(to: CGPoint(x: 0, y: r.height * t)); p.addLine(to: CGPoint(x: r.width, y: r.height * t)) }
+        for i in 1...2 { let t = CGFloat(i) / 3; p.move(to: CGPoint(x: r.width * t, y: 0)); p.addLine(to: CGPoint(x: r.width * t, y: r.height)); p.move(to: CGPoint(x: 0, y: r.height * t)); p.addLine(to: CGPoint(x: r.width, y: r.height * t)) }
         return p
     }
 }
@@ -234,17 +197,12 @@ struct ShareSheet: UIViewControllerRepresentable {
 /// Cho máy giả lập: NF_TAB, NF_CAM, NF_PHOTO đặt sẵn màn hình cần chụp.
 @MainActor enum Demo {
     static var source: Source?
-    /// Chờ ảnh mở xong hẳn. Máy thử chậm nhanh rất khác nhau nên không đặt giờ cứng.
-    static func settle(_ m: Editor) async {
-        for _ in 0..<360 where m.busy != nil || !m.hasPhoto { try? await Task.sleep(for: .milliseconds(250)) }
-        try? await Task.sleep(for: .seconds(2))
-    }
     static func run(_ m: Editor) {
         let e = ProcessInfo.processInfo.environment
         if let f = e["NF_PHOTO"] { m.open(URL(fileURLWithPath: f)) }
         if let t = e["NF_TAB"], let i = Int(t), Tab.allCases.indices.contains(i) { m.tab = Tab.allCases[i] }
         Task {
-            await settle(m)
+            try? await Task.sleep(for: .seconds(9))
             if let c = e["NF_CAM"] { m.choose(c) }
             if m.tab == .spot { m.edit { $0.rex = 0.5; $0.rx = 0.4; $0.ry = 0.4; $0.rr = 0.5 } }
             if m.tab == .blur { m.focus(at: CGPoint(x: 0.5, y: 0.4)); try? await Task.sleep(for: .seconds(3)) }
@@ -254,22 +212,8 @@ struct ShareSheet: UIViewControllerRepresentable {
             }
             if e["NF_DAY"] != nil { m.edit { $0.day = 946_684_800 }; m.dating = true }
             if e["NF_ABOUT"] != nil { m.about = true }
-            if e["NF_BENCH"] != nil, let s = m.source { Bench.run(s, m.p) }
-            if e["NF_TILT"] != nil { m.p.ang = 0.3; m.tilting = true; m.syncLive(); m.stage?.changed(final: true) }
-            if e["NF_RESUME"] != nil { print("NF_RESUME chờ", m.rolling); for _ in 0..<480 where m.rolling > 0 { try? await Task.sleep(for: .milliseconds(250)) }; print("NF_RESUME còn", m.rolling, m.lastShot == nil ? "LOI" : "xong") }
-            if e["NF_LOOSE"] != nil, let u = m.source?.url, let a = try? Editor.keep(u) {
-                m.open(a, camera: "ky"); await settle(m); if let b = try? Editor.keep(u) { m.open(b) }; await settle(m)      // tấm a chưa lưu, app phải tự lưu
-                for _ in 0..<960 where m.rescued == 0 { try? await Task.sleep(for: .milliseconds(250)) }; print("NF_LOOSE", m.rescued == 1 ? "xong" : "LOI", m.toast ?? "")
-            }
-            if let v = e["NF_CROP"], let src = m.source {
-                let b = CGRect(x: 0.3, y: 0.1, width: 0.6, height: 0.6)
-                if v == "1" { m.cropBox = b } else {
-                    m.edit { if v == "3" { $0.ang = 0.5 }; if v == "4" { $0.ratio = 1 }; $0 = Geometry.crop($0, to: b, source: src.size) }
-                }
-            }
             if e["NF_MENU"] != nil { m.menu = 3 }
             if e["NF_SAVE"] != nil { do { let r = try Photo.export(m.source!, m.p, .heic); print("NF_SAVED", r.w, r.h, r.url.path) } catch { print("NF_SAVE_ERR", error) } }
-            if e["NF_SHOOT"] == nil { try? await Task.sleep(for: .seconds(2)); await settle(m); print("NF_SAN") }     // màn hình đã yên, chụp được
         }
     }
 }

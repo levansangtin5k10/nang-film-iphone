@@ -1,8 +1,4 @@
 "Tròn mềm" = "Tròn mềm";
-"Kem mịn" = "Kem mịn";
-"Dải nét" = "Dải nét";
-"Lia máy" = "Lia máy";
-"Mơ màng" = "Mơ màng";
 "Bong bóng" = "Bong bóng";
 "Xoáy" = "Xoáy";
 "Điện ảnh" = "Điện ảnh";
@@ -147,8 +143,7 @@
 "Chụp ảnh" = "Chụp ảnh";
 "Hoàn tác" = "Hoàn tác";
 "Làm lại" = "Làm lại";
-"Chia sẻ" = "Chia sẻ";
-"Lưu thêm một bản" = "Lưu thêm một bản";
+"Chia sẻ ảnh vừa lưu" = "Chia sẻ ảnh vừa lưu";
 "Tự động" = "Tự động";
 "Chỉnh cả ảnh cho đẹp bằng một chạm" = "Chỉnh cả ảnh cho đẹp bằng một chạm";
 "Định dạng" = "Định dạng";
@@ -175,7 +170,6 @@
 "Phóng %.1f×" = "Phóng %.1f×";
 "vi_VN" = "vi_VN";
 "Gốc" = "Gốc";
-"Tự do" = "Tự do";
 "Chuẩn" = "Chuẩn";
 "Mềm 160" = "Mềm 160";
 "Vàng 200" = "Vàng 200";
@@ -243,15 +237,3 @@
 "Lá Non 200" = "Lá Non 200";
 "Cả Ngày 400" = "Cả Ngày 400";
 "Bụi Phố 400" = "Bụi Phố 400";
-"Dừng phơi sáng" = "Dừng phơi sáng";
-"Tắt phơi sáng" = "Tắt phơi sáng";
-"Phơi sáng %ld giây, giữ chắc tay" = "Phơi sáng %ld giây, giữ chắc tay";
-"Phơi sáng dài" = "Phơi sáng dài";
-"Chưa lưu được ảnh vừa chụp." = "Chưa lưu được ảnh vừa chụp.";
-"Chưa tráng được ảnh, đã lưu ảnh gốc vào Ảnh." = "Chưa tráng được ảnh, đã lưu ảnh gốc vào Ảnh.";
-"Chụp liên tiếp" = "Chụp liên tiếp";
-"Chụp liên tiếp, ảnh tự lưu vào Ảnh" = "Chụp liên tiếp, ảnh tự lưu vào Ảnh";
-"Chụp xong mở ảnh để chỉnh" = "Chụp xong mở ảnh để chỉnh";
-"Cần cho phép lưu vào Ảnh trong Cài đặt" = "Cần cho phép lưu vào Ảnh trong Cài đặt";
-"Mở ảnh vừa chụp" = "Mở ảnh vừa chụp";
-"Đã tự lưu ảnh vừa chụp vào Ảnh." = "Đã tự lưu ảnh vừa chụp vào Ảnh.";

@@ -40,7 +40,6 @@ enum Matting {
                 let t = max(0, min(1, (outside[i] - 1.5 * k) / (rout - 1.5 * k))); x[i] *= 1 - t * t * (3 - 2 * t)
             }
             attach(&x, open, w, h)
-            calm(&x, I, open, w, h, k)
             fit(x, I, cells, w, r, area, &out)
             // đốm lẻ nằm ngoài mặt nạ, quanh nó hầu như toàn phông: bỏ
             let around = Near.box(x, w, h, max(2, Int(3 * k)))
@@ -120,23 +119,6 @@ enum Matting {
         }
     }
 
-    /// Quần đen trên mặt đường xám: hai bên gần như cùng màu thì màu không chỉ được mép ở đâu, đường cắt sẽ lởm chởm.
-    /// Chỗ đó lấy đường cong êm chạy theo mặt nạ. Tóc trên nền sáng thì khác màu rõ nên giữ nguyên từng sợi.
-    private static func calm(_ x: inout [Float], _ I: [SIMD3<Float>], _ open: [Bool], _ w: Int, _ h: Int, _ k: Float) {
-        let n = x.count, r = max(3, Int(7 * k)), far = max(2, Int(5 * k)), y = x
-        // màu trung bình của phía chủ thể và phía phông ở quanh mỗi điểm
-        let a = Near.box(y, w, h, r), soft = Near.box(Near.box(y, w, h, far), w, h, far)
-        var F = [[Float]](), B = F
-        for c in 0..<3 {
-            F.append(Near.box((0..<n).map { I[$0][c] * y[$0] }, w, h, r)); B.append(Near.box((0..<n).map { I[$0][c] * (1 - y[$0]) }, w, h, r))
-        }
-        for i in 0..<n where open[i] && a[i] > 0.02 && a[i] < 0.98 {
-            var gap: Float = 0; for c in 0..<3 { let d = F[c][i] / a[i] - B[c][i] / (1 - a[i]); gap += d * d }
-            let t = max(0, min(1, (gap.squareRoot() - 0.28) / 0.35)), keep = t * t * (3 - 2 * t)
-            let even = max(0, min(1, (soft[i] - 0.5) * 2.2 + 0.5)); x[i] = y[i] * keep + even * (1 - keep)
-        }
-    }
-
     /// Bỏ các mảnh vụn rời khỏi chủ thể: vệt phông tối giống màu tóc nằm lơ lửng ngoài viền.
     private static func attach(_ x: inout [Float], _ open: [Bool], _ w: Int, _ h: Int) {
         var on = [Bool](repeating: false, count: x.count), Q: [Int] = []
@@ -154,7 +136,7 @@ enum Matting {
     private static func fit(_ x: [Float], _ I: [SIMD3<Float>], _ at: [Int], _ w: Int, _ r: Int, _ area: Float, _ out: inout Result) {
         var sum = [SIMD4<Float>](repeating: .zero, count: x.count), hit = [Float](repeating: 0, count: x.count)
         I.withUnsafeBufferPointer { I in
-            let C = cells(I, at, w, r, area, 6e-4)
+            let C = cells(I, at, w, r, area, 1e-4)
             for (i, c) in at.enumerated() {
                 let k = C[i]; var t: Float = 0, v = SIMD3<Float>.zero
                 for b in -r...r { let q = c + b * w; for a in -r...r { let p = x[q + a]; t += p; v += I[q + a] * p } }

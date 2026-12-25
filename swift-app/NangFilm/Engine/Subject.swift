@@ -13,8 +13,6 @@ final class Subject: @unchecked Sendable {
         var foot: Float          // chỗ chủ thể chạm đất (0..1 từ trên xuống), 2 = bị mép ảnh cắt ngang
         var depth: Float         // độ gần của chủ thể, 0..1
         var lead: Float          // chỗ chân chạm đất gần hơn `depth` bao nhiêu: đất sát chân phải nét như chân
-        var open: Float          // 0,55...1: chủ thể càng nhỏ trong khung thì đứng càng xa, ống kính thật cũng chỉ mờ được ít
-        var far: Float           // phông ngay sau lưng cách chủ thể bao nhiêu độ gần, tới đó là phải mờ hết cỡ
         var behind: MTLTexture?  // độ gần của phông, đã gỡ phần dính vào chủ thể
     }
     /// Những ngọn đèn và điểm lóe trong ảnh, theo ảnh gốc, để ống kính vẽ thành đốm có hình.
@@ -35,11 +33,11 @@ final class Subject: @unchecked Sendable {
     private var person: [Float]?, guide: (px: [UInt8], w: Int, h: Int)?
     private var mattes: [[Int]: Matte] = [:], tried: Set<[Int]> = []
     private let quick = NSLock()              // chỉ giữ trong lúc đọc ghi bảng trên, nên màn hình hỏi được ngay cả khi đang tách
-    private let lock = NSLock(), source: MTLTexture, scene: Scene, face: CGRect?      // mặt lớn nhất trong ảnh
+    private let lock = NSLock(), source: MTLTexture, face: CGRect?      // mặt lớn nhất trong ảnh
     var hasSubject: Bool { !auto.isEmpty || person != nil }
 
     init(_ s: Source) {
-        source = s.texture; scene = s.scene; face = s.scene.faces.map(\.box).max { $0.height < $1.height }; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side); findBulbs()
+        source = s.texture; face = s.scene.faces.map(\.box).max { $0.height < $1.height }; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side); findBulbs()
         if let cg = Photo.cgImage(s.texture, maxSide: 2048) {
             if depth == nil { guess(cg) }
             let h = VNImageRequestHandler(cgImage: cg, options: [:]), q = VNGenerateForegroundInstanceMaskRequest()
@@ -113,7 +111,7 @@ final class Subject: @unchecked Sendable {
         }
         // ảnh ban ngày: chỉ những điểm lóe gần cháy trắng mới nở thành đốm. Khuôn mặt, áo sáng màu trong đám đông thì không.
         let open = Float(sky.filter { $0 }.count) / Float(n), half = lum.sorted()[n / 2]
-        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.35 * day, hi = 0.95 + 0.045 * day; sun = day
+        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.27 * day, hi = 0.95 + 0.04 * day; sun = day
         // đèn thật thì sáng hơn hầu hết các điểm quanh nó; mép áo hay nền cát chỉ sáng hơn một phía
         let rings: [[Int]] = [62, 34].map { (d: Int) -> [Int] in
             let r = Float(long) / Float(d)
@@ -145,7 +143,7 @@ final class Subject: @unchecked Sendable {
             let bright = Subject.ramp(lo, hi, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
             if bright * dark < 0.05 { continue }
             var p = bright * dark * pop(i); if p <= 0.05 { continue }
-            p *= (1 - line(i) * (0.6 + 0.4 * day)) * (1 - 0.6 * day); if p > 0.05 + 0.07 * day { pick.append((i, p)) }
+            p *= (1 - line(i) * (0.6 + 0.4 * day)) * (1 - 0.4 * day); if p > 0.05 + 0.07 * day { pick.append((i, p)) }
         } } }
         pick.sort { $0.p > $1.p }
         // đám đông xa dưới nắng có hàng trăm chấm lóe li ti sát nhau: càng dày thì càng dịu, để phông mờ ra là một mảng êm
@@ -275,7 +273,7 @@ final class Subject: @unchecked Sendable {
             if t > 0 { return !ids.contains(t) }
             return p > 0 && !ids.contains(p + Subject.human) && !whole.contains { ids.contains($0.key) && $0.value.contains(p) }
         }
-        guard let v = Near.complete(Matting.resize(a, w, h, W, H), Matting.resize(depthPx, dw, dh, W, H), others, W, H, body: { [scene] i in scene.hasPerson && scene.maskAt((CGFloat(i % W) + 0.5) / CGFloat(W), (CGFloat(i / W) + 0.5) / CGFloat(H)) > 0.5 }) else { return nil }
+        guard let v = Near.complete(Matting.resize(a, w, h, W, H), Matting.resize(depthPx, dw, dh, W, H), others, W, H) else { return nil }
         return (v, W, H)
     }
 
@@ -287,27 +285,15 @@ final class Subject: @unchecked Sendable {
             return m
         }
         // giải viền và gỡ độ gần của phông không phụ thuộc nhau, làm cùng lúc cho nhanh
-        var r = Matting.Result(coef: [], alpha: []), rear: [UInt8] = [], far: Float = 1
+        var r = Matting.Result(coef: [], alpha: []), rear: [UInt8] = []
         DispatchQueue.concurrentPerform(iterations: 2) { k in
             if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h) }
-            else if !depthPx.isEmpty { let q = mask(dw, dh), d = Near.behind(depthPx, q, dw, dh); rear = d.map { UInt8($0 * 255) }; far = reach(d, q, depth) }
+            else if !depthPx.isEmpty { rear = Near.behind(depthPx, mask(dw, dh), dw, dh).map { UInt8($0 * 255) } }
         }
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
         let foot = Subject.foot(w, h) { a[$0] }
-        return Matte(texture: t, alpha: v, foot: foot, depth: depth, lead: lead(a, w, h, foot, depth), open: Subject.opening(w, h) { a[$0] }, far: far,
+        return Matte(texture: t, alpha: v, foot: foot, depth: depth, lead: lead(a, w, h, foot, depth),
                      behind: rear.isEmpty ? nil : GPU.shared.r8(rear, dw, dh))
-    }
-
-    /// Hàng rào, cổng, bức tường ngay sau lưng người chỉ lệch độ gần chút xíu, nhất là khi trong ảnh có vật khác rất gần máy.
-    /// Đo phông ở ngang nửa trên của chủ thể (bỏ mặt đất) để phần lớn phông ở đó mờ hẳn, không còn nét ngang với người.
-    private func reach(_ d: [Float], _ m: [Float], _ d0: Float) -> Float {
-        var y0 = dh, y1 = 0
-        for y in 0..<dh { for x in stride(from: 0, to: dw, by: 3) where m[y * dw + x] > 0.6 { y0 = min(y0, y); y1 = max(y1, y); break } }
-        if y1 <= y0 { return 1 }
-        var v: [Float] = []
-        for y in stride(from: 0, to: (y0 + y1) / 2, by: 2) { for x in stride(from: 0, to: dw, by: 2) { let i = y * dw + x; if m[i] < 0.2 && d[i] < d0 + 0.02 { v.append(d[i]) } } }
-        if v.count < 200 { return 1 }
-        v.sort(); return max(scene.hasPerson ? 0.07 : 0.14, (d0 - v[v.count * 6 / 10]) / 0.8)
     }
 
     /// Khối nhà hay bụi cây sâu nhiều lớp: chân ở gần hơn phần giữa. Không tính thì mặt đất mờ ngay sát hàng rào còn nét, trông như cắt dán.
@@ -338,15 +324,6 @@ final class Subject: @unchecked Sendable {
         return 2
     }
 
-    /// Người đứng xa chỉ cao một phần nhỏ khung hình: mờ mạnh như chụp cận mặt thì cảnh thật trông như mô hình đồ chơi.
-    private static func opening(_ w: Int, _ h: Int, _ at: (Int) -> Float) -> Float {
-        var x0 = w, x1 = 0, y0 = h, y1 = 0; let dx = max(1, w / 256), dy = max(1, h / 256)
-        for y in stride(from: 0, to: h, by: dy) { for x in stride(from: 0, to: w, by: dx) where at(y * w + x) > 0.6 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } }
-        if x1 <= x0 || y1 <= y0 { return 1 }
-        let part = Float(max(x1 - x0, y1 - y0)) / Float(min(w, h)), t = max(0, min(1, (part - 0.2) / 0.45))
-        return 0.55 + 0.45 * t * t * (3 - 2 * t)
-    }
-
     /// Ảnh không kèm độ sâu thì đo bằng mô hình.
     private func guess(_ cg: CGImage) {
         guard let g = Photo.pixels(source, maxSide: 768) else { return }
@@ -362,7 +339,7 @@ final class Subject: @unchecked Sendable {
     func front(_ d0: Float) -> Float {
         if depthPx.isEmpty { return 0 }
         var v: [Float] = []; for i in stride(from: 0, to: depthPx.count, by: 37) { v.append(depthPx[i]) }
-        v.sort(); return max(0, min(1, (v[v.count * 995 / 1000] - d0 - 0.06) / 0.75))
+        v.sort(); return max(0, min(1, (v[v.count * 995 / 1000] - d0 - 0.06) / 0.5))
     }
     /// Vật đứng nổi lên khỏi những gì ở hai bên nó: hàng cây, ngôi chùa, người đi trên phố.
     /// So theo chiều ngang nên mặt đất, vốn chỉ gần dần xuống dưới, không bị nhầm là vật. nil = không có gì nổi.

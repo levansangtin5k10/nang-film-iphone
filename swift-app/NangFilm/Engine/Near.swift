@@ -168,9 +168,8 @@ enum Near {
 
     /// Tìm nốt phần chủ thể mà mặt nạ bỏ sót: lan từ phần đã có sang chỗ liền kề, cùng độ gần và nổi hẳn lên khỏi hai bên.
     /// Mặt đất dưới chân cũng cùng độ gần nhưng trải đều theo chiều ngang nên không bị lan vào.
-    /// Tường, trụ cổng, hàng rào ngay cạnh người cũng cùng độ gần: phần thêm phải là thân người (`body`) hoặc bị mép trên ảnh cắt ngang, và nằm thẳng trên phần đã có.
     /// Trả về mặt nạ của phần thêm: 1 là chắc chắn, 0.45 là dải viền để Matting tự giải. nil = không thiếu gì.
-    static func complete(_ mask: [Float], _ d: [Float], _ others: [Bool], _ w: Int, _ h: Int, body: (Int) -> Bool = { _ in false }) -> [Float]? {
+    static func complete(_ mask: [Float], _ d: [Float], _ others: [Bool], _ w: Int, _ h: Int) -> [Float]? {
         let n = w * h, reach = Int(Float(w) * 0.3), bins = 64
         if n == 0 || mask.count != n || d.count != n || others.count != n { return nil }
         let q = d.map { max(0, min(bins - 1, Int($0 * Float(bins)))) }
@@ -188,8 +187,8 @@ enum Near {
             }
         }
         let core = Matting.distance(w, h) { mask[$0] <= 0.5 }
-        var out = [Bool](repeating: false, count: n), from = [Float](repeating: 0, count: n), root = [Int](repeating: 0, count: n), Q: [Int] = []
-        for i in 0..<n where core[i] > 3 { out[i] = true; from[i] = d[i]; root[i] = i % w; Q.append(i) }
+        var out = [Bool](repeating: false, count: n), from = [Float](repeating: 0, count: n), Q: [Int] = []
+        for i in 0..<n where core[i] > 3 { out[i] = true; from[i] = d[i]; Q.append(i) }
         let had = mask.filter { $0 > 0.5 }.count; var k = 0
         while k < Q.count {
             let i = Q[k], x = i % w; k += 1
@@ -198,7 +197,7 @@ enum Near {
                     let step: Float = abs(d[j] - d[i]), away: Float = abs(d[j] - from[i]), rise: Float = d[j] - base[j]
                     if others[j] || step >= 0.05 || away >= 0.15 || rise <= 0.09 { continue }
                 }
-                out[j] = true; from[j] = from[i]; root[j] = mask[j] > 0.5 ? j % w : root[i]; Q.append(j)
+                out[j] = true; from[j] = from[i]; Q.append(j)
             }
         }
         // chỉ nhận mảng lớn và dày, bỏ vệt mỏng quanh viền
@@ -210,9 +209,7 @@ enum Near {
                 let j = part[p], x = j % w; p += 1
                 for t in [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w] where t >= 0 && t < n && add[t] && !seen[t] { seen[t] = true; part.append(t) }
             }
-            let size = Float(part.count), aside = Float(part.filter { abs($0 % w - root[$0]) > w / 10 }.count) / size, own = Float(part.filter(body).count) / size
-            let cropped = part.filter { $0 < w * 6 }.count > w / 40, edge = part.filter { $0 % w < 5 || $0 % w >= w - 5 }.count > h / 40
-            if part.count < n * 6 / 1000 || !(own > 0.5 || (cropped && !edge && aside < 0.3)) { for j in part { add[j] = false } } else { total += part.count }
+            if part.count < n * 6 / 1000 { for j in part { add[j] = false } } else { total += part.count }
         }
         // thêm nhiều hơn cả phần đã có thì nhiều khả năng đã lan nhầm sang phông
         if total == 0 || Float(total) > Float(had) * 1.2 { return nil }

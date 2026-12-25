@@ -188,8 +188,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float fine = lo - (m1 + m2 + m3 + m4) * .25;
         hs = hf * .65 + fine * .75;
         // chặn viền trắng quanh mép tương phản mạnh, bỏ qua nhiễu li ti ở vùng tối
-        float hiL = max(max(n1, n2), max(n3, n4)), loL = min(min(n1, n2), min(n3, n4)), e = .01 + (hiL - loL) * .11;
-        hs = clamp(hs, -e, e) * smoothstep(.002, .012 + .014 * (1. - smoothstep(.05, .3, lo)), abs(hs));
+        float hiL = max(max(n1, n2), max(n3, n4)), loL = min(min(n1, n2), min(n3, n4)), e = .018 + (hiL - loL) * .22;
+        hs = clamp(hs, -e, e) * smoothstep(.0, .006 + .012 * (1. - smoothstep(.05, .3, lo)), abs(hs));
     }
     float fp = 0., fq = 0., fg = .5;
     if (u.hasFace > .5) { float4 sf = face.sample(lin, sp); fg = sf.g; fp = sf.b; fq = 1. - sf.a; }
@@ -261,8 +261,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     float v = dot(q, L), c = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b));
     q = v + (q - v) * (1. + (u.sat > 0. ? u.sat * (1.15 - c) * (1. - .6 * k) : u.sat));
     if (rw > 0. && u.rsat != 0.) { float vv = dot(q, L); q = vv + (q - vv) * (1. + u.rsat * rw); }
-    q *= 1. + u.depth * .36 * (l0 - ba) / (ba + .3) * (1. - .75 * k);
-    q += hs * u.shp * 1.5 * (1. - .75 * k) - hf * u.ana * .12;
+    q *= 1. + u.depth * .5 * (l0 - ba) / (ba + .3) * (1. - .75 * k);
+    q += hs * u.shp * 1.7 * (1. - .75 * k) - hf * u.ana * .12;
     q = clamp(q, 0., 1.);
     c = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b)); v = dot(q, L);
     if (c > .5 && amt > 0.) { float c2 = .5 + .36 * (1. - exp(-(c - .5) / .36)); q = clamp(v + (q - v) * c2 / c, 0., 1.); }
@@ -274,11 +274,6 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             float la = length(ca), lb = length(cb);
             if (la > .012 && lb > .012) q = yb + normalize(mix(cb / lb, normalize(mix(ca / la, id, .25)), u.skp * ks)) * lb;
         }
-    }
-    if (u.skp > 0. && amt > 0. && u.hasMask > .5) {   // da rất sẫm nằm trong vùng tối của film: gỡ phần xanh film nhuộm thêm, trừ chỗ vốn đã xanh như áo quần
-        float dk = clamp((pg - .2) / .8, 0., 1.) * (1. - smoothstep(.22, .5, dot(qa, L))) * smoothstep(-.08, -.01, qa.r - qa.b);
-        float cool = max(0., (q.b - q.r) - min(0., qa.b - qa.r)) * dk * .9;
-        float y0 = dot(q, L); q += float3(cool * .55, 0., -cool * .45); q += y0 - dot(q, L);
     }
     {   // nén màu chói về trong gam, giữ nguyên sắc
         float gy = dot(q, L); float3 gk = q - gy; float hu = max(.988 - gy, .002), lw = max(gy - .014, .002);
@@ -346,11 +341,9 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float keep = u.hasProt > .5 ? 1. - prot.sample(lin, p0).r : 1.; float3 s = float3(0.);
         for (int i = 0; i < int(u.leakN); i++) {
             constant float *K = u.lk + i * 8; float d = length(x - float2(K[0], K[1]) * W) / (K[2] * mn);
-            // sáng gắt ngay mép film rồi tắt nhanh, càng xa càng ngả đỏ, để không phủ màu cam lên cả góc ảnh
-            float h = clamp(1. - d, 0., 1.), a = pow(h, 1.7);
+            float a = d < .5 ? mix(1., .6, d * 2.) : mix(.6, 0., min(1., d * 2. - 1.));
             a *= 1. + .10 * (vn(x / mn * 3. + K[2] * 90.) - .5) * 2.;
-            float3 hue = mix(mix(float3(.95, .6, .55), float3(1.05, 1.3, 1.6), h), float3(1.), bwk);
-            s = screen3(s, clamp(float3(K[4], K[5], K[6]) * hue, 0., 1.) * clamp(a * K[3], 0., 1.));
+            s = screen3(s, float3(K[4], K[5], K[6]) * clamp(a * K[3], 0., 1.));
         }
         q = screen3(q, s * keep);
     }
@@ -385,51 +378,40 @@ struct FocusU {
     float front, soft;                   // độ mờ của vật gần nhất phía trước, 1 = ép vùng chói cho đốm sáng còn thấy viền
     float fall;                          // phông tối dần ra góc khi mở khẩu lớn
     float lead;                          // dải nét kéo thêm về phía trước, tới chỗ chân chủ thể chạm đất
-    float haze, bend;                    // vùng sáng tỏa mờ; mặt nét cong, giữa ảnh mờ ít hơn rìa
-    float mode, gap;                     // 1 = chừa một dải ngang nét, 2 = lia máy; khoảng cách giữa các điểm lấy mẫu
-    float far;                           // độ gần lệch chừng này sau chủ thể thì mờ hết cỡ
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
 /// Vòng mờ của ống kính tỉ lệ thẳng với độ lệch độ gần. Phông xa nhất luôn mờ đủ, dù chủ thể đứng gần hay xa.
-static float lensCoc(float d0, float d, float lead, float far) {
-    float e = d0 - d, k = e > 0. ? (e - min(.035, far * .18)) / far : (-e - .06 - lead) / .75;
+static float lensCoc(float d0, float d, float lead) {
+    float e = d0 - d, far = max(.2, d0 * .82);
+    float k = e > 0. ? (e - .035) / far : (-e - .06 - lead) / .5;
     return clamp(k, 0., 1.);
 }
 /// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, tính từ màu theo hệ số của Matting
 fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
                       texture2d<float> matte [[texture(1)]], texture2d<float> depth [[texture(2)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv, s = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty); float mn = min(z.x, z.y), m = 0., k, d = u.hasDepth > .5 ? depth.sample(lin, s).r : 0.;
-    bool band = u.mode > .5 && u.mode < 1.5;
-    if (!band && u.point > .5) {
-        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead, u.far);
+    if (u.point > .5) {
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead);
         else k = smoothstep(.17, .62, length((p - float2(u.fx, u.fy)) * z) / mn);
     } else {
-        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead, u.far);
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead);
         else if (u.foot < 1.5) k = clamp(abs(s.y - u.foot) / (s.y > u.foot ? .3 : .42), .1, 1.);
         else k = 1.;
-        if (band) k = smoothstep(.09, .46, abs(p.y - u.fy));
         if (u.hasMatte > .5) {
             float4 q = matte.sample(lin, s); m = smoothstep(.05, .95, dot(q.rgb, saturate(t.sample(lin, p).rgb)) + q.a);
         }
     }
-    float side = 0.;
     if (u.hasDepth > .5) {
         // mép giữa một vật gần và phông xa: độ gần chuyển dần nên lướt qua đúng mặt nét, để lại một đường viền sắc. Lấy độ mờ của hai bên bù vào.
         float hi = d, lo = d;
         for (int i = 0; i < 12; i++) {
-            float t = float(i) * .5236, r = mn * (i % 3 == 2 ? .02 : i % 3 ? .012 : .006); float2 q = p + float2(cos(t), sin(t)) * r / z;
+            float t = float(i) * .5236, r = mn * (i % 2 ? .012 : .006); float2 q = p + float2(cos(t), sin(t)) * r / z;
             float v = depth.sample(lin, aff(q, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; hi = max(hi, v); lo = min(lo, v);
         }
-        if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi, u.lead, u.far), lensCoc(u.d0, lo, u.lead, u.far)));
-        // cột, song cửa đứng trước mặt nét: dải chuyển ở mép không thuộc chủ thể, chia hẳn về cột hoặc về phông để không sót vụn nét
-        if (u.hasMatte > .5) {
-            float on = smoothstep(.07, .17, hi - u.d0 - u.lead) * smoothstep(.12, .25, hi - lo) * step(lo, u.d0);
-            side = on * smoothstep(.3, .6, (d - lo) / max(hi - lo, 1e-3)); k = max(k, on * lensCoc(u.d0, lo, u.lead, u.far) * (1. - side));
-        }
+        if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi, u.lead), lensCoc(u.d0, lo, u.lead)));
     }
-    k *= 1. - u.bend * (1. - smoothstep(.12, .85, length((p - .5) * z) / (.5 * length(z))));
-    float near = u.hasDepth > .5 ? max(side, smoothstep(.07, .17, d - u.d0 - u.lead)) * (1. - m) : 0.;      // vật đứng trước chủ thể
+    float near = u.hasDepth > .5 ? smoothstep(.07, .17, d - u.d0 - u.lead) * (1. - m) : 0.;      // vật đứng trước chủ thể
     return float4(k, m, near, d);
 }
 
@@ -448,7 +430,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
 fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], constant float4 *O [[buffer(1)]], texture2d<float> back [[texture(0)]], texture2d<float> coc [[texture(1)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv; float R = coc.sample(lin, p).r * u.R;
     if (R < .5) { float4 s = back.sample(linM, p, level(0.)); return s.a > 1e-3 ? float4(s.rgb / s.a, 1.) : float4(0.); }
-    float lod = max(0., log2(R * u.gap) - .2);
+    float lod = max(0., log2(R * 1.77 / sqrt(u.count)) - .2);
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
     float4 s = float4(0.);
     for (int i = 0; i < int(u.count); i++) {
@@ -462,7 +444,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
 }
 /// Lấp các khe giữa những điểm lấy mẫu, đốm sáng thành đĩa đều màu.
 fragment float4 fillFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]], texture2d<float> coc [[texture(1)]]) {
-    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * u.gap * 1.1; float4 s = t.sample(lin, p);
+    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * 1.77 / sqrt(u.count) * 1.1; float4 s = t.sample(lin, p);
     if (r < .5) return s;
     for (int i = 0; i < 14; i++) { float f = float(i) + .5; s += t.sample(lin, p + gold(f, 1.3) * sqrt(f / 14.) * r / z); }
     return s.a > 1e-4 ? float4(s.rgb / s.a, 1.) : float4(0.);
@@ -504,7 +486,7 @@ vertex BulbOut bulbVS(uint v [[vertex_id]], uint n [[instance_id]], constant Foc
     float show = smoothstep(3., 9., R) * (1. - smoothstep(.1, .4, q.g)) * step(-.1, min(at.x, at.y)) * step(max(at.x, at.y), 1.1);
     int i = v / 3, c = v % 3; BulbOut o; o.edge = c == 0 ? 0. : 1.;
     float2 p = c == 0 ? float2(0.) : O[(i + c - 1) % 90] * 1.04;
-    o.at = p; o.eye = (at - .5) * z / length(z) * u.eye * 1.6; o.eye *= min(1., 1.05 / max(length(o.eye), 1e-3));
+    o.at = p; o.eye = (at - .5) * z / length(z) * u.eye * 1.6;
     o.uv = at + p * R * (show > 0. ? 1. : 0.) / z; o.pos = float4(o.uv.x * 2. - 1., 1. - o.uv.y * 2., 0., 1.);
     o.c = B[n * 2 + 1].rgb * show; o.rim = B[n * 2].z; o.core = B[n * 2].w; o.k = q.r; return o;
 }
@@ -518,7 +500,7 @@ fragment float4 bulbFS(BulbOut in [[stage_in]], constant FocusU &u [[buffer(0)]]
 
 /// Ghép chủ thể nét lên phông mờ. Mép tóc: gỡ màu phông cũ lẫn trong sợi tóc rồi thay bằng phông mới.
 fragment float4 focusFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
-                        texture2d<float> coc [[texture(1)]], texture2d<float> back [[texture(2)]], texture2d<float> soft [[texture(3)]], texture2d<float> front [[texture(4)]], texture2d<float> thumb [[texture(5)]]) {
+                        texture2d<float> coc [[texture(1)]], texture2d<float> back [[texture(2)]], texture2d<float> soft [[texture(3)]], texture2d<float> front [[texture(4)]]) {
     float3 o = max(t.sample(lin, in.uv).rgb, 0.); float4 k = coc.sample(lin, in.uv); float a = k.g;
     float3 l = max(soft.sample(lin, in.uv).rgb, 0.); float m0 = max(l.r, max(l.g, l.b)), kn = .85 * max(1., u.headroom);
     if (u.soft > .5 && m0 > kn) l *= (kn + .3 * (1. - exp(-(m0 - kn) / .3))) / m0;
@@ -529,22 +511,13 @@ fragment float4 focusFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], 
     float3 B = pow(l, float3(1. / 2.2)), near = o;
     if (a > .001) {
         float4 s = back.sample(linM, in.uv, level(3.)); s += back.sample(linM, in.uv, level(5.)) * .05;
-        if (s.a > .004) near = mix(o, pow(min(s.rgb / s.a, float3(top)), float3(1. / 2.2)), smoothstep(0., .35, a) * smoothstep(.004, .05, s.a));
+        if (s.a > .004) near = mix(o, pow(min(s.rgb / s.a, float3(top)), float3(1. / 2.2)), smoothstep(0., .35, a));
     }
     float on = smoothstep(.35, 1.6, k.r * u.R);
     float3 r = max(o + (1. - a) * on * (B - near), 0.);
     if (u.front > .02) {      // vật phía trước mờ mềm, viền nhòe chồm lên cả chủ thể
         float4 f = front.sample(lin, in.uv);
         if (f.a > .003) r = mix(r, pow(max(f.rgb / f.a, 0.), float3(1. / 2.2)), smoothstep(0., 1., min(f.a, 1.)));
-    }
-    if (u.haze > .01) {       // ống kính cổ mở hết khẩu: vùng sáng tỏa một lớp sương mỏng, lan cả lên chủ thể
-        float2 z = float2(u.zx, u.zy); float3 h = float3(0.);
-        for (int i = 0; i < 24; i++) {
-            float q = (float(i) + .5) / 24.; float3 c = pow(saturate(thumb.sample(lin, in.uv + gold(float(i) + .5, 0.) * sqrt(q) * .07 * min(z.x, z.y) / z).rgb), float3(2.2));
-            h += c * smoothstep(.12, .75, dot(c, L)) * (1.3 - .6 * q);
-        }
-        float3 x = pow(min(r, float3(top)), float3(2.2)); h *= u.haze * .32 / 24.;
-        r = max(r, pow(x + h * max(0., 1. - max(x.r, max(x.g, x.b)) * .85), float3(1. / 2.2)));
     }
     return float4(r, 1.);
 }

@@ -206,7 +206,7 @@ final class Renderer {
     private var work: Defocus?, spots: [SIMD4<Float>] = [], spotsOf = 0
     /// Làm mờ phông. Trả về ảnh cùng cỡ với `raw`.
     private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?) -> MTLTexture? {
-        let sub = s.focusSubject(), lens = Lens.at(f.bl), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
+        let sub = s.focusSubject(), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
         let k = min(1, 2400 / Double(max(g.width, g.height))), w = max(8, Int(Double(g.width) * k)), h = max(8, Int(Double(g.height) * k))
         if work == nil || work!.w != w || work!.h != h || work!.rough != rough {
             let n = rough ? 2 : 1
@@ -215,19 +215,16 @@ final class Renderer {
         }
         guard let t = work, let out = spare ?? gpu.texture(g.width, g.height) else { return nil }
         // chưa thấy chủ thể thì lấy nét ở giữa ảnh
-        var at = point ? g.fromSource(CGFloat(f.bx), CGFloat(f.by)) : CGPoint(x: 0.5, y: 0.5)
-        if lens.kind == .band, let o = m, o.foot < 1.5 { at.y = max(0.3, min(0.8, g.fromSource(0.5, CGFloat(o.foot)).y - 0.08)) }
+        let at = point ? g.fromSource(CGFloat(f.bx), CGFloat(f.by)) : CGPoint(x: 0.5, y: 0.5)
         let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? sub.middle
-        if spots.isEmpty || spotsOf != f.bl { spots = lens.samples(); spotsOf = f.bl }
-        let lead: Float = m?.lead ?? 0, flat = lens.kind == .band || (lens.kind == .pan && m != nil), ahead: Float = flat ? 0 : sub.front(d0 + lead)
+        let lens = Lens.at(f.bl); if spots.isEmpty || spotsOf != f.bl { spots = lens.samples(); spotsOf = f.bl }
+        let lead: Float = m?.lead ?? 0, ahead = sub.front(d0 + lead)
         // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
         let zoom = Double(max(1, min(3, 1 / max(g.span.width, g.span.height))))
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
-        let far: Float = min(m?.far ?? 1, max(0.2, d0 * 0.82))
-        let R: Float = Float(Double(min(w, h)) * 0.085 * zoom) * f.bo * f.bo * lens.size * (lens.kind == .lens ? m?.open ?? 1 : 1), hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil || flat ? 0 : 1, foot: Float = lens.kind == .pan ? 2 : m?.foot ?? 2
+        let R: Float = Float(Double(min(w, h)) * 0.085 * zoom) * f.bo * f.bo * lens.size, hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil ? 0 : 1, foot: Float = m?.foot ?? 2
         u += [Float(w), Float(h), R, f.boh * lens.glow, hasM, hasD, d0, foot]
-        u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, !sub.bulbs.isEmpty && f.boh > 0.01 ? 1 : 0, min(0.7, 0.42 * lens.fall * f.bo * f.bo), lead]
-        u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count), far]
+        u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, !sub.bulbs.isEmpty && f.boh > 0.01 ? 1 : 0, 0.42 * f.bo * f.bo, lead]
         func go(_ p: MTLRenderPipelineState, _ to: MTLTexture, _ T: [MTLTexture]) {
             gpu.pass(cb, p, to: to) { e in
                 e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentBytes(spots, length: spots.count * 16, index: 1); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }
@@ -243,7 +240,7 @@ final class Renderer {
             let rim = lens.outline.map { SIMD2<Float>(Float($0.x), Float($0.y)) }
             var B: [SIMD4<Float>] = []
             // đèn nằm sát nhau thì ngọn yếu mờ dần đi, để viền các đốm không chồng thành búi
-            var kept: [SIMD3<Float>] = []; let W = Float(w), H = Float(h)
+            var kept: [SIMD3<Float>] = []; let far: Float = max(0.2, d0 * 0.82), W = Float(w), H = Float(h)
             for b in sub.bulbs.sorted(by: { $0.power > $1.power }) {
                 let q = g.fromSource(CGFloat(b.x), CGFloat(b.y)), here = SIMD2<Float>(Float(q.x) * W, Float(q.y) * H)
                 var blur: Float = 1
@@ -271,7 +268,7 @@ final class Renderer {
             go(gpu.frontSrc, a, [raw, t.coc]); if let e = cb.makeBlitCommandEncoder() { e.generateMipmaps(for: a); e.endEncoding() }
             go(gpu.front, b, [a, t.coc, sub.depth ?? white]); go(gpu.frontFill, c, [b]); fore = c
         }
-        go(gpu.focus, out, [raw, t.coc, t.back, t.fill, fore, thumb])
+        go(gpu.focus, out, [raw, t.coc, t.back, t.fill, fore])
         return out
     }
 
@@ -340,12 +337,8 @@ final class Renderer {
             }
         }
         if p.dust > 0 && !plainFX {
-            // đang kéo tay thì vẽ bụi ở cỡ nhỏ cho kịp, thả tay mới vẽ đủ nét. Đã có sẵn bản đủ nét thì dùng luôn.
-            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(p.dust)|\(p.lk)|\(g.width)x\(g.height)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|"
-            if dust?.key != name + "\(full)" {
-                let k = rough ? min(full, 900 / long) : full, key = name + "\(k)"
-                if dust?.key != key { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, $0) } }
-            }
+            let k = min(1, topMax / CGFloat(max(g.width, g.height))), key = "\(p.dust)|\(p.lk)|\(g.width)x\(g.height)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)"
+            if dust?.key != key { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, $0) } }
             u.hasDust = dust == nil ? 0 : 1
         }
         func paint(_ cb: MTLCommandBuffer, _ i: Int) { gpu.pass(cb, gpu.color, to: photo, keep: i > 0) { e in

@@ -1,8 +1,8 @@
 # Biên dịch app Swift, dựng ảnh thử, chụp màn hình trên iPhone giả lập và đóng gói .ipa chưa ký.
-name: Swift app
+name: Chấm điểm
 on:
   push:
-    branches: [swift-native]
+    branches: [cham-diem]
     paths: ['swift-app/**', '.github/workflows/swift.yml']
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
@@ -42,14 +42,14 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt
-          bash Tools/gui.sh mo /tmp/mo
+          bash Tools/gui.sh cd-mo /tmp/mo
       - name: Dựng ảnh
         if: ${{ !contains(github.event.head_commit.message, '[giao dien]') }}
         run: mkdir -p /tmp/ra && python3 Tools/viec.py /tmp/anh /tmp/ra mau > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[giao dien]') }}
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: bash Tools/gui.sh mau /tmp/ra
+        run: bash Tools/gui.sh cd-mau /tmp/ra
       - name: Chạy trên iPhone giả lập
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -117,7 +117,7 @@ jobs:
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() }}
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: bash Tools/gui.sh mo /tmp/mo
+        run: bash Tools/gui.sh cd-mo /tmp/mo
   anh_mau:
     name: Ảnh màu
     if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[giao dien]') }}
@@ -137,7 +137,7 @@ jobs:
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() }}
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: bash Tools/gui.sh mau /tmp/ra
+        run: bash Tools/gui.sh cd-mau /tmp/ra
   cham:        # thử chạm trên iPhone giả lập
     if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[mau]') && !contains(github.event.head_commit.message, '[anh]') }}
     name: Thử chạm ${{ matrix.v.ten }}

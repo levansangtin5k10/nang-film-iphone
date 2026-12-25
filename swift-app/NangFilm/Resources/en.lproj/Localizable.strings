@@ -1,8 +1,4 @@
 "Tròn mềm" = "Soft Round";
-"Kem mịn" = "Creamy";
-"Dải nét" = "Miniature";
-"Lia máy" = "Panning";
-"Mơ màng" = "Dreamy";
 "Bong bóng" = "Bubble";
 "Xoáy" = "Swirl";
 "Điện ảnh" = "Cinema";
@@ -109,7 +105,7 @@
 "Hồng hào" = "Rosy";
 "Đều màu da" = "Even tone";
 "Độ xóa" = "Blur amount";
-"Đốm sáng" = "Bokeh";
+"Đốm sáng" = "Highlights glow";
 "Độ nét" = "Sharpness";
 "Chiều sâu" = "Depth";
 "Cỡ hạt" = "Grain size";
@@ -147,8 +143,7 @@
 "Chụp ảnh" = "Camera";
 "Hoàn tác" = "Undo";
 "Làm lại" = "Redo";
-"Chia sẻ" = "Share";
-"Lưu thêm một bản" = "Save another copy";
+"Chia sẻ ảnh vừa lưu" = "Share the saved photo";
 "Tự động" = "Auto";
 "Chỉnh cả ảnh cho đẹp bằng một chạm" = "Make the whole photo beautiful with one tap";
 "Định dạng" = "Format";
@@ -175,7 +170,6 @@
 "Phóng %.1f×" = "Zoom %.1f×";
 "vi_VN" = "en_US";
 "Gốc" = "Original";
-"Tự do" = "Free";
 "Chuẩn" = "Standard";
 "Mềm 160" = "Soft 160";
 "Vàng 200" = "Gold 200";
@@ -240,18 +234,6 @@
 "Hoài niệm" = "Nostalgic";
 "Dịp chụp" = "Occasion";
 "Ngày Thường 200" = "Everyday 200";
-"Lá Non 200" = "Leaf 200";
+"Lá Non 200" = "Fresh Leaf 200";
 "Cả Ngày 400" = "All Day 400";
 "Bụi Phố 400" = "Street Dust 400";
-"Dừng phơi sáng" = "Stop exposure";
-"Tắt phơi sáng" = "Long exposure off";
-"Phơi sáng %ld giây, giữ chắc tay" = "%ld-second exposure, hold steady";
-"Phơi sáng dài" = "Long exposure";
-"Chưa lưu được ảnh vừa chụp." = "Couldn't save the photo you just took.";
-"Chưa tráng được ảnh, đã lưu ảnh gốc vào Ảnh." = "Couldn't develop the photo. The original was saved to Photos.";
-"Chụp liên tiếp" = "Keep shooting";
-"Chụp liên tiếp, ảnh tự lưu vào Ảnh" = "Keep shooting, photos save themselves";
-"Chụp xong mở ảnh để chỉnh" = "Open each photo to edit";
-"Cần cho phép lưu vào Ảnh trong Cài đặt" = "Allow saving to Photos in Settings";
-"Mở ảnh vừa chụp" = "Open last shot";
-"Đã tự lưu ảnh vừa chụp vào Ảnh." = "Your last shot was saved to Photos.";

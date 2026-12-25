@@ -1,9 +1,5 @@
 import AVFoundation
-import AVKit
-import CoreImage
-import ImageIO
 import MetalKit
-import Photos
 import SwiftUI
 
 /// Máy ảnh: khung ngắm chạy thẳng qua lõi màu film, nên thấy sao chụp vậy.
@@ -13,24 +9,16 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     private var sizes: [CMVideoDimensions] = [], device: AVCaptureDevice?, cache: CVMetalTextureCache?, front = false, ready = false
     private var done: ((URL?) -> Void)?
     var onFrame: ((Source, CVPixelBuffer) -> Void)?
-    private var level: AVCaptureDevice.RotationCoordinator?      // biết máy đang cầm dọc hay ngang, kể cả khi khóa xoay màn hình
-    private var watch: NSObjectProtocol?
 
-    override init() {
-        super.init(); CVMetalTextureCacheCreate(nil, nil, GPU.chip, nil, &cache)
-        watch = NotificationCenter.default.addObserver(forName: AVCaptureDevice.subjectAreaDidChangeNotification, object: nil, queue: nil) { [weak self] _ in self?.refocus() }
-    }
-    deinit { if let watch { NotificationCenter.default.removeObserver(watch) } }
+    override init() { super.init(); CVMetalTextureCacheCreate(nil, nil, GPU.chip, nil, &cache) }
 
     func start(_ result: @escaping @Sendable (Bool) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             guard ok else { result(false); return }
-            self.q.async { let old = self.ready, r = old || self.setup(); if r { if !old { self.depthOn(); self.sizeFrames() }; self.session.startRunning() }; result(r) }
+            self.q.async { let old = self.ready, r = old || self.setup(); if r { if !old { self.depthOn() }; self.session.startRunning() }; result(r) }
         }
     }
-    func stop() { q.async { self.dropLong(); self.session.stopRunning() } }
-    /// Đóng hẳn máy ảnh: buông mọi liên hệ với màn hình để bộ nhớ được trả lại.
-    func close() { q.async { self.dropLong(); self.session.stopRunning(); self.onFrame = nil; DispatchQueue.main.async { self.onStops = nil; self.onDepth = nil; self.onZoom = nil; self.onLong = nil } } }
+    func stop() { q.async { self.session.stopRunning() } }
 
     private func setup() -> Bool {
         session.beginConfiguration(); defer { session.commitConfiguration() }
@@ -38,7 +26,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         for i in session.inputs { session.removeInput(i) }
         let types: [AVCaptureDevice.DeviceType] = front ? [.builtInTrueDepthCamera, .builtInWideAngleCamera] : [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
         guard let d = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: front ? .front : .back).devices.first, let i = try? AVCaptureDeviceInput(device: d), session.canAddInput(i) else { return false }
-        session.addInput(i); device = d; level = AVCaptureDevice.RotationCoordinator(device: d, previewLayer: nil)
+        session.addInput(i); device = d
         if !session.outputs.contains(photo), session.canAddOutput(photo) { session.addOutput(photo) }
         if !session.outputs.contains(video), session.canAddOutput(video) {
             video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]; video.alwaysDiscardsLateVideoFrames = true
@@ -60,7 +48,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         if (try? d.lockForConfiguration()) != nil { d.videoZoomFactor = unit; d.unlockForConfiguration() }
         all = front ? [1] : L; ready = true; return true
     }
-    func swap() { q.async { if self.long != nil { return }; self.front.toggle(); if self.setup() { self.depthOn(); self.sizeFrames() } } }
+    func swap() { q.async { self.front.toggle(); if self.setup() { self.depthOn() } } }
 
     // MARK: Chân dung, chụp kèm bản đồ độ sâu
 
@@ -94,7 +82,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         let lo = max(d.minAvailableVideoZoomFactor, limit?.lowerBound ?? 1), hi = min(d.maxAvailableVideoZoomFactor, limit?.upperBound ?? 20); return max(lo, min(hi, v))
     }
 
-    private func tune(_ f: @escaping (AVCaptureDevice) -> Void) { q.async { guard self.long == nil, let d = self.device, (try? d.lockForConfiguration()) != nil else { return }; f(d); d.unlockForConfiguration() } }
+    private func tune(_ f: @escaping (AVCaptureDevice) -> Void) { q.async { guard let d = self.device, (try? d.lockForConfiguration()) != nil else { return }; f(d); d.unlockForConfiguration() } }
     private var base: CGFloat = 1, unit: CGFloat = 1
     var onStops: (([CGFloat], CGFloat) -> Void)?, onZoom: ((CGFloat) -> Void)?
     /// Chuyển êm tới mốc zoom, 1 = ống kính chính.
@@ -109,79 +97,15 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     func focus(_ p: CGPoint) {
         let x = front ? 1 - p.x : p.x, o = CGPoint(x: p.y, y: 1 - x)
         tune { d in
-            d.isSubjectAreaChangeMonitoringEnabled = true
             if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = o; if d.isFocusModeSupported(.autoFocus) { d.focusMode = .autoFocus } }
             if d.isExposurePointOfInterestSupported { d.exposurePointOfInterest = o; if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure } }
         }
-    }
-
-    /// Khung hình đã đổi khác sau lần chạm lấy nét: trả máy về tự lấy nét liên tục, không để kẹt ở khoảng cách cũ.
-    private func refocus() {
-        tune { d in
-            let mid = CGPoint(x: 0.5, y: 0.5); d.isSubjectAreaChangeMonitoringEnabled = false
-            if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = mid }; if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
-            if d.isExposurePointOfInterestSupported { d.exposurePointOfInterest = mid }; if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
-        }
-    }
-
-    // MARK: phơi sáng, gộp nhiều khung hình
-
-    private var long: LongShot?, longDone: ((URL?) -> Void)?, longTold = 0.0, big = false
-    var onLong: ((Double) -> Void)?          // phần thời gian đã phơi, 0 đến 1
-    /// Bật kiểu phơi sáng: khung hình lấy đủ cỡ 12MP thay vì cỡ màn hình. Máy ít bộ nhớ thì giữ cỡ nhỏ.
-    func setLong(_ on: Bool) { q.async { let v = on && ProcessInfo.processInfo.physicalMemory > 5_000_000_000; if on { LongShot.warm() }; if v != self.big { self.big = v; if self.ready { self.sizeFrames() } } } }
-    private func sizeFrames() {
-        if video.automaticallyConfiguresOutputBufferDimensions == !big { return }
-        session.beginConfiguration(); video.automaticallyConfiguresOutputBufferDimensions = !big; if big { video.deliversPreviewSizedOutputBuffers = false }; session.commitConfiguration()
-    }
-    func expose(_ seconds: Double, _ f: @escaping (URL?) -> Void) {
-        q.async {
-            guard self.ready, self.session.isRunning, self.long == nil, let d = self.device, (try? d.lockForConfiguration()) != nil else { f(nil); return }
-            if d.isRampingVideoZoom { d.cancelVideoZoomRamp() }
-            // khóa nét, màu và độ sáng để mọi khung giống nhau. Trời sáng thì mở cửa trập dài hết mức một khung, cho vệt chuyển động liền mạch.
-            if d.isFocusModeSupported(.locked) { d.focusMode = .locked }; if d.isWhiteBalanceModeSupported(.locked) { d.whiteBalanceMode = .locked }
-            let go = { self.q.async { self.longDone = f; self.longTold = 0; self.long = LongShot(seconds: seconds) } }
-            let now = d.exposureDuration.seconds, all = now * Double(d.iso)
-            if d.isExposureModeSupported(.custom), now > 0, now < 1 / 30.0 {
-                let t = max(now, min(1 / 30.0, all / Double(d.activeFormat.minISO))), iso = min(d.activeFormat.maxISO, max(d.activeFormat.minISO, Float(all / t)))
-                d.setExposureModeCustom(duration: CMTime(seconds: t, preferredTimescale: 1_000_000), iso: iso) { _ in go() }
-            } else { if d.isExposureModeSupported(.locked) { d.exposureMode = .locked }; go() }
-            d.unlockForConfiguration()
-        }
-    }
-    /// Bấm lần nữa để dừng sớm: giữ những gì đã phơi được.
-    func endLong() { q.async { if self.long != nil { self.finishLong() } } }
-    private func dropLong() { if long == nil { return }; long = nil; let f = longDone; longDone = nil; f?(nil) }
-    private func finishLong() {
-        guard let l = long else { return }
-        let f = longDone; long = nil; longDone = nil
-        if let d = device, (try? d.lockForConfiguration()) != nil {
-            if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }; if d.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { d.whiteBalanceMode = .continuousAutoWhiteBalance }
-            if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }; d.unlockForConfiguration()
-        }
-        // khung ngắm luôn ở chiều dọc: máy cầm ngang thì xoay ảnh cho đúng. Camera trước soi gương nên xoay ngược lại.
-        var turn = Int(((level?.videoRotationAngleForHorizonLevelCapture ?? 90) - 90).rounded()); if front { turn = -turn }
-        let way: CGImagePropertyOrientation = switch (turn + 360) % 360 { case 90: .right; case 180: .down; case 270: .left; default: .up }
-        guard let t = l.develop(side: nil, wait: true), let i = Photo.ciImage(t)?.oriented(way) else { f?(nil); return }
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("phoi.heic")
-        do { try Photo.ci.writeHEIF10Representation(of: i, to: u, colorSpace: Photo.p3, options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.95]) } catch { f?(nil); return }
-        let k = try? Editor.keep(u); try? FileManager.default.removeItem(at: u); f?(k)
-    }
-    /// Một khung hình trong lúc phơi. Khung ngắm hiện ảnh đang dần hình thành.
-    private func feed(_ l: LongShot, _ pb: CVPixelBuffer, _ m: MTLTexture, _ hold: CVMetalTexture, _ t: Double) {
-        guard l.add(pb, m, at: t, hold: hold) else { long = nil; let f = longDone; longDone = nil; f?(nil); return }
-        let p = l.progress(at: t)
-        if p - longTold > 0.02 || p >= 1 { longTold = p; DispatchQueue.main.async { self.onLong?(p) } }
-        if p >= 1 { finishLong(); return }
-        if l.count % 4 == 1, let s = l.develop(side: 1440, wait: false) { onFrame?(Source(texture: s, headroom: 1), pb) }
     }
 
     func shoot(flash: Bool, _ f: @escaping (URL?) -> Void) {
         q.async {
             guard self.ready, self.session.isRunning else { f(nil); return }
             self.done = f
-            // cầm ngang thì ảnh phải ra ngang
-            if let a = self.level?.videoRotationAngleForHorizonLevelCapture, let c = self.photo.connection(with: .video), c.isVideoRotationAngleSupported(a) { c.videoRotationAngle = a }
             let s = self.photo.availablePhotoCodecTypes.contains(.hevc) ? AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc]) : AVCapturePhotoSettings()
             s.photoQualityPrioritization = .quality; s.maxPhotoDimensions = self.photo.maxPhotoDimensions
             // 48MP chỉ là một khung đơn. Chỗ tối thì lấy cỡ nhỏ nhất, iPhone sẽ ghép nhiều khung nên sạch nhiễu hơn hẳn.
@@ -205,7 +129,6 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         var t: CVMetalTexture?
         CVMetalTextureCacheCreateTextureFromImage(nil, cache, pb, nil, .bgra8Unorm, CVPixelBufferGetWidth(pb), CVPixelBufferGetHeight(pb), 0, &t)
         guard let t, let m = CVMetalTextureGetTexture(t) else { return }
-        if let l = long { feed(l, pb, m, t, CMSampleBufferGetPresentationTimeStamp(b).seconds); return }
         onFrame?(Source(texture: m, headroom: 1), pb)
     }
 }
@@ -215,12 +138,10 @@ final class Finder: MTKView, MTKViewDelegate {
     private var r = Renderer(), layer0: Layer?, frame0: (Source, CVPixelBuffer?)?, fresh = false
     private let gate = DispatchSemaphore(value: 2)
     var params = Params()
-    var press: (() -> Void)?                 // nút âm lượng hay nút Điều khiển camera trên thân máy
     init() {
         super.init(frame: .zero, device: GPU.chip); delegate = self; colorPixelFormat = GPU.displayFormat; preferredFramesPerSecond = 60
         clearColor = MTLClearColor(red: 0.063, green: 0.049, blue: 0.043, alpha: 1); isPaused = true; enableSetNeedsDisplay = false
         (layer as? CAMetalLayer)?.colorspace = Photo.p3
-        if #available(iOS 17.2, *) { addInteraction(AVCaptureEventInteraction { [weak self] e in if e.phase == .ended { self?.press?() } }) }
     }
     required init(coder: NSCoder) { fatalError() }
     func show(_ s: Source, _ b: CVPixelBuffer?) { frame0 = (s, b); fresh = true; if isPaused { isPaused = false } }
@@ -271,22 +192,17 @@ struct CameraScreen: View {
     @State private var zoom: CGFloat = 1
     @AppStorage("hengio") private var delay = 0      // chụp sau mấy giây
     @AppStorage("chandung") private var portrait = false
-    @AppStorage("phoilau") private var long = 0      // phơi sáng mấy giây, 0 = chụp thường
-    @State private var exposed: Double?              // đang phơi: phần đã xong
     @State private var canDepth = false
-    @AppStorage("lientiep") private var burst = false      // chụp xong ở lại máy ảnh, ảnh tự lưu
-    @Environment(Editor.self) private var m
     @State private var left = 0
     @State private var waiting: Task<Void, Never>?
-    @State private var fading: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 round("xmark", "Đóng") { waiting?.cancel(); shooter.stop(); done(nil, cam, false) }
                 if canDepth {
-                    round("person.and.background.dotted", "Chân dung") { if long > 0 { portrait = true; long = 0; shooter.setLong(false) } else { portrait.toggle() }; shooter.setPortrait(portrait); note = tr(portrait ? "Chân dung: xóa phông" : "Tắt chân dung"); fade() }
-                        .foregroundStyle(portrait && long == 0 ? Theme.sun : Theme.ink).accessibilityValue(tr(portrait && long == 0 ? "Bật" : "Tắt"))
+                    round("person.and.background.dotted", "Chân dung") { portrait.toggle(); shooter.setPortrait(portrait); note = tr(portrait ? "Chân dung: xóa phông" : "Tắt chân dung"); fade() }
+                        .foregroundStyle(portrait ? Theme.sun : Theme.ink).accessibilityValue(tr(portrait ? "Bật" : "Tắt"))
                 } else { Color.clear.frame(width: 46, height: 46) }
                 Spacer(); Text(Catalog.cam(cam)?.title ?? "").font(.system(size: 17, weight: .semibold)); Spacer()
                 Button { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0; Haptic.tick(); note = delay == 0 ? tr("Tắt hẹn giờ") : tr("Hẹn giờ %ld giây", delay); fade() } label: {
@@ -301,9 +217,7 @@ struct CameraScreen: View {
                     if let mark { Circle().stroke(Theme.sun, lineWidth: 1.5).frame(width: 74, height: 74).position(mark).transition(.opacity) }
                     if let note { Text(note).font(.system(size: 16, weight: .semibold)).monospacedDigit().padding(.horizontal, 15).padding(.vertical, 8).background(.black.opacity(0.6), in: Capsule()).frame(maxHeight: .infinity, alignment: .top).padding(.top, 14) }
                     if left > 0 { Text("\(left)").font(.system(size: 110, weight: .semibold, design: .rounded)).monospacedDigit().shadow(color: .black.opacity(0.5), radius: 12).contentTransition(.numericText()).allowsHitTesting(false) }
-                    if stops.count > 1 && exposed == nil { zoomBar.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10) }
-                    longButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(.leading, 10).padding(.bottom, 10).opacity(exposed == nil ? 1 : 0)
-                    burstButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(.trailing, 10).padding(.bottom, 10).opacity(exposed == nil ? 1 : 0)
+                    if stops.count > 1 { zoomBar.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10) }
                     if blink { Color.black }
                     if denied { VStack(spacing: 12) { Text("Nắng Film chưa được dùng máy ảnh.").font(.system(size: 16, weight: .medium)); Button("Mở Cài đặt") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }.buttonStyle(.borderedProminent) } }
                 }.contentShape(Rectangle())
@@ -317,7 +231,7 @@ struct CameraScreen: View {
                 .simultaneousGesture(MagnifyGesture().onChanged { v in if !pinching { pinching = true; shooter.zoomBegan() }; shooter.zoom(v.magnification) }.onEnded { _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { pinching = false; note = nil } })
                 .simultaneousGesture(SpatialTapGesture().onEnded { t in
                     let w = min(g.size.width, g.size.height * 0.75), h = w / 0.75, x = (t.location.x - (g.size.width - w) / 2) / w, y = (t.location.y - (g.size.height - h) / 2) / h
-                    if (0...1).contains(x) && (0...1).contains(y) { shooter.focus(CGPoint(x: x, y: y)); if bias != 0 { bias = 0; shooter.bias(0) }; Haptic.tick(); mark = t.location; Task { try? await Task.sleep(for: .seconds(0.9)); withAnimation { mark = nil } } }
+                    if (0...1).contains(x) && (0...1).contains(y) { shooter.focus(CGPoint(x: x, y: y)); Haptic.tick(); mark = t.location; Task { try? await Task.sleep(for: .seconds(0.9)); withAnimation { mark = nil } } }
                 })
             }
             ScrollViewReader { sv in
@@ -325,26 +239,22 @@ struct CameraScreen: View {
                     .onChange(of: cam) { _, v in withAnimation(.snappy) { sv.scrollTo(v, anchor: .center) } }
             }.frame(height: 36).padding(.vertical, 12)
             HStack {
-                if burst && (m.lastShot != nil || m.rolling > 0) { lastButton } else { round("photo.on.rectangle", "Mở thư viện ảnh") { waiting?.cancel(); shooter.stop(); library() } }; Spacer()
-                Button { press() } label: {
-                    RoundedRectangle(cornerRadius: exposed == nil ? 33 : 7).fill(Theme.sun).frame(width: exposed == nil ? 66 : 28, height: exposed == nil ? 66 : 28).frame(width: 66, height: 66).padding(5)
-                        .overlay { Circle().stroke(Theme.ink.opacity(exposed == nil ? 1 : 0.25), lineWidth: 4); if let exposed { Circle().trim(from: 0, to: exposed).stroke(Theme.sun, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 0.1), value: exposed) } }
-                        .opacity(busy && exposed == nil ? 0.5 : 1).contentShape(Circle())
-                }.disabled(busy && exposed == nil || denied).accessibilityLabel(tr(exposed == nil ? "Chụp" : "Dừng phơi sáng"))
-                Spacer(); round("arrow.triangle.2.circlepath.camera", "Đổi máy trước, sau") { bias = 0; shooter.swap() }
+                round("photo.on.rectangle", "Mở thư viện ảnh") { waiting?.cancel(); shooter.stop(); library() }; Spacer()
+                Button { press() } label: { Circle().fill(Theme.sun).frame(width: 66, height: 66).padding(5).overlay { Circle().stroke(Theme.ink, lineWidth: 4) }.opacity(busy ? 0.5 : 1) }.disabled(busy || denied).accessibilityLabel("Chụp")
+                Spacer(); round("arrow.triangle.2.circlepath.camera", "Đổi máy trước, sau") { shooter.swap() }
             }.padding(.horizontal, 34).padding(.bottom, 14)
         }
         .foregroundStyle(Theme.ink).tint(Theme.sun).background(Theme.bg.ignoresSafeArea())
         .onAppear {
-            pick(start); let v = finder; v.press = { press() }
+            pick(start); let v = finder
             shooter.onFrame = { s, b in let f = Frame(s: s, b: b); DispatchQueue.main.async { v.show(f.s, f.b) } }
-            shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait && long == 0); shooter.setLong(long > 0); shooter.onLong = { if exposed != nil { exposed = $0 } }; shooter.onZoom = { zoom = $0; note = String(format: "%.1fx", $0); if !pinching { fade() } }
+            shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait); shooter.onZoom = { zoom = $0; note = String(format: "%.1fx", $0); if !pinching { fade() } }
             #if DEBUG
-            if let s = Demo.source { stops = [0.5, 1, 2, 5]; canDepth = true; Task { while !Task.isCancelled { v.show(s, nil); try? await Task.sleep(for: .milliseconds(250)) } }; return }
+            if let s = Demo.source { stops = [0.5, 1, 2, 5]; canDepth = true; Task { while !Task.isCancelled { v.show(s, nil); try? await Task.sleep(for: .milliseconds(33)) } }; return }
             #endif
             shooter.start { ok in DispatchQueue.main.async { denied = !ok } }
         }
-        .onDisappear { waiting?.cancel(); shooter.close(); finder.press = nil }
+        .onDisappear { waiting?.cancel(); shooter.stop() }
         .onChange(of: phase) { _, p in if p == .active { shooter.start { _ in } } else if p == .background { shooter.stop() } }
     }
     private struct Frame: @unchecked Sendable { let s: Source, b: CVPixelBuffer }
@@ -356,7 +266,7 @@ struct CameraScreen: View {
     private func step(_ d: Int) {
         let L = Catalog.cams, i = L.firstIndex { $0.id == cam } ?? 0; pick(L[(i + d + L.count) % L.count].id); Haptic.tap(); note = Catalog.cam(cam)?.title; fade()
     }
-    private func fade() { fading?.cancel(); fading = Task { try? await Task.sleep(for: .seconds(0.8)); if !Task.isCancelled { note = nil } } }
+    private func fade() { Task { try? await Task.sleep(for: .seconds(0.8)); note = nil } }
     private var zoomBar: some View {
         let near = stops.last { $0 <= zoom + 0.02 } ?? stops[0]
         return HStack(spacing: 4) {
@@ -371,8 +281,6 @@ struct CameraScreen: View {
     }
     /// Bấm chụp: có hẹn giờ thì đếm ngược, bấm lần nữa để thôi.
     private func press() {
-        if exposed != nil { shooter.endLong(); Haptic.tap(); return }
-        if busy || denied { return }
         if left > 0 { waiting?.cancel(); left = 0; Haptic.tick(); return }
         if delay == 0 { snap(); return }
         left = delay
@@ -381,49 +289,8 @@ struct CameraScreen: View {
             snap()
         }
     }
-    /// Tấm chụp gần nhất, chạm để mở ra chỉnh.
-    private var lastButton: some View {
-        Button { guard m.lastShot != nil else { return }; Haptic.tick(); waiting?.cancel(); shooter.stop(); done(nil, cam, false); m.openLast() } label: {
-            ZStack {
-                if let l = m.lastShot { Image(uiImage: l.thumb).resizable().scaledToFill().frame(width: 46, height: 46).clipShape(RoundedRectangle(cornerRadius: 11)).overlay { RoundedRectangle(cornerRadius: 11).stroke(Theme.ink.opacity(0.7), lineWidth: 1.5) } } else { RoundedRectangle(cornerRadius: 11).fill(Theme.up.opacity(0.6)) }
-                if m.rolling > 0 { ProgressView().tint(Theme.ink).frame(width: 46, height: 46).background(.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 11)) }
-            }.frame(width: 46, height: 46).contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(m.lastShot == nil).accessibilityLabel("Mở ảnh vừa chụp").accessibilityValue(m.rolling > 0 ? tr("Đang tráng ảnh…") : "")
-    }
-    private var burstButton: some View {
-        Button {
-            Haptic.tick()
-            if burst { burst = false; note = tr("Chụp xong mở ảnh để chỉnh"); fade(); return }
-            Task {
-                let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-                if ok == .authorized || ok == .limited { burst = true; note = tr("Chụp liên tiếp, ảnh tự lưu vào Ảnh") } else { note = tr("Cần cho phép lưu vào Ảnh trong Cài đặt") }; fade()
-            }
-        } label: {
-            Image(systemName: burst ? "square.stack.fill" : "square.stack").font(.system(size: 16, weight: .medium)).frame(width: 38, height: 38).background(.black.opacity(0.45), in: Circle()).foregroundStyle(burst ? Theme.sun : Theme.ink).frame(width: 44, height: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("Chụp liên tiếp").accessibilityValue(tr(burst ? "Bật" : "Tắt"))
-    }
-    /// Có ảnh rồi: mở ra chỉnh, hoặc ở lại chụp tiếp.
-    private func took(_ u: URL, _ depth: Bool) {
-        let ok = PHPhotoLibrary.authorizationStatus(for: .addOnly)      // quyền có thể bị tắt sau này: khi đó mở ảnh ra như thường
-        if burst && (ok == .authorized || ok == .limited) { m.develop(u, camera: cam, portrait: depth) } else { shooter.stop(); done(u, cam, depth) }
-    }
-    /// Phơi sáng: chạm để đổi 3, 8, 20 giây rồi tắt.
-    private var longButton: some View {
-        Button {
-            long = long == 0 ? 3 : long == 3 ? 8 : long == 8 ? 20 : 0; Haptic.tick(); shooter.setLong(long > 0); shooter.setPortrait(portrait && long == 0)
-            note = long == 0 ? tr("Tắt phơi sáng") : tr("Phơi sáng %ld giây, giữ chắc tay", long); fade()
-        } label: {
-            HStack(spacing: 3) { Image(systemName: "timelapse").font(.system(size: 16, weight: .medium)); if long > 0 { Text("\(long)s").font(.system(size: 13, weight: .semibold)).monospacedDigit() } }
-                .frame(minWidth: 38, minHeight: 38).padding(.horizontal, long > 0 ? 8 : 0).background(.black.opacity(0.45), in: Capsule()).foregroundStyle(long > 0 ? Theme.sun : Theme.ink).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("Phơi sáng dài").accessibilityValue(long == 0 ? tr("Tắt") : tr("%ld giây", long))
-    }
     private func snap() {
-        if long > 0 {
-            busy = true; Haptic.done(); exposed = 0
-            shooter.expose(Double(long)) { u in DispatchQueue.main.async { busy = false; exposed = nil; if let u { Haptic.done(); took(u, false) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
-            return
-        }
         busy = true; Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false }
-        shooter.shoot(flash: flash) { u in DispatchQueue.main.async { busy = false; if let u { took(u, portrait && canDepth) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
+        shooter.shoot(flash: flash) { u in DispatchQueue.main.async { busy = false; if let u { shooter.stop(); done(u, cam, portrait && canDepth) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
     }
 }

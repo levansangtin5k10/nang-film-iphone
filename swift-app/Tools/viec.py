@@ -29,7 +29,7 @@ for f in sorted(os.listdir(a)):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6)})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo1.png', 'cam': 'nang', 'auto': True, 'p': {'dust': 0, 'bo': .6, 'date': False}, 'matte': f'{o}/{n}_matte.png'})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
-for i in (0, 7, 8, 2, 1, 3, 4, 5, 6, 9, 10):
+for i in (0,):
     # từng ống kính của mục Xóa phông
     for n in ('danglong0', 'pho0', 'neon0', 'cho0', 'danglong1', 'caphe0', 'chandung0', 'xe1', 'treem0'):
         if os.path.exists(f'{a}/{n}.jpg'): J.append({'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ong{i}.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.75, bl=i)})
@@ -71,5 +71,5 @@ mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = sorted((j for j in J if mo(j) == (sys.argv[3] == 'mo')), key=lambda j: '_F' not in j['out'])     # phần xóa phông dựng trước để xem sớm
 if os.environ.get('NHANH'):     # bộ rút gọn cho máy Intel
     it = ('caphe0', 'caphe1', 'danglong0', 'danglong1', 'cuoi0', 'cuoi1', 'xe1', 'chandung20', 'chandung21', 'pho0', 'treem0', 'cho0', 'doan0', 'selfie0', 'xedap0', 'xedap1', 'cheo0', 'cheo1', 'ngoi0', 'ngoi1', 'tocxoan0', 'tocxoan1', 'hangrao0', 'hangrao1')
-    J = [j for j in J if '/gan' in j['out'] or (os.path.basename(j['in']).split('.')[0] in it and any(j['out'].endswith(f'_{k}.png') for k in ('mo0', 'mo1', 'mozoom', 'motd', 'ong0', 'ong8', 'ong9')))]
+    J = [j for j in J if '/gan' in j['out'] or (os.path.basename(j['in']).split('.')[0] in it and any(j['out'].endswith(f'_{k}.png') for k in ('mo0', 'mo1', 'mozoom', 'motd', 'ong0')))]
 json.dump(J, sys.stdout)

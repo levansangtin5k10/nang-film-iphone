@@ -12,10 +12,6 @@ struct Scene {
     var hasPerson = false
     var thumb: [UInt8] = [], tw = 0, th = 0 // RGBA sRGB, cạnh dài 320
     var square: [UInt8] = []               // 96x96 sRGB để đo sáng
-    var tags: [String: Float] = [:]        // cảnh trong ảnh theo bộ nhận dạng có sẵn của máy (trong nhà, hoàng hôn...), rỗng nếu máy không nhận được
-    func has(_ t: String...) -> Float { t.map { tags[$0] ?? 0 }.max() ?? 0 }
-    /// Trong nhà tới mức nào, 0 đến 1.
-    var indoor: Double { Double(max(0, min(1, (has("interior_room", "interior_shop", "restaurant", "bar", "chandelier", "candle", "lamp") - max(has("sunset_sunrise"), has("outdoor", "sky", "night_sky") * 0.8)) * 2.5))) }
 
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
         if mask.isEmpty || x < 0 || y < 0 || x > 1 || y > 1 { return 0 }
@@ -42,7 +38,6 @@ struct Scene {
         let seg = VNGeneratePersonSegmentationRequest(); seg.qualityLevel = .accurate; seg.outputPixelFormat = kCVPixelFormatType_OneComponent8
         let fl = VNDetectFaceLandmarksRequest(), H = VNImageRequestHandler(cgImage: img, options: [:])
         try? H.perform([seg]); try? H.perform([fl])
-        let kind = VNClassifyImageRequest(); try? H.perform([kind]); for o in kind.results ?? [] where o.confidence > 0.05 { s.tags[o.identifier] = o.confidence }
         if let pb = seg.results?.first?.pixelBuffer {
             CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
             let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb), rb = CVPixelBufferGetBytesPerRow(pb), d = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self)
@@ -153,30 +148,9 @@ enum Auto {
         R.sh = lim(dark / T * 0.55 + (face && med(sk, 0.15) < 0.38 ? 0.18 : 0) + (S < 0.14 ? 0.18 : 0), 0, 0.62)
         R.con = lim((0.8 - (hi - lo)) * 0.7 + 0.08, 0, 0.35)
         R.aw = lim(w + 0.05, face ? -0.3 : -0.08, face ? 0.3 : 0.1)
-        if deepSkin(s) { R.aw = max(R.aw, -0.05) }     // da rất sẫm gần như xám: khăn áo màu cam dễ bị nhầm là ánh vàng, kéo lạnh đi thì da ngả xanh
-        // đèn vàng: gỡ bớt lớp cam cho tường và da về gần tự nhiên, vẫn chừa lại chút ấm của căn phòng
-        // ánh nến thì ngược lại: màu ấm chính là cái đẹp của ảnh, chỉ gỡ khoảng bốn phần mười
-        let glow = lamp(s), flame = Double(max(0, s.has("candle") - s.has("lamp", "chandelier")))
-        if glow > 0.55 { R.aw = max(-1, min(R.aw, 0) - Float((glow - 0.55) * 1.2)) * Float(1 - 0.65 * flame); ti = min(ti, 0.05) }
         R.warm = Catalog.cam(R.cam)?.s.warm.map { R.aw + $0 } ?? R.aw
         R.tint = lim(ti, -0.2, face ? 0.4 : 0.2); R.sat = lim(0.16 - cm * 0.75, -0.16, 0.12)
         R.pop = s.hasPerson && Double(pp.count) < T * 0.72 ? 0.35 : 0
-    }
-
-    /// Ánh đèn vàng trong nhà: ảnh ngả cam bao nhiêu khẩu so với đèn trắng. Hoàng hôn, nắng chiều và phố đêm trả về 0, vì màu ấm ở đó là của cảnh.
-    /// Đo ở những chỗ sáng (tường, trần, khăn bàn) và bỏ phần người, vì da và áo cam không nói lên màu đèn.
-    static func lamp(_ s: Scene) -> Double {
-        let N = 96, d = s.square; if d.count < N * N * 4 { return 0 }
-        let inside = s.indoor; if inside <= 0 { return 0 }
-        var e = [0.0, 0, 0], n = 0
-        for i in 0..<N * N {
-            if s.hasPerson && s.mask[(i / N) * 256 / N * 256 + (i % N) * 256 / N] > 0.3 { continue }
-            let c = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map { Double($0) / 255 }, m = c.max()!
-            if m > 0.985 || m < 0.06 { continue }     // bóng đèn cháy trắng không còn màu
-            for k in 0..<3 { e[k] += pow(c[k], 11) }; n += 1
-        }
-        if n < N * N / 8 || e[2] <= 0 { return 0 }
-        return max(0, min(2.4, log2(e[0] / e[2]) / 5)) * inside
     }
 
     /// Ảnh vốn sáng (tường trắng, bàn trắng, tuyết) chứ không phải bị cháy: nền rất sáng nhưng vẫn có chỗ tối thật. 0 đến 1.
@@ -279,7 +253,6 @@ enum Auto {
         }
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0, body = s.mask.isEmpty ? 0 : Double(s.mask.reduce(0) { $0 + ($1 > 0.6 ? 1 : 0) }) / Double(s.mask.count)
         if s.hasPerson && (big > 0.1 || body > 0.16) && Y > 0.16 { return .person }
-        if lamp(s) > 0.55 { return .indoor }      // phòng ánh đèn vàng, đừng nhầm với hoàng hôn
         high.sort(); let above = high[high.count / 2], open = Double(high.filter { $0 > 0.5 }.count) / Double(high.count)
         // đất tối đen nhưng trời còn sáng và nắng còn vàng: mặt trời sắp lặn, chưa phải đêm
         if Y < 0.27 && dark > 0.35 && lit < 0.13 { return above > 0.2 && warm / max(0.01, lit) > 0.13 ? .golden : .night }
@@ -314,12 +287,12 @@ enum Auto {
     /// Những kiểu film hợp với từng loại ảnh, hợp nhất đứng đầu: (film, độ đậm, chất âm bản).
     static func recipes(_ m: Mood, warm: Bool = false) -> [(look: String, amt: Float, neg: Float)] {
         switch m {
-        // mỗi kiểu một tính cách khác hẳn nhau, để bấm lần nữa là thấy ảnh đổi thật: nắng ấm, xanh két và cam, trong mát, dịu kiểu phim, đen trắng
+        // mỗi kiểu một tính cách khác hẳn nhau, để bấm lần nữa là thấy ảnh đổi thật: nắng ấm, xanh két và cam, dịu kiểu phim, đen trắng
         case .night: [("demngoc", 0.85, 0.3), ("nangtat", 0.8, 0.3), ("dem800", 0.7, 0.3), ("bac", 0.9, 0.3)]
         case .golden: [("chieu", 0.95, 0.4), ("nangtat", 0.85, 0.35), ("hophach", 0.7, 0.4), ("bac", 0.9, 0.35)]
-        case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.65, 0.3), ("xanh200", 0.85, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
-        case .person: [("chieu", 0.7, 0.3), ("nangtat", 0.6, 0.3), ("xanh200", 0.85, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]
-        case .sky: [("vang200", 0.85, 0.35), ("nangtat", 0.75, 0.35), ("xanh200", 0.9, 0.35), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
+        case .person where warm: [("chandung", 0.9, 0.25), ("nangtat", 0.65, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
+        case .person: [("chieu", 0.7, 0.3), ("nangtat", 0.6, 0.3), ("phimtruong", 0.75, 0.3), ("bac", 0.9, 0.3)]
+        case .sky: [("vang200", 0.85, 0.35), ("nangtat", 0.75, 0.35), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
         case .green: [("rungngoc", 0.7, 0.35), ("chieu", 0.8, 0.4), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
         case .indoor where warm: [("dienanh50", 0.85, 0.3), ("nangtat", 0.65, 0.3), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
         case .indoor: [("chieu", 0.75, 0.35), ("nangtat", 0.65, 0.3), ("phimtruong", 0.8, 0.35), ("bac", 0.9, 0.35)]
@@ -328,24 +301,12 @@ enum Auto {
         }
     }
 
-    /// Có khuôn mặt da rất sẫm đủ lớn trong ảnh.
-    private static func deepSkin(_ s: Scene) -> Bool {
-        let O = s.thumb
-        return s.hasPerson && s.faces.contains { f in f.box.height > 0.08 && (face(f.box, s.tw, s.th) { i in (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }).map { $0.L < 38 } ?? false }
-    }
-
     private static func choices(_ s: Scene, _ m: Mood) -> [(look: String, amt: Float, neg: Float)] {
-        let L = recipes(m, warm: cast(s) > 0.11)
+        let L = recipes(m, warm: cast(s) > 0.11), O = s.thumb
         // da rất sẫm nằm trong vùng tối của film: màu nhuộm bóng xanh két sẽ làm da ngả xanh, nên đổi sang màu nắng vàng
-        let deep = deepSkin(s)
+        let deep = s.hasPerson && s.faces.contains { f in f.box.height > 0.08 && (face(f.box, s.tw, s.th) { i in (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }).map { $0.L < 38 } ?? false }
         // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu ảnh in cũ, da nâu ấm
-        if !deep { return L }
-        let swap: [String: (look: String, amt: Float)] = ["nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("hn88", 0.65)]
-        // màu thay thế đã có sẵn trong danh sách thì dùng màu nắng nhẹ, để lần bấm nào cũng ra kiểu khác
-        return L.map { r in
-            guard let q = swap[r.look] else { return r }
-            return L.contains { $0.look == q.look } ? (look: "ngay200", amt: 0.75, neg: r.neg) : (look: q.look, amt: q.amt, neg: r.neg)
-        }
+        return deep ? L.map { $0.look == "nangtat" ? (look: "vang200", amt: Float(0.75), neg: $0.neg) : $0.look == "phimtruong" ? (look: "hn88", amt: Float(0.65), neg: $0.neg) : $0 } : L
     }
 
     /// Các màu film hợp với ảnh này, hợp nhất đứng đầu.
@@ -369,7 +330,7 @@ enum Auto {
         // thân máy sạch: chỉ giữ quầng sáng và hạt mịn, bỏ bụi, viền màu, đèn chớp
         p.ana = 0.35; p.dust = 0; p.fringe = 0; p.flash = 0; p.fe = 0; p.pr = 0; p.fd = 0; p.push = 0; p.deep = 0; p.leak = 0; p.lks = 0
         p.grain = min(0.2, p.grain); p.gz = 0.22; p.vig = min(0.24, p.vig); p.hal = max(0.12, min(0.35, p.hal)); p.bm = m == .golden ? 0.32 : m == .night ? 0.16 : 0.1
-        p.shp = p.bo > 0.005 ? 0.1 : 0.15; p.dh = 0; p.rex = 0; p.rwm = 0; p.rsat = 0; p.rr = 0
+        p.shp = 0.26; p.dh = 0; p.rex = 0; p.rwm = 0; p.rsat = 0; p.rr = 0
         let y = s.square.isEmpty ? [] : stride(from: 0, to: s.square.count, by: 4).map { 0.2126 * Double(s.square[$0]) + 0.7152 * Double(s.square[$0 + 1]) + 0.0722 * Double(s.square[$0 + 2]) }.sorted()
         if !y.isEmpty { let range = (y[y.count * 97 / 100] - y[y.count * 3 / 100]) / 255; if range < 0.62 { p.dh = Float(min(0.3, (0.62 - range) * 0.9)) } }     // ảnh bệt, có sương thì làm trong
         // nắng ngược hắt vào ống kính: cả chỗ tối nhất cũng xám. Gỡ lớp màn đó để mặt và tóc có lại chiều sâu.
@@ -384,8 +345,7 @@ enum Auto {
         if s.hasPerson && big > 0.05 { faces(&p, src, rd); skin(&p, src, rd) } else {
             // dựng thử, đo rồi chỉnh tiếp cho tới khi độ sáng và độ đậm màu vừa mắt
             let bright = y.map { $0 / 255 }, own = bright.isEmpty ? 0 : bright.reduce(0, +) / Double(bright.count)
-            let room = m == .indoor && lamp(s) > 0.55     // phòng ánh đèn vẫn phải là buổi tối, không kéo sáng như ban ngày
-            let goal = m == .night ? 0.27 : room ? 0.33 : m == .golden ? 0.42 : 0.46 + keyed(bright) * max(0, min(0.24, own * 0.94 - 0.46))      // nền trắng thì giữ trắng, không kéo về xám
+            let goal = m == .night ? 0.27 : m == .golden ? 0.42 : 0.46 + keyed(bright) * max(0, min(0.24, own * 0.94 - 0.46))      // nền trắng thì giữ trắng, không kéo về xám
             for _ in 0..<2 {
                 var q = p; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.bo = 0
                 guard let t = rd.still(src, q, maxSide: 360, flat: true) else { break }
@@ -393,7 +353,7 @@ enum Auto {
                 for i in stride(from: 0, to: f.w * f.h * 4, by: 12) { let r = Double(f.px[i]), g = Double(f.px[i + 1]), b = Double(f.px[i + 2]), l = 0.2126 * r + 0.7152 * g + 0.0722 * b; Y += l; C += max(r, g, b) - min(r, g, b); if l > 0.93 { W += 1 }; n += 1 }
                 Y /= n; C /= n; W /= n
                 let e = m == .golden && Y > goal ? min(0, st(0.56, Y)) : st(goal, Y);     // hoàng hôn rực thì giữ nguyên độ rực
-                p.exp = lim(Double(p.exp) + max(-0.22, min(0.25, e * 0.45)), -0.55, m == .night ? 0.4 : room ? 0.3 : 0.6)
+                p.exp = lim(Double(p.exp) + max(-0.22, min(0.25, e * 0.45)), -0.55, m == .night ? 0.4 : 0.6)
                 if W > 0.03 { p.hi = max(-0.6, p.hi - Float(min(0.2, W * 1.5))) }
                 let rich = m == .golden ? 0.46 : 0.3
                 if C > rich { p.sat = max(-0.3, p.sat - Float(C - rich)) } else if C < 0.12 && m != .grey { p.sat = min(0.2, p.sat + Float(0.12 - C)) }

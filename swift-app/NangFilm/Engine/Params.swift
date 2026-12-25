@@ -25,7 +25,6 @@ struct Params: Codable, Equatable {
     var bl = 0                   // ống kính, xem Lens
     // cắt
     var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
-    var fr: Float = 0            // tỉ lệ ngang trên cao khi cắt tự do, chỉ dùng khi ratio là Ratio.free
     // từng màu, đường cong, tông màu
     var qs = [Float](repeating: 0, count: 8), qk = [Float](repeating: 0, count: 8), ql = [Float](repeating: 0, count: 8)
     var sk: Float = 0            // máy tự hạ độ đậm cam của da cho hợp với màu film, không hiện ở thẻ Màu
@@ -63,10 +62,7 @@ func tr(_ s: String) -> String { Bundle.main.localizedString(forKey: s, value: s
 func tr(_ s: String, _ a: CVarArg...) -> String { String(format: tr(s), arguments: a) }
 
 enum Ratio {
-    static let all: [(name: String, value: Float)] = [("Gốc", 0), ("1:1", 1), ("4:5", 0.8), ("3:4", 0.75), ("2:3", 2.0 / 3), ("9:16", 0.5625), ("16:9", 16.0 / 9), ("3:2", 1.5), ("Tự do", 0)]
-    static let free = 8
-    static let order = [0, free] + Array(1..<free)       // thứ tự nút; số của từng tỉ lệ thì giữ nguyên để đọc được bài cũ
-    static func value(_ p: Params) -> CGFloat { p.ratio == free ? CGFloat(p.fr) : all.indices.contains(p.ratio) ? CGFloat(all[p.ratio].value) : 0 }
+    static let all: [(name: String, value: Float)] = [("Gốc", 0), ("1:1", 1), ("4:5", 0.8), ("3:4", 0.75), ("2:3", 2.0 / 3), ("9:16", 0.5625), ("16:9", 16.0 / 9), ("3:2", 1.5)]
 }
 
 struct Look: Decodable, Identifiable {
@@ -117,7 +113,7 @@ extension Params {
         cam = c.id; look = s.look
         amt = s.amt ?? amt; grain = s.grain ?? grain; vig = s.vig ?? vig; hal = s.hal ?? hal; ana = s.ana ?? ana
         dust = s.dust ?? dust; fringe = s.fringe ?? fringe; flash = s.flash ?? flash; lks = s.lks ?? lks
-        shp = max(s.shp ?? d.shp, 0.13); neg = s.neg ?? 0; even = s.even ?? 0; gz = s.gz ?? 0.25
+        shp = max(s.shp ?? d.shp, 0.22); neg = s.neg ?? 0; even = s.even ?? 0; gz = s.gz ?? 0.25
         // máy lạnh như CCD cộng thêm độ lạnh vào cân trắng tự động
         warm = s.warm.map { aw + $0 } ?? aw
         date = s.date ?? false; ds = s.ds ?? ds; frame = s.frame ?? 0
