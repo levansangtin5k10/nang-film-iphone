@@ -12,3 +12,4 @@ ios/App/build/
 ios/DerivedData/
 .DS_Store
 swift-app/NangFilm/Resources/XaGan.mlpackage/
+__pycache__/

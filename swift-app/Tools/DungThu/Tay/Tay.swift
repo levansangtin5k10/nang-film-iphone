@@ -17,13 +17,13 @@ final class Tay: XCTestCase {
         let u = URL(fileURLWithPath: "\(out)/\(bai)_\(step)\(t).png")
         do { try XCUIScreen.main.screenshot().pngRepresentation.write(to: u) } catch { print("TAY LOI ghi", error) }
     }
-    private func note(_ s: String) { print("TAY", bai, s) }
+    private func note(_ s: String) { print("TAY", bai, s); if s.hasPrefix("LOI") { XCTFail(s) } }     // có lỗi thì bài phải báo hỏng, không lẫn với bài đạt
 
     /// App rảnh khi nút Lưu bấm được.
     private func idle(_ seconds: Double = 150) {
-        let b = app.buttons["Lưu"], end = Date().addingTimeInterval(seconds)
+        let b = app.buttons["Lưu"], from = Date(), end = from.addingTimeInterval(seconds)
         while Date() < end { if b.exists && b.isEnabled { break }; usleep(300_000) }
-        if Date() >= end { note("LOI: chờ quá \(Int(seconds)) giây") }
+        if Date() >= end { note("LOI: chờ quá \(Int(seconds)) giây") } else if Date().timeIntervalSince(from) > 20 { note("chờ \(Int(Date().timeIntervalSince(from))) giây") }
         usleep(900_000)
     }
     private func press(_ label: String) {
@@ -79,9 +79,18 @@ final class Tay: XCTestCase {
     /// Mở ảnh qua đúng bảng chọn ảnh của iPhone.
     func test1ThuVien() {
         bai = "0thuvien"; step = 0; start(nil); shot("anhmau")
-        press("Mở ảnh"); sleep(5); shot("bangchon")
-        let img = app.scrollViews.images.firstMatch.exists ? app.scrollViews.images.firstMatch : app.images.matching(NSPredicate(format: "label CONTAINS 'hoto' OR label CONTAINS 'nh,'")).firstMatch
-        if img.waitForExistence(timeout: 10) { img.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3); idle() } else { note("LOI: không thấy ảnh trong bảng chọn") }
+        press("Mở ảnh"); sleep(5)
+        // bảng chọn ảnh của máy giả lập có khi tải rất lâu: chờ tới 4 phút, chạm ảnh tới khi bảng đóng lại thật
+        let loading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đang tải' OR label BEGINSWITH 'Loading'")).firstMatch
+        let from = Date(); while loading.exists && Date().timeIntervalSince(from) < 240 { sleep(2) }
+        shot("bangchon"); note("bảng chọn ảnh \(Int(Date().timeIntervalSince(from))) giây")
+        let open = app.buttons["Mở ảnh"].firstMatch
+        for _ in 0..<3 where !(open.exists && open.isHittable) {
+            let img = app.scrollViews.images.firstMatch.exists ? app.scrollViews.images.firstMatch : app.images.matching(NSPredicate(format: "label CONTAINS 'hoto' OR label CONTAINS 'nh,'")).firstMatch
+            if img.waitForExistence(timeout: 15) { img.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            sleep(8)
+        }
+        if open.exists && open.isHittable { idle() } else { note("LOI: chưa chọn được ảnh, bảng chọn vẫn mở") }
         let c = app.buttons["Bắt đầu"]; if c.waitForExistence(timeout: 3) { c.tap() }
         shot("damo")
     }
