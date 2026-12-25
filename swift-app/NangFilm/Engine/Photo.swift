@@ -3,6 +3,9 @@ import CoreImage
 import Foundation
 import ImageIO
 import Metal
+#if os(iOS)
+import os
+#endif
 import UniformTypeIdentifiers
 
 enum PhotoError: LocalizedError {
@@ -97,11 +100,22 @@ enum Photo {
         (s.scene, s.maskTexture) = Scene.read(cg, gpu: GPU.shared); s.heal = Heal.make(s.texture, s.scene.faces)
     }
 
+    /// Số triệu điểm ảnh còn dựng được với bộ nhớ đang trống. iOS tắt hẳn app khi dùng quá phần được cấp, nên phải hỏi trước.
+    /// Lúc lưu có khoảng năm lớp ảnh 16 bit (8 byte mỗi điểm) nằm cùng lúc, chừa lại một phần tư.
+    private static var room: Double {
+        #if os(iOS)
+        let free = Double(os_proc_available_memory())
+        return free > 0 ? max(12, free * 0.75 / 40e6) : .infinity       // 0 là máy không cho biết (máy giả lập)
+        #else
+        return .infinity
+        #endif
+    }
+
     /// Ảnh đủ độ phân giải để lưu. Máy ít bộ nhớ thì giới hạn lại.
-    static func full(of s: Source, crop: Bool) throws -> Source {
+    static func full(of s: Source, crop: Bool, cap: Double = .infinity) throws -> Source {
         guard let url = s.url else { return s }
         let gb = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824
-        let mp: Double = gb > 7 ? (crop ? 32 : 48) : gb > 5 ? 24 : 12
+        let mp = min(gb > 7 ? (crop ? 32 : 48) : gb > 5 ? 24 : 12, cap, room)
         var limit: CGFloat?
         if let q = CGImageSourceCreateWithURL(url as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(q, 0, nil) as? [CFString: Any], let w = p[kCGImagePropertyPixelWidth] as? Double, let h = p[kCGImagePropertyPixelHeight] as? Double {
             if max(w, h) <= Double(previewSide) { return s }
@@ -146,7 +160,12 @@ enum Photo {
 
     /// Dựng ảnh đủ độ phân giải rồi ghi ra file.
     static func export(_ s: Source, _ p: Params, _ format: Format) throws -> (url: URL, w: Int, h: Int) {
-        let f = try full(of: s, crop: !Geometry.identityCrop(p)), r = Renderer()
+        ci.clearCaches()
+        // thiếu bộ nhớ thì lưu nhỏ hơn, còn hơn là mất ảnh
+        do { return try write(s, p, format, cap: .infinity) } catch PhotoError.memory { ci.clearCaches(); return try write(s, p, format, cap: 12) }
+    }
+    private static func write(_ s: Source, _ p: Params, _ format: Format, cap: Double) throws -> (url: URL, w: Int, h: Int) {
+        let f = try full(of: s, crop: !Geometry.identityCrop(p), cap: cap), r = Renderer()
         guard let t = r.still(f, p, maxSide: 16384) else { throw PhotoError.memory }
         r.reset()
         guard var i = ciImage(t) else { throw PhotoError.save }
