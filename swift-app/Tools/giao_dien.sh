@@ -27,7 +27,8 @@ lien)
   # chụp liên tiếp: hai tấm tráng phía sau, ô ảnh gần nhất hiện ở góc
   may to iPhone-17-Pro; LAU=400; sleep 60; shot lien ${E}_SHOOT=1 ${E}_BURST=1; shot mat ${E}_LOOSE=1
   # tắt app khi đang tráng dở, mở lại phải làm nốt
-  CHO=45 shot dut ${E}_SHOOT=1 ${E}_BURST=1; CHO=150 shot lai ${E}_RESUME=1; grep -hE "NF_BURST|NF_LOOSE|NF_RESUME" /tmp/man/*.log ;;
+  xcrun simctl terminate $D com.nangfilm.swift; env ${E}_SHOOT=1 ${E}_BURST=1 xcrun simctl launch --console-pty $D com.nangfilm.swift > /tmp/man/dut.log 2>&1 &
+  for i in $(seq 200); do grep -q "NF_BURST b" /tmp/man/dut.log && break; sleep 1; done; sleep 4; CHO=150 shot lai ${E}_RESUME=1; grep -hE "NF_BURST|NF_LOOSE|NF_RESUME" /tmp/man/*.log ;;
 nhip)
   may to iPhone-17-Pro; sleep 60; CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
 man)

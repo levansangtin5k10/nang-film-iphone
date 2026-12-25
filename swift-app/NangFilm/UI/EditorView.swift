@@ -44,7 +44,7 @@ struct EditorView: View {
             if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { await Demo.settle(m); Demo.source = m.source; shoot = true
                 if ProcessInfo.processInfo.environment["NF_BURST"] != nil, let u = m.source?.url {
                     UserDefaults.standard.set(true, forKey: "lientiep"); for _ in 0..<2 { if let k = try? Editor.keep(u) { m.develop(k, camera: "ky", portrait: false) } }
-                    let t = Date(); for _ in 0..<1200 where m.rolling > 0 { try? await Task.sleep(for: .milliseconds(250)) }
+                    print("NF_BURST bắt đầu"); let t = Date(); for _ in 0..<1200 where m.rolling > 0 { try? await Task.sleep(for: .milliseconds(250)) }
                     print("NF_BURST", m.lastShot == nil || m.rolling > 0 ? "LOI" : "xong", String(format: "%.1f giây", Date().timeIntervalSince(t)), m.toast ?? "")
                 }
                  try? await Task.sleep(for: .seconds(4)); print("NF_SAN") } }
@@ -259,7 +259,7 @@ struct ShareSheet: UIViewControllerRepresentable {
             if e["NF_RESUME"] != nil { print("NF_RESUME chờ", m.rolling); for _ in 0..<480 where m.rolling > 0 { try? await Task.sleep(for: .milliseconds(250)) }; print("NF_RESUME còn", m.rolling, m.lastShot == nil ? "LOI" : "xong") }
             if e["NF_LOOSE"] != nil, let u = m.source?.url, let a = try? Editor.keep(u) {
                 m.open(a, camera: "ky"); await settle(m); if let b = try? Editor.keep(u) { m.open(b) }; await settle(m)      // tấm a chưa lưu, app phải tự lưu
-                for _ in 0..<480 where m.toast == nil { try? await Task.sleep(for: .milliseconds(250)) }; print("NF_LOOSE", m.toast ?? "LOI")
+                for _ in 0..<960 where m.rescued == 0 { try? await Task.sleep(for: .milliseconds(250)) }; print("NF_LOOSE", m.rescued == 1 ? "xong" : "LOI", m.toast ?? "")
             }
             if let v = e["NF_CROP"], let src = m.source {
                 let b = CGRect(x: 0.3, y: 0.1, width: 0.6, height: 0.6)
