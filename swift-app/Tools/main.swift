@@ -37,6 +37,7 @@ for j in list {
             let t1 = sw.measure { if auto || j["scene"] as? Bool == true { Photo.analyse(s) } }
             var p = Params(); if let c = j["cam"] as? String { p.use(camera: Catalog.cam(c)!) }; if let c = j["look"] as? String { p.use(look: Catalog.look(c)) }
             let t2 = sw.measure { if auto { Auto.light(&p, s.scene); Auto.faces(&p, s, Renderer()); Auto.skin(&p, s, Renderer()) } }
+            Matting.dump = (j["out"] as? String).flatMap { $0.hasSuffix("_mo0.png") ? $0.replacingOccurrences(of: "_mo0.png", with: ".vien") : nil }
             if let n = j["beauty"] as? Int { let t = sw.measure { Auto.beauty(&p, s, Renderer(), turn: n) }; print("  tự động", Auto.mood(s.scene), p.look, t) }
             var d = try JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]; for (k, v) in j["p"] as? [String: Any] ?? [:] where d[k] != nil { d[k] = v }
             p = try JSONDecoder().decode(Params.self, from: JSONSerialization.data(withJSONObject: d))

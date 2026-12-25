@@ -7,10 +7,20 @@ import simd
 /// tự chạy về đúng mép vật dù mặt nạ lệch vài điểm. Chỉ giải ở dải viền, mỗi ảnh tính một lần.
 enum Matting {
     static let side: CGFloat = 1200
+    #if os(macOS)
+    static var dump: String?     // công cụ dựng thử: ghi lại ảnh dẫn và mặt nạ thô, để thử viền ngay trên Linux
+    #endif
     struct Result { var coef: [Float16]; var alpha: [UInt8] }     // độ phủ = coef.rgb · màu + coef.a
 
     /// `px`: ảnh RGBA8, `mask`: mặt nạ thô 0...1 cùng cỡ.
     static func refine(_ px: [UInt8], _ mask: [Float], _ w: Int, _ h: Int) -> Result {
+        #if os(macOS)
+        if let d = dump {
+            var b = Data("\(w) \(h)\n".utf8); b.reserveCapacity(w * h * 4 + 16)
+            for i in 0..<w * h { b.append(contentsOf: [px[i * 4], px[i * 4 + 1], px[i * 4 + 2], UInt8(max(0, min(1, mask[i])) * 255)]) }
+            try? b.write(to: URL(fileURLWithPath: d))
+        }
+        #endif
         let n = w * h, r = 2, area: Float = 25, k = Float(max(w, h)) / Float(side)
         // chắc chắn là chủ thể, chắc chắn là phông, còn lại là dải viền phải giải
         let inside = distance(w, h) { mask[$0] <= 0.6 }, outside = distance(w, h) { mask[$0] > 0.3 }
