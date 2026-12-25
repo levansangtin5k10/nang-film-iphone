@@ -175,4 +175,11 @@ final class Tay: XCTestCase {
         // núm tốc độ: chạm nửa trái là nhích một nấc sang số kế tiếp phía trái
         let dial = app.descendants(matching: .any)["Tốc độ"].firstMatch; let was = dial.value as? String; dial.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap(); sleep(2); XCTAssertNotEqual(dial.value as? String, was); note("tốc độ \(was ?? "") thành \(dial.value as? String ?? "")"); shot("tocdo")
     }
+
+    /// Bấm Lưu rồi rời app ngay: quay lại thì ảnh vẫn phải được lưu, không báo lỗi.
+    func test10RoiApp() {
+        bai = "11roiapp"; step = 0; start("/tmp/anh/danglong1.jpg"); app.buttons["Lưu"].firstMatch.tap(); usleep(300_000); XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20) || app.state == .runningBackgroundSuspended, "app chưa ra nền"); sleep(8); app.activate()
+        XCTAssertTrue(app.buttons["Chia sẻ"].waitForExistence(timeout: 240), "quay lại mà ảnh chưa được lưu"); shot("quaylai")
+    }
 }

@@ -19,7 +19,8 @@ jobs:
       max-parallel: 3        # chừa chỗ cho các luồng khác
       matrix:
         v:
-          - { ten: mayphim, phan: mayphim }
+          - { ten: roiapp, phan: test10RoiApp }
+          - { ten: lien, phan: test8LienTiep }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
