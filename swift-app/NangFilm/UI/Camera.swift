@@ -353,6 +353,7 @@ struct CameraScreen: View {
                 if film { filmDeck } else { foot }
             }
         }
+        .statusBarHidden(film)      // mặt máy sáng màu, chữ trắng của thanh trạng thái không đọc được
         .foregroundStyle(Theme.ink).tint(Theme.sun).background { if film { Leather().ignoresSafeArea() } else { Theme.bg.ignoresSafeArea() } }
         .onAppear {
             pick(start); let v = finder; v.press = { press() }
@@ -503,7 +504,7 @@ struct CameraScreen: View {
                 Button { autoWind.toggle(); Clack.tick(); if autoWind && !wound && !busy { windNow() } } label: {
                     HStack(spacing: 7) { Text("Tự lên phim").font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize(); Capsule().fill(Color(white: 0.11)).frame(width: 32, height: 19).overlay(alignment: autoWind ? .trailing : .leading) { Circle().fill(autoWind ? Theme.sun : Color(white: 0.8)).frame(width: 13, height: 13).padding(3) }.animation(.snappy(duration: 0.16), value: autoWind) }.frame(height: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).foregroundStyle(Chrome.ink).offset(x: 14, y: 134).accessibilityValue(tr(autoWind ? "Bật" : "Tắt"))
-            }.frame(height: 184).frame(maxWidth: .infinity).background { Chrome.plate.ignoresSafeArea(edges: .bottom).shadow(color: .black.opacity(0.6), radius: 4, y: -2) }.clipped()
+            }.frame(height: 184).frame(maxWidth: .infinity).clipped().background { Chrome.plate.ignoresSafeArea(edges: .bottom).shadow(color: .black.opacity(0.6), radius: 4, y: -2) }
         }
     }
     private func windNow() { swing += 1; wound = true }

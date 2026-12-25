@@ -103,7 +103,7 @@ struct SpeedDial: View {
                 for i in 0..<90 { let t = Double(i) * .pi / 45; var p = Path(); p.move(to: CGPoint(x: m.x + cos(t) * (R - 6), y: m.y + sin(t) * (R - 6))); p.addLine(to: CGPoint(x: m.x + cos(t) * R, y: m.y + sin(t) * R)); c.stroke(p, with: .color(Color(white: 0.32)), lineWidth: 1.6) }
             }.rotationEffect(.degrees(a))
             Circle().fill(Color(white: 0.14)).padding(6)
-            ForEach(Self.marks.indices, id: \.self) { i in Text(Self.marks[i]).font(Chrome.digits(13.5)).foregroundStyle(i > 6 ? Theme.sun : Theme.ink).fixedSize().offset(y: -38).rotationEffect(.degrees(Double(i) * bit + a)) }
+            ForEach(Self.marks.indices, id: \.self) { i in Text(Self.marks[i]).font(Chrome.digits([13.5, 13.5, 13.5, 12, 10.5][min(4, Self.marks[i].count)])).foregroundStyle(i > 6 ? Theme.sun : Theme.ink).fixedSize().offset(y: -38).rotationEffect(.degrees(Double(i) * bit + a)) }
             Circle().fill(RadialGradient(colors: [Color(white: 0.27), Color(white: 0.18)], center: .init(x: 0.4, y: 0.35), startRadius: 0, endRadius: 24)).overlay { Circle().stroke(.black, lineWidth: 1) }.frame(width: 42, height: 42)
         }.frame(width: side, height: side).contentShape(Circle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { d in
@@ -192,8 +192,8 @@ struct ReleaseButton: View {
 struct Readout: View {
     let speed: String, needle: Double, left: Int
     var body: some View {
-        HStack {
-            Text(speed).frame(width: 66, alignment: .leading); Spacer(minLength: 0)
+        HStack(spacing: 2) {
+            Text(speed).frame(maxWidth: .infinity, alignment: .leading)
             Canvas { c, z in
                 let m = z.width / 2, y = z.height - 6, s: CGFloat = 21, k = GraphicsContext.Shading.color(Chrome.glow)
                 for i in [-2, -1, 1, 2] { c.fill(Path(CGRect(x: m + CGFloat(i) * s - 0.75, y: y - 5, width: 1.5, height: 5)), with: k) }
@@ -201,8 +201,8 @@ struct Readout: View {
                 c.draw(Text("−").font(.system(size: 14, weight: .semibold)).foregroundStyle(Chrome.glow), at: CGPoint(x: m - 58, y: y - 3)); c.draw(Text("+").font(.system(size: 14, weight: .semibold)).foregroundStyle(Chrome.glow), at: CGPoint(x: m + 58, y: y - 3))
             }.frame(width: 130, height: 26)
             .overlay { Rectangle().fill(Theme.sun).frame(width: 2.5, height: 18).offset(x: min(2.3, max(-2.3, needle)) * 21, y: -3).animation(.spring(duration: 0.35, bounce: 0.3), value: needle) }
-            Spacer(minLength: 0); Text("\(left)").frame(width: 66, alignment: .trailing)
-        }.font(Chrome.digits(17)).monospacedDigit().foregroundStyle(Chrome.glow).padding(.horizontal, 10).frame(height: 32)
+            Text("\(left)").frame(maxWidth: .infinity, alignment: .trailing)
+        }.font(Chrome.digits(17)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Chrome.glow).padding(.horizontal, 4).frame(height: 32)
     }
 }
 
