@@ -20,7 +20,7 @@ jobs:
       matrix:
         v:
           - { ten: roiapp, phan: test10RoiApp }
-          - { ten: lien, phan: test8LienTiep }
+          - { ten: thuvien, phan: test1ThuVien }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
