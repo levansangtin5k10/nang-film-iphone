@@ -325,6 +325,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     }
     @objc private func onTwoTap() { if model.busy == nil { model.undo() } }
     @objc private func onTap(_ g: UITapGestureRecognizer) {
+        window?.endEditing(true)      // đang gõ chú thích: chạm ảnh là gõ xong, bàn phím đóng lại
         if model.hasPhoto, model.busy == nil, model.tab != .spot, model.tab != .crop, onDate(g.location(in: self)) { model.dating = true; Haptic.tap(); return }
         if model.tab == .blur, model.hasPhoto, model.busy == nil, let s = source {
             let q = g.location(in: self), r = model.photoRect; if !r.contains(q) { return }

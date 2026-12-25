@@ -128,6 +128,12 @@ final class Tay: XCTestCase {
             if t == "Khung" { press("Cuộn film") }
             sleep(1); shot(t.folding(options: .diacriticInsensitive, locale: nil).replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "Đ", with: "D"))
         }
+        // gõ chú thích lên ảnh lấy liền, chạm vào ảnh thì bàn phím phải đóng
+        press("Ảnh lấy liền"); sleep(1); let cap = app.textFields["Viết chú thích"].firstMatch
+        if cap.waitForExistence(timeout: 15) {
+            cap.tap(); sleep(2); app.typeText("Sapa"); sleep(1); app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap(); sleep(2); shot("chuthich")
+            print("TAY 8dihet chú thích", cap.value as? String ?? "", app.keyboards.firstMatch.exists ? "LOI: bàn phím còn mở" : "bàn phím đã đóng")
+        } else { print("TAY 8dihet LOI: không thấy ô chú thích") }
         press("Hoàn tác"); sleep(1); shot("hoantac")
         // ghim một màu film lên đầu dải
         press("Film"); sleep(1); press("Tinh chỉnh"); sleep(1); shot("tinhchinh"); press("Hạt film"); sleep(1); press("Xong tinh chỉnh"); sleep(1); let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lấy Liền'")).firstMatch
