@@ -17,6 +17,7 @@ struct AboutSheet: View {
     @Environment(Editor.self) private var m
     @Environment(\.dismiss) private var dismiss
     let guide: () -> Void
+    @State private var pro = false
     private var version: String {
         let i = Bundle.main.infoDictionary ?? [:]; return "\(i["CFBundleShortVersionString"] as? String ?? "") (\(i["CFBundleVersion"] as? String ?? ""))"
     }
@@ -28,6 +29,10 @@ struct AboutSheet: View {
                     Button { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } label: { row("Ngôn ngữ và quyền truy cập", "arrow.up.forward") }
                     Button { dismiss(); guide() } label: { row("Xem lại hướng dẫn thao tác", "hand.draw") }
                 } footer: { Text("HEIC nhẹ hơn mà vẫn giữ dải màu rộng. JPEG mở được ở mọi nơi.") }
+                Section {
+                    Button { pro = true } label: { row(Store.shared.isPro ? "Nắng Film Pro: đang dùng" : "Nắng Film Pro", "sun.max") }
+                    Button { pro = true } label: { row("Nhập mã tặng", "gift") }
+                }
                 Section("Quyền riêng tư") {
                     Text("Mọi việc chỉnh ảnh đều làm ngay trên iPhone của bạn. Nắng Film không gửi ảnh đi đâu, không cần tài khoản, không quảng cáo và không theo dõi bạn.")
                 }
@@ -44,6 +49,7 @@ struct AboutSheet: View {
             .scrollContentBackground(.hidden).background(Theme.bg)
             .navigationTitle("Cài đặt").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Xong") { dismiss() } } }
+            .sheet(isPresented: $pro) { ProSheet() }
         }.tint(Theme.sun).preferredColorScheme(.dark).presentationBackground(Theme.bg)
     }
     private func row(_ t: String, _ icon: String) -> some View { HStack { Text(tr(t)).foregroundStyle(Theme.ink); Spacer(); Image(systemName: icon) } }

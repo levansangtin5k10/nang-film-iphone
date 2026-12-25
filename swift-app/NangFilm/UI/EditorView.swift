@@ -31,6 +31,7 @@ struct EditorView: View {
         .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam, portrait in shoot = false; if let url { m.open(url, camera: cam, portrait: portrait) } } library: { shoot = false; Task { try? await Task.sleep(for: .seconds(0.55)); library = true } } }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
         .sheet(isPresented: Bindable(m).about) { AboutSheet { coached = false } }
+        .sheet(isPresented: Bindable(Store.shared).showing) { ProSheet() }      // màn hình mua Pro, mở khi tính năng cần Pro (Store.need)
         .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onChange(of: m.tab) { if !coached && m.hasPhoto && !m.isSample { withAnimation(.easeOut(duration: 0.25)) { coached = true } } }     // đã tự bấm vào mục khác thì khỏi che ảnh nữa
         .onChange(of: phase) { _, v in if v == .inactive { m.rest() } }
@@ -271,6 +272,7 @@ struct ShareSheet: UIViewControllerRepresentable {
             }
             if e["NF_DAY"] != nil { m.edit { $0.day = 946_684_800 }; m.dating = true }
             if e["NF_ABOUT"] != nil { m.about = true }
+            if e["NF_PRO"] != nil { Store.shared.showing = true }
             if e["NF_BENCH"] != nil, let s = m.source { Bench.run(s, m.p) }
             if e["NF_TILT"] != nil { m.p.ang = 0.3; m.tilting = true; m.syncLive(); m.stage?.changed(final: true) }
             if e["NF_RESUME"] != nil { print("NF_RESUME chờ", m.rolling); for _ in 0..<480 where m.rolling > 0 { try? await Task.sleep(for: .milliseconds(250)) }; print("NF_RESUME còn", m.rolling, m.lastShot == nil ? "LOI" : "xong") }
