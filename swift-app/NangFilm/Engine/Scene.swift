@@ -320,7 +320,7 @@ enum Auto {
         case .golden: [("chieu", 1, 0.4), ("mem160", 1, 0.35), ("lamchieu", 0.8, 0.35), ("bac", 0.9, 0.35)]
         case .person where warm: [("chandung", 0.9, 0.25), ("phimtruong", 1, 0.3), ("duongban", 0.85, 0.25), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
         case .person: [("chieu", 0.8, 0.3), ("duongban", 0.85, 0.25), ("mem160", 1, 0.25), ("bac", 0.9, 0.3)]
-        case .sky: [("vang200", 0.8, 0.35), ("xanh200", 1, 0.35), ("duongban", 1, 0.3), ("ngay200", 0.95, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
+        case .sky: [("vang200", 0.8, 0.35), ("xanh200", 1, 0.35), ("duongban", 1, 0.3), ("mem160", 1, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
         case .green: [("rungngoc", 0.8, 0.35), ("chieu", 0.9, 0.4), ("mem160", 1, 0.35), ("bac", 0.9, 0.35)]
         case .indoor where warm: [("dienanh50", 1, 0.3), ("duongban", 0.9, 0.3), ("he98", 1, 0.35), ("bac", 0.9, 0.35)]
         case .indoor: [("chieu", 0.9, 0.35), ("duongban", 0.9, 0.3), ("mem160", 1, 0.35), ("bac", 0.9, 0.35)]
