@@ -444,7 +444,10 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around)));
     // Ảnh đêm: đèn cháy trắng thật ra sáng gấp nhiều lần mức máy ghi được. Trả lại phần đó thì đốm to vẫn trong và sáng, không xỉn thành xám.
     float clip = smoothstep(.9, 1., max(o.r, max(o.g, o.b)));
-    l += pow(o, float3(2.2)) * u.night * u.boh * 36. * clip * clip * (1. - smoothstep(.3, .85, around));
+    if (clip * u.night > 0.) {      // độ sáng quanh đèn đo ở một vòng rộng hơn bóng đèn, để đèn đường to vẫn được tính là đèn
+        float ring = 0.; for (int i = 0; i < 8; i++) { float f = float(i) * .7854; ring += dot(thumb.sample(lin, in.uv + float2(cos(f), sin(f)) * mn * .07 / z).rgb, L) / 8.; }
+        l += pow(o, float3(2.2)) * u.night * u.boh * 36. * clip * clip * (1. - smoothstep(.3, .7, min(around, ring)));
+    }
     return float4(l * w, w);
 }
 
