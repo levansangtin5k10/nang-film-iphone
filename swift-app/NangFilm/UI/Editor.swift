@@ -357,13 +357,15 @@ final class Editor {
     private(set) var lastShot: (url: URL, p: Params, thumb: UIImage)?
 
     /// Chụp liên tiếp: tráng ở phía sau rồi lưu vào Ảnh, từng tấm một để không tốn bộ nhớ.
-    func develop(_ u: URL, camera: String, portrait: Bool) {
+    func develop(_ u: URL, camera: String, portrait: Bool, tries: Int = 0) {
         var q = Params(); q.use(camera: Catalog.cam(camera) ?? Catalog.cams[0]); roll += 1; q.lk = p.lk + roll; if portrait { q.bo = 0.66 }
         let base = q, f = format, before = line; rolling += 1; held.insert(u.lastPathComponent)
-        let n = u.lastPathComponent; rests[n] = UIApplication.shared.beginBackgroundTask { [weak self] in self?.letGo(n) }      // rời app ngay sau khi chụp thì vẫn lưu nốt
+        let n = u.lastPathComponent; Self.queued[n] = [camera, portrait ? "1" : "0", "\(tries)"]; rests[n] = UIApplication.shared.beginBackgroundTask { [weak self] in self?.letGo(n) }      // rời app ngay sau khi chụp thì vẫn lưu nốt
         line = Task {
             await before?.value
+            for _ in 0..<80 where busy != nil { try? await Task.sleep(for: .milliseconds(250)) }      // nhường cho ảnh đang mở
             do {
+                if tries > 1 { throw PhotoError.save }      // đã hai lần dở dang: thôi tráng, lưu ảnh gốc cho chắc
                 let r = try await Task.detached(priority: .utility) { () -> (URL, Params, CGImage?) in
                     let s = try Photo.open(u), q = Self.prepare(s, base, light: true)
                     return (try Self.burn(s, q, f), q, Renderer().still(s, q, maxSide: 320).flatMap { Photo.cgImage($0) })
@@ -373,7 +375,18 @@ final class Editor {
             } catch {
                 do { try await Self.toLibrary(u); flash("Chưa tráng được ảnh, đã lưu ảnh gốc vào Ảnh.") } catch { flash("Chưa lưu được ảnh vừa chụp.") }
             }
-            rolling -= 1; held.remove(n); letGo(n)
+            rolling -= 1; held.remove(n); Self.queued[n] = nil; letGo(n)
+        }
+    }
+    /// Những tấm chụp liên tiếp còn chờ tráng, ghi lại để app bị tắt giữa chừng thì lần mở sau làm nốt.
+    private static var queued: [String: [String]] {
+        get { UserDefaults.standard.dictionary(forKey: "chotrang") as? [String: [String]] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "chotrang") }
+    }
+    private func resume() {
+        for (n, v) in Self.queued.sorted(by: { $0.key < $1.key }) {
+            let u = Self.folder.appendingPathComponent(n); guard v.count == 3, FileManager.default.fileExists(atPath: u.path) else { Self.queued[n] = nil; continue }
+            develop(u, camera: v[0], portrait: v[1] == "1", tries: (Int(v[2]) ?? 0) + 1)
         }
     }
     /// Trả lại quyền chạy nền, cả khi hệ thống báo hết giờ, nếu không app sẽ bị tắt.
@@ -494,6 +507,7 @@ final class Editor {
     }
     func start() {
         if hasPhoto || busy != nil { return }
+        resume()
         if let d = try? Data(contentsOf: Self.folder.appendingPathComponent("bai.json")), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let file = o["file"] as? String, let q = Params.restore(o["p"] as? [String: Any] ?? [:]) {
             let u = Self.folder.appendingPathComponent(file); if FileManager.default.fileExists(atPath: u.path) { open(u, restore: q, loose: o["loose"] as? Bool ?? false); return }
         }

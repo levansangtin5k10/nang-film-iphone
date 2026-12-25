@@ -340,7 +340,7 @@ struct CameraScreen: View {
             shooter.onFrame = { s, b in let f = Frame(s: s, b: b); DispatchQueue.main.async { v.show(f.s, f.b) } }
             shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait && long == 0); shooter.setLong(long > 0); shooter.onLong = { if exposed != nil { exposed = $0 } }; shooter.onZoom = { zoom = $0; note = String(format: "%.1fx", $0); if !pinching { fade() } }
             #if DEBUG
-            if let s = Demo.source { stops = [0.5, 1, 2, 5]; canDepth = true; Task { while !Task.isCancelled { v.show(s, nil); try? await Task.sleep(for: .milliseconds(33)) } }; return }
+            if let s = Demo.source { stops = [0.5, 1, 2, 5]; canDepth = true; Task { while !Task.isCancelled { v.show(s, nil); try? await Task.sleep(for: .milliseconds(250)) } }; return }
             #endif
             shooter.start { ok in DispatchQueue.main.async { denied = !ok } }
         }
@@ -388,7 +388,7 @@ struct CameraScreen: View {
                 if let l = m.lastShot { Image(uiImage: l.thumb).resizable().scaledToFill().frame(width: 46, height: 46).clipShape(RoundedRectangle(cornerRadius: 11)).overlay { RoundedRectangle(cornerRadius: 11).stroke(Theme.ink.opacity(0.7), lineWidth: 1.5) } } else { RoundedRectangle(cornerRadius: 11).fill(Theme.up.opacity(0.6)) }
                 if m.rolling > 0 { ProgressView().tint(Theme.ink).frame(width: 46, height: 46).background(.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 11)) }
             }.frame(width: 46, height: 46).contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(m.lastShot == nil).accessibilityLabel("Mở ảnh vừa chụp")
+        }.buttonStyle(.plain).disabled(m.lastShot == nil).accessibilityLabel("Mở ảnh vừa chụp").accessibilityValue(m.rolling > 0 ? tr("Đang tráng ảnh…") : "")
     }
     private var burstButton: some View {
         Button {
