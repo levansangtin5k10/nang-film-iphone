@@ -159,6 +159,8 @@ enum Auto {
         // ánh nến thì ngược lại: màu ấm chính là cái đẹp của ảnh, chỉ gỡ khoảng bốn phần mười
         let glow = lamp(s), flame = Double(max(0, s.has("candle") - s.has("lamp", "chandelier")))
         if glow > 0.55 { R.aw = max(-1, min(R.aw, 0) - Float((glow - 0.55) * 1.2)) * Float(1 - 0.65 * flame); ti = min(ti, 0.05) }
+        // ngoài trời ban ngày không có ánh sáng xanh lá: màu xanh đo được là của ruộng, của cây, gỡ đi thì trời và mây ngả tím hồng
+        if !s.hasPerson && s.faces.isEmpty && S > 0.25 && s.has("outdoor", "sky") > 0.5 && s.has("night_sky") < 0.3 { ti = min(ti, 0.08) }
         R.warm = Catalog.cam(R.cam)?.s.warm.map { R.aw + $0 } ?? R.aw
         R.tint = lim(ti, -0.2, face ? 0.4 : 0.2); R.sat = lim(0.16 - cm * 0.75, -0.16, 0.12)
         R.pop = s.hasPerson && Double(pp.count) < T * 0.72 ? 0.35 : 0
