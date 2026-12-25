@@ -6,7 +6,7 @@ on:
     paths: ['swift-app/**', '.github/workflows/swift.yml']
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
-# Lời ghi commit quyết định phần nào chạy, để đỡ chờ máy: [goi] đóng gói .ipa, [intel] chạy thêm máy Intel, [arm] chạy thêm bộ đầy đủ trên máy ARM (hay phải chờ lâu), [giao dien] bỏ phần dựng ảnh, [mau] chỉ dựng ảnh màu, [mo] chỉ dựng ảnh xóa phông.
+# Lời ghi commit quyết định phần nào chạy, để đỡ chờ máy: [goi] đóng gói .ipa, [intel] chạy thêm máy Intel, [arm] chạy thêm bộ đầy đủ trên máy ARM (hay phải chờ lâu), [giao dien] bỏ phần dựng ảnh, [mau] chỉ dựng ảnh màu ([mau][moi]: trên bộ ảnh lạ anh_moi.json, không bao giờ dùng để chỉnh màu), [mo] chỉ dựng ảnh xóa phông.
 # Không có thẻ: dựng ảnh rút gọn và thử chạm trên máy Intel, có máy ngay.
 permissions: { contents: write }
 jobs:
@@ -123,6 +123,7 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[giao dien]') }}
     runs-on: macos-15-intel
     timeout-minutes: 50
+    env: { BO: "${{ contains(github.event.head_commit.message, '[moi]') && 'anh_moi' || 'anh_mau' }}", TEN: "${{ contains(github.event.head_commit.message, '[moi]') && 'mau-moi' || 'mau' }}" }
     steps:
       - uses: actions/checkout@v4
       - name: Biên dịch lõi ảnh
@@ -130,14 +131,14 @@ jobs:
           swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
           test -x /tmp/render
       - uses: actions/cache@v4
-        with: { path: /tmp/anh, key: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-${{ github.run_id }}", restore-keys: "anhmau-${{ hashFiles('swift-app/Tools/anh_mau.json') }}-" }
-      - run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_mau.json
+        with: { path: /tmp/anh, key: "anhmau-${{ hashFiles(format('swift-app/Tools/{0}.json', env.BO)) }}-${{ github.run_id }}", restore-keys: "anhmau-${{ hashFiles(format('swift-app/Tools/{0}.json', env.BO)) }}-" }
+      - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json
       - name: Dựng ảnh
         run: mkdir -p /tmp/ra && python3 Tools/viec_mau.py /tmp/anh /tmp/ra > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json | tee /tmp/ra/log.txt | tail -5
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() }}
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: bash Tools/gui.sh mau /tmp/ra
+        run: bash Tools/gui.sh $TEN /tmp/ra
   cham:        # thử chạm trên iPhone giả lập
     if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[mau]') && !contains(github.event.head_commit.message, '[anh]') }}
     name: Thử chạm ${{ matrix.v.ten }}
