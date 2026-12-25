@@ -17,8 +17,5 @@ print("DO bang mau, tung mau:", ms(80) { var q = p; q.qk[1] = Float($0 + 1) / 81
 print("DO bang mau, doi film:", ms(32) { var q = p; q.look = Catalog.looks[$0 % Catalog.looks.count].id; _ = Grade.table(q) })
 for f in args.dropFirst(2) {
     guard let s = try? Photo.open(URL(fileURLWithPath: f)), let cg = Photo.cgImage(s.texture, maxSide: 1280) else { print("DO LOI: không mở được", f); continue }
-    let n = (f as NSString).lastPathComponent, one = Scene.read(cg, gpu: GPU.shared, together: false).0, all = Scene.read(cg, gpu: GPU.shared).0
-    let same = one.mask == all.mask && one.faces.map(\.box) == all.faces.map(\.box) && one.tags == all.tags
-    print("DO doc canh", n, same ? "ket qua giong het" : "LOI: ket qua khac", "mat", one.faces.count, "nhan", one.tags.count)
-    print("DO doc canh", n, "lan luot:", ms(7) { _ in _ = Scene.read(cg, gpu: GPU.shared, together: false) }, "| cung luc:", ms(7) { _ in _ = Scene.read(cg, gpu: GPU.shared) })
+    print("DO doc canh", (f as NSString).lastPathComponent, ms(7) { _ in _ = Scene.read(cg, gpu: GPU.shared) })
 }

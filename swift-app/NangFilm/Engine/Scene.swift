@@ -34,16 +34,15 @@ struct Scene {
     }
 
     /// `img`: ảnh đã xoay đúng chiều, cạnh dài khoảng 1024 đến 1600.
-    /// `together`: tìm người, tìm mặt và đoán cảnh chạy cùng lúc cho nhanh; tắt đi chỉ để đo so sánh.
-    static func read(_ img: CGImage, gpu: GPU, together: Bool = true) -> (Scene, MTLTexture?) {
+    static func read(_ img: CGImage, gpu: GPU) -> (Scene, MTLTexture?) {
         var s = Scene(), tex: MTLTexture?
         let k = min(1, 320 / Double(max(img.width, img.height)))
         s.tw = max(1, Int((Double(img.width) * k).rounded())); s.th = max(1, Int((Double(img.height) * k).rounded()))
         s.thumb = pixels(img, s.tw, s.th); s.square = pixels(img, 96, 96)
         let seg = VNGeneratePersonSegmentationRequest(); seg.qualityLevel = .accurate; seg.outputPixelFormat = kCVPixelFormatType_OneComponent8
         let fl = VNDetectFaceLandmarksRequest(), kind = VNClassifyImageRequest(), all: [VNRequest] = [seg, fl, kind]
-        if together { DispatchQueue.concurrentPerform(iterations: all.count) { try? VNImageRequestHandler(cgImage: img, options: [:]).perform([all[$0]]) } }
-        else { let H = VNImageRequestHandler(cgImage: img, options: [:]); for r in all { try? H.perform([r]) } }
+        // lần lượt từng việc: đã thử chạy cùng lúc, đo trên máy Mac chậm hơn 14 đến 100%
+        let H = VNImageRequestHandler(cgImage: img, options: [:]); for r in all { try? H.perform([r]) }
         for o in kind.results ?? [] where o.confidence > 0.05 { s.tags[o.identifier] = o.confidence }
         if let pb = seg.results?.first?.pixelBuffer {
             CVPixelBufferLockBaseAddress(pb, .readOnly); defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }

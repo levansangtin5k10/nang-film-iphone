@@ -21,7 +21,6 @@ jobs:
         v:
           - { ten: phoi, phan: phoi }
           - { ten: phim, phan: phim }
-          - { ten: toc, phan: toc }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
