@@ -1,4 +1,4 @@
-# Thử mua trong app (StoreKit) trên nhánh storekit: dựng app cho máy giả lập rồi chạy bài Tay/Mua
+# Thử mua trong app (StoreKit) trên nhánh storekit: chạy bài ThuMua ngay trong app trên máy giả lập
 # với NangFilm.storekit (không cần tài khoản Apple). Kết quả vào bản nháp ban-thu-swift-mua.
 name: Mua trong app
 on:
@@ -18,24 +18,16 @@ jobs:
       - uses: actions/cache@v4
         with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
       - run: bash Tools/lay_mo_hinh.sh; python3 Tools/ngon_ngu.py
-      - name: Dựng app cho máy giả lập
-        run: |
-          mkdir -p /tmp/tay /tmp/man
-          xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
-          xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1 || { grep error: /tmp/sim.log | sort -u | head -40; exit 1; }
-          grep 'warning:' /tmp/sim.log | grep -E 'Store|ProSheet' | sort -u | head -20 || true
       - name: Thử mua
         run: |
+          mkdir -p /tmp/tay
+          xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
           RT=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+' | sort -V | tail -1)
           D=$(xcrun simctl create mua com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$RT"); xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null
-          xcrun simctl install $D /tmp/ds/Build/Products/Debug-iphonesimulator/NangFilm.app
-          for i in $(seq 20); do sleep 15; L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $i -gt 4 ] && [ $L -lt $(($(sysctl -n hw.ncpu) + 2)) ] && break; done
-          # màn hình mua, tiếng Anh, để xem chữ
-          xcrun simctl launch $D com.nangfilm.swift -AppleLanguages "(en)" -AppleLocale en_US > /dev/null; sleep 25; xcrun simctl io $D screenshot /tmp/man/mua_en_khongcogia.png; xcrun simctl terminate $D com.nangfilm.swift || true
-          TEST_RUNNER_NF_OUT=/tmp/tay TEST_RUNNER_NF_STOREKIT=$PWD/NangFilm.storekit perl -e 'alarm 1500; exec @ARGV' xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Mua > /tmp/tay/mua.log 2>&1 || true
-          grep -E '^TAY|error:|TEST (SUCC|FAIL)' /tmp/tay/mua.log | sort -u | head -30
+          TEST_RUNNER_NF_OUT=/tmp/tay perl -e 'alarm 2400; exec @ARGV' xcodebuild test -project NangFilm.xcodeproj -scheme ThuMua -destination "id=$D" -derivedDataPath /tmp/ds ARCHS=$(uname -m) ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO > /tmp/tay/mua.log 2>&1 || true
+          grep -E '^MUA|error:|TEST (SUCC|FAIL)' /tmp/tay/mua.log | sort -u | head -40
           grep -q 'TEST SUCCEEDED' /tmp/tay/mua.log
       - name: Gửi kết quả vào bản nháp
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: mkdir -p /tmp/kq && mv /tmp/man /tmp/tay /tmp/sim.log /tmp/kq/ 2>/dev/null || true; bash Tools/gui.sh mua /tmp/kq
+        run: mkdir -p /tmp/kq && mv /tmp/tay /tmp/kq/ 2>/dev/null || true; bash Tools/gui.sh mua /tmp/kq
