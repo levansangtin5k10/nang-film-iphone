@@ -61,6 +61,7 @@ man)
   NN=en; for i in 0 1 2 3 4 5 7 8 9; do shot en$i ${E}_TAB=$i; done; shot enchup ${E}_SHOOT=1 ${E}_LONG=3; shot encaidat ${E}_ABOUT=1 ;;
 mayphim)
   # kiểu chụp Máy phim trên máy to, máy nhỏ nhất, hai thứ tiếng
+  LAU=300      # máy giả lập vừa tạo có khi mất hơn hai phút mới mở xong app
   may to iPhone-17-Pro; shot mp_vi ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0; shot mp_gon ${E}_SHOOT=1 ${E}_LONG=0; NN=en; shot mp_en ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=8; NN=vi
   xcrun simctl shutdown $D; may nho iPhone-SE-3rd-generation && shot mp_nho ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0 ;;
 nho)
