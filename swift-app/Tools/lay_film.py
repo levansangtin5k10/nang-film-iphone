@@ -12,29 +12,38 @@ NHOM = {
     'ultramax': ['Photographs taken on Kodak UltraMax 400 film', 'Photographs by Artem Svetlov/2021-04 Kodak400'],
 }
 
+BAT_DAU = time.time(); HET = 14 * 60      # quá giờ thì dừng, giữ phần đã tải
+
 def get(u):
     for i in range(6):
-        try: return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=120).read()
+        try: return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=60).read()
         except urllib.error.HTTPError as e:
-            if e.code not in (429, 503) or i == 5: raise
-            time.sleep(int(e.headers.get('Retry-After') or 0) + 15 * (i + 1))
+            if e.code not in (429, 503) or i == 5 or time.time() - BAT_DAU > HET: raise
+            print('cho', e.code, e.headers.get('Retry-After'), flush=True); time.sleep(min(90, int(e.headers.get('Retry-After') or 0) + 10 * (i + 1)))
 
-nguon = []
+nguon, hang = [], []
 for ten, cs in NHOM.items():
     ok = []
     for c in cs:
-        d = json.loads(get('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode({
-            'action': 'query', 'format': 'json', 'generator': 'categorymembers', 'gcmtitle': 'Category:' + c, 'gcmtype': 'file', 'gcmlimit': 100,
-            'prop': 'imageinfo', 'iiprop': 'url|size|mime|extmetadata'})))
-        time.sleep(3); q = []
+        try:
+            d = json.loads(get('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode({
+                'action': 'query', 'format': 'json', 'generator': 'categorymembers', 'gcmtitle': 'Category:' + c, 'gcmtype': 'file', 'gcmlimit': 100,
+                'prop': 'imageinfo', 'iiprop': 'url|size|mime|extmetadata'})))
+        except Exception as e: print('LOI', c, e, flush=True); continue
+        time.sleep(2); q = []
         for p in d.get('query', {}).get('pages', {}).values():
             i = p['imageinfo'][0]; m = i['extmetadata']; lic = m.get('LicenseShortName', {}).get('value', '')
             if re.search(r'nude|naked|nudi|topless|erotic', (p['title'] + str(m.get('Categories', ''))).lower()): continue
-            if i['mime'] == 'image/jpeg' and min(i['width'], i['height']) >= 1000 and i['size'] < 20e6 and lic.startswith(('CC', 'Public')):
+            if i['mime'] == 'image/jpeg' and min(i['width'], i['height']) >= 1000 and i['size'] < 12e6 and lic.startswith(('CC', 'Public')):
                 q.append([p['title'], i['url'], i['width'], i['height'], lic, re.sub('<[^>]+>', '', m.get('Artist', {}).get('value', ''))[:80]])
-        ok += q[::max(1, len(q) // 6)][:6]; print(ten, c, len(q), flush=True)
-    for n, o in enumerate(ok[:12]):
+        ok += q[::max(1, len(q) // 5)][:5]; print(ten, c, len(q), flush=True)
+    hang.append([(ten, n, o) for n, o in enumerate(ok[:10])])
+# lấy xoay vòng mỗi loại film một ảnh, để hết giờ giữa chừng vẫn đủ các loại
+for n in range(10):
+    for h in hang:
+        if n >= len(h) or time.time() - BAT_DAU > HET: continue
+        ten, k, o = h[n]
         try: b = get(o[1])
-        except Exception as e: print('LOI', o[0], e); continue
-        open(f'{ra}/{ten}{n}.jpg', 'wb').write(b); nguon.append([f'{ten}{n}.jpg'] + o); time.sleep(3)
+        except Exception as e: print('LOI', o[0], e, flush=True); continue
+        open(f'{ra}/{ten}{k}.jpg', 'wb').write(b); nguon.append([f'{ten}{k}.jpg'] + o); time.sleep(1.5)
 json.dump(nguon, open(f'{ra}/nguon.json', 'w'), ensure_ascii=False, indent=1); print(len(nguon), 'ảnh')

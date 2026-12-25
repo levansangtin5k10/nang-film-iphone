@@ -2,11 +2,12 @@
 name: Ảnh film thật
 on:
   push: { branches: [film-that] }
+concurrency: { group: film-that, cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
   tai:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     defaults: { run: { working-directory: swift-app } }
     steps:
       - uses: actions/checkout@v4
