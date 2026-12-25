@@ -98,10 +98,12 @@ enum Grade {
         return { c, l in
             var o = G(c, l)
             if old > 0 {
-                let y = cl(lum(o) / white); o -= cast * (y * y * y)
-                // màu càng rực càng bị thuốc nhuộm film chặn lại và sẫm xuống, không chói như màn hình
-                let z0 = cl((o.max() - o.min() - 0.15) / 0.5), z = z0 * z0 * (3 - 2 * z0) * old
-                let v = SIMD3<Float>(repeating: lum(o)), keep: Float = 1 - 0.22 * z, dense: Float = 1 - 0.06 * z
+                // chỗ gần trắng mới gỡ sắc ám, đồ vật vàng cam sáng vẫn giữ màu
+                let y = cl(lum(o) / white), ch = o.max() - o.min(), r = cl((ch - 0.1) / 0.25), plain: Float = 1 - r * r * (3 - 2 * r)
+                o -= cast * (y * y * y * plain)
+                // màu càng rực càng bị thuốc nhuộm film chặn lại; màu tối thì sẫm xuống như đỏ của film, không chói như màn hình
+                let z0 = cl((ch - 0.15) / 0.5), z = z0 * z0 * (3 - 2 * z0) * old, l1 = lum(o), v = SIMD3<Float>(repeating: l1)
+                let keep: Float = 1 - 0.1 * z, dense: Float = 1 - 0.16 * z * cl(1.3 - 1.8 * l1)
                 o = (v + (o - v) * keep) * dense
             }
             if lift > 0 { o *= 1 + lift * pow(cl(lum(o) / white), 1.2) }

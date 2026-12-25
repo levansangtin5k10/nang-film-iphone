@@ -264,7 +264,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     // Có phủ film thì bỏ dấu vết máy số: điện thoại tự làm gắt mép và nâng tương phản từng vùng, film thì chi tiết nhỏ nhất mềm dần.
     float old = min(1., amt * 1.2);
     q *= 1. + u.depth * .36 * (1. - .45 * old) * (l0 - ba) / (ba + .3) * (1. - .75 * k);
-    q += hs * u.shp * 1.5 * (1. - .75 * k) - hf * u.ana * .12 - (hf * .3 + fine * .22) * old;
+    q += hs * u.shp * 1.5 * (1. - .75 * k) - hf * u.ana * .12 - (hf * .1 + fine * .07) * old;
     q = clamp(q, 0., 1.);
     c = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b)); v = dot(q, L);
     if (c > .5 && amt > 0.) { float c2 = .5 + .36 * (1. - exp(-(c - .5) / .36)); q = clamp(v + (q - v) * c2 / c, 0., 1.); }
@@ -328,13 +328,13 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             float sw = 1. - smoothstep(.15, .7, v), f1 = vn(xoay(P, .79) * 1.9 + 13.) - .5, f3 = vn(xoay(P, .27) * .47 + 57.) - .5;
             float big = smoothstep(1300., 2600., mn), f0 = (vn(xoay(P, .61) * 4.3 + 71.) - .5) * .55 + (vn(xoay(P, 1.22) * 8.1 + 19.) - .5) * .4;
             // Đo trên ảnh scan film thật: hạt có nhiều cỡ chồng nhau nên đốm to dần, đậm nhất ở vùng giữa, gần tắt ở vùng sáng.
-            float gq = (f1 * mix(.5, .42, old) + hat(P) * mix(.75, .8, old) + f3 * .42 * mix(sw, 1., old) + (vn(xoay(P, .52) * .24 + 83.) - .5) * .26 * old + f0 * big) * .95;
+            float gq = (f1 * mix(.5, .25, old) + (amt > 0. ? hat(P * .8) * .85 : hat(P) * .75) + f3 * mix(.42 * sw, .5, old) + (vn(xoay(P, .52) * .24 + 83.) - .5) * .3 * old + f0 * big) * .95;
             float3 c3 = float3(vn(xoay(P, .35) * 1.1 + 101.), vn(xoay(P, .92) * 1.25 + 203.), vn(xoay(P, 1.31) * .9 + 307.)) - .5;
             if (old > 0.) c3 = mix(c3, c3 * .8 + (float3(vn(xoay(P, .7) * .55 + 151.), vn(xoay(P, .15) * .5 + 251.), vn(xoay(P, 1.1) * .6 + 351.)) - .5) * .55, old);
             c3 -= dot(c3, float3(.3333));
             float3 no = float3(gq) + c3 * (u.skp < 0. ? 0. : mix(.42, .62, old)) * (1. - v * mix(.6, .4, old)) * (1. - .4 * k * old);     // trên da bớt hạt màu, má không loang
             float dark = .08 * smoothstep(0., .1, v) * (1. - smoothstep(.2, .5, v)) * old;
-            float amp = mix(1., mix(1.5, 1.05, smoothstep(.25, .55, ga)) * (1. - .55 * smoothstep(.6, .9, v)), old);     // máy vốn đã nhiều hạt thì không tăng nữa
+            float amp = mix(1., mix(1.38, .93, smoothstep(.22, .6, ga)) * (1. - .55 * smoothstep(.6, .9, v)), old);     // máy vốn đã nhiều hạt thì không tăng nữa
             q += no * ga * amp * .42 * (.1 + 2.6 * v * (1. - v) + dark) * pow(max(mn / 800., 1.), .15) * (1. - (.3 - .08 * old) * k);
         }
     }
