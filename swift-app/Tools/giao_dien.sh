@@ -18,10 +18,11 @@ shot() {
   if [ -n "$CHO" ]; then sleep $CHO; else for i in $(seq ${LAU:-100}); do grep -q NF_SAN /tmp/man/$n.log && break; sleep 1; done; [ $i -lt ${LAU:-100} ] || echo "$n: chờ quá $i giây"; sleep 1; fi
   xcrun simctl io $D screenshot /tmp/man/$n.png > /dev/null 2>&1
 }
+thu() { xcrun -sdk iphonesimulator swiftc -O -swift-version 5 -target $A-apple-ios17.0-simulator NangFilm/Engine/*.swift Tools/PhoiThu/main.swift -o /tmp/phoi 2>&1 | grep error: | sort -u | head -40; }
 case "$PHAN" in
 phoi)
   may to iPhone-17-Pro
-  xcrun -sdk iphonesimulator swiftc -O -swift-version 5 -target $A-apple-ios17.0-simulator NangFilm/Engine/*.swift Tools/PhoiThu/main.swift -o /tmp/phoi 2>&1 | grep error: | sort -u | head -40
+  thu
   for n in pho0 dem0 neon0; do f=$(ls /tmp/anh/$n.* 2>/dev/null | head -1); [ -z "$f" ] || xcrun simctl spawn $D /tmp/phoi "$PWD/NangFilm" "$f" /tmp/man/phoi_$n 2>&1 | grep -E 'PHOI|rror' | tee -a /tmp/man/phoi.log; done
   xcrun simctl spawn $D /tmp/phoi "$PWD/NangFilm" khop 2>&1 | grep -E 'KHOP|rror' | tee /tmp/man/khop.log ;;
 lien)
@@ -37,9 +38,8 @@ toc)
   swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/DoThu/main.swift -o /tmp/do 2>&1 | grep error: | sort -u | head -40
   sleep 20; /tmp/do "$PWD/NangFilm" $(ls /tmp/anh/{danglong1,treem0,pho0,caphe0}.* 2>/dev/null) 2>&1 | grep -E '^DO|rror' | tee /tmp/man/toc.log ;;
 phim)
-  # video thành ảnh phơi sáng: quay chính màn hình máy giả lập đang đổi ảnh, rồi cho app gộp video đó
-  may to iPhone-17-Pro; sleep 60; shot moi ${E}_TAB=0; shot may0 ${E}_SHOOT=1 ${E}_LONG=0; shot may8 ${E}_SHOOT=1 ${E}_LONG=8; NN=en; shot mayen ${E}_SHOOT=1 ${E}_LONG=0; NN=vi; shot moi ${E}_TAB=0
-  xcrun simctl io $D recordVideo --codec h264 --force /tmp/thu.mov & P=$!; sleep 9; kill -INT $P; wait $P; ls -la /tmp/thu.mov
+  # video thành ảnh phơi sáng: ghi một video dọc có hai đèn chạy, rồi cho app gộp video đó
+  may to iPhone-17-Pro; thu; xcrun simctl spawn $D /tmp/phoi "$PWD/NangFilm" phim /tmp/thu.mov 2>&1 | grep PHIM; sleep 30
   LAU=300 shot phim ${E}_FILM=/tmp/thu.mov; for i in $(seq 200); do grep -q NF_FILM /tmp/man/phim.log && break; sleep 1; done; sleep 3; xcrun simctl io $D screenshot /tmp/man/phim_xong.png > /dev/null 2>&1; grep NF_FILM /tmp/man/phim.log ;;
 treo)
   # mở ảnh đêm nhiều lần, đo thời gian; quá 90 giây thì ghi lại app đang kẹt ở hàm nào

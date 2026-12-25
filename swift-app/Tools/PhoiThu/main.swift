@@ -1,37 +1,57 @@
 // Thử kiểu chụp phơi sáng trên máy Mac: từ một ảnh thật, tạo chuỗi khung hình có rung tay, nhiễu và đèn xe chạy qua,
 // gộp bằng đúng lõi của app rồi đo xem nền có đứng yên và sạch nhiễu, vệt đèn có liền và sáng không.
 //   phoi <thư mục NangFilm> <ảnh> <đầu tên file ra>
+import AVFoundation
 import CoreGraphics
 import CoreVideo
 import Foundation
 import ImageIO
 import Metal
 
-/// So lõi của app với bản tính trên máy chủ (đã chỉnh theo video xe chạy thật): cùng một chuỗi khung nhỏ, in ra màu dọc theo hai vệt đèn.
+/// Một khung nhỏ có hai đèn chạy sang phải, giống hệt chuỗi khung của bản tính trên máy chủ. `z` phóng to khung lên mấy lần.
+func small(_ f: Int, _ z: Int = 1) -> CVPixelBuffer {
+    let w = 160 * z, h = 96 * z; var pb: CVPixelBuffer?
+    CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &pb)
+    CVPixelBufferLockBaseAddress(pb!, []); let p = CVPixelBufferGetBaseAddress(pb!)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRow(pb!)
+    let lamps: [(Float, SIMD3<Float>)] = [(30, SIMD3<Float>(255, 250, 240)), (66, SIMD3<Float>(255, 120, 60))], cx: Float = 10 + Float(f) * 2.3
+    for y in 0..<h { for x in 0..<w {
+        let X = Float(x / z), Y = Float(y / z), dark = (x / z / 8 + y / z / 8) % 2 == 0
+        var c = SIMD3<Float>(repeating: dark ? 40 : 70)
+        for (cy, lamp) in lamps { let dx = X - cx, dy = Y - cy, d = (dx * dx + dy * dy).squareRoot(), v = max(Float(0), min(Float(1), 1.6 - d / 6)); c += (lamp - c) * v }
+        let o = y * row + x * 4; p[o] = UInt8(c.z + 0.5); p[o + 1] = UInt8(c.y + 0.5); p[o + 2] = UInt8(c.x + 0.5); p[o + 3] = 255
+    } }
+    CVPixelBufferUnlockBaseAddress(pb!, []); return pb!
+}
+/// So lõi của app với bản tính trên máy chủ (đã chỉnh theo video xe chạy thật): in ra màu dọc theo hai vệt đèn.
 /// Màu vệt đèn chỉ được đánh giá trên video thật; chuỗi này chỉ để biết hai bản tính ra giống nhau.
 func khop() {
     let w = 160, h = 96, l = LongShot(seconds: 2); var cache: CVMetalTextureCache?; CVMetalTextureCacheCreate(nil, nil, GPU.chip, nil, &cache)
     for f in 0..<60 {
-        var pb: CVPixelBuffer?; CVPixelBufferCreate(nil, w, h, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &pb)
-        CVPixelBufferLockBaseAddress(pb!, []); let p = CVPixelBufferGetBaseAddress(pb!)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRow(pb!)
-        for y in 0..<h { for x in 0..<w {
-            let back: Float = (x / 8 + y / 8) % 2 == 0 ? 40 : 70; var c = SIMD3<Float>(repeating: back)
-            for (cy, lamp) in [(Float(30), SIMD3<Float>(255, 250, 240)), (Float(66), SIMD3<Float>(255, 120, 60))] {
-                let d = hypot(Float(x) - 10 - Float(f) * 2.3, Float(y) - cy), v = max(0, min(1, 1.6 - d / 6)); c += (lamp - c) * v
-            }
-            for (i, v) in [c.z, c.y, c.x, 255].enumerated() { p[y * row + x * 4 + i] = UInt8(v + 0.5) }
-        } }
-        CVPixelBufferUnlockBaseAddress(pb!, []); var t: CVMetalTexture?; CVMetalTextureCacheCreateTextureFromImage(nil, cache!, pb!, nil, .bgra8Unorm, w, h, 0, &t)
-        _ = l.add(pb!, CVMetalTextureGetTexture(t!)!, at: Double(f) / 30, hold: (t, pb))
+        let pb = small(f); var t: CVMetalTexture?; CVMetalTextureCacheCreateTextureFromImage(nil, cache!, pb, nil, .bgra8Unorm, w, h, 0, &t)
+        _ = l.add(pb, CVMetalTextureGetTexture(t!)!, at: Double(f) / 30, hold: (t, pb))
     }
     let r = Photo.pixels(l.develop(side: nil, wait: true)!, maxSide: 9999)!; print("KHOP cỡ", r.w, r.h, "gộp", l.count, "bỏ", l.skipped)
-    for y in [22, 26, 30, 34, 38, 58, 62, 66, 70, 74] { let Y = y - (h - r.h) / 2; print("KHOP hàng", y, [44, 80, 116].map { x in (0..<3).map { "\(r.px[(Y * r.w + x - (w - r.w) / 2) * 4 + $0])" }.joined(separator: ",") }.joined(separator: "  ")) }
+    for y in [22, 26, 30, 34, 38, 58, 62, 66, 70, 74] {
+        var line = "KHOP hàng \(y)"
+        for x in [44, 80, 116] { let o = ((y - (h - r.h) / 2) * r.w + x - (w - r.w) / 2) * 4; line += "  \(r.px[o]),\(r.px[o + 1]),\(r.px[o + 2])" }
+        print(line)
+    }
+}
+/// Ghi chuỗi khung đó thành một video để thử phần gộp video của app.
+func phim(_ u: URL) {
+    try? FileManager.default.removeItem(at: u)
+    let a = try! AVAssetWriter(outputURL: u, fileType: .mov), i = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 960, AVVideoHeightKey: 576])
+    i.transform = CGAffineTransform(rotationAngle: .pi / 2)      // như video quay dọc, để thử luôn phần xoay
+    let d = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: i, sourcePixelBufferAttributes: nil); a.add(i); a.startWriting(); a.startSession(atSourceTime: .zero)
+    for f in 0..<60 { while !i.isReadyForMoreMediaData { usleep(5000) }; d.append(small(f, 6), withPresentationTime: CMTime(value: CMTimeValue(f), timescale: 30)) }
+    i.markAsFinished(); let g = DispatchSemaphore(value: 0); a.finishWriting { g.signal() }; g.wait(); print("PHIM", a.status == .completed ? "ghi xong" : "LOI \(String(describing: a.error))")
 }
 
 let args = CommandLine.arguments, root = URL(fileURLWithPath: args[1])
 func code(_ n: String) -> String { try! String(contentsOf: root.appendingPathComponent("Engine/\(n).metal"), encoding: .utf8) }
 GPU.librarySource = code("Shaders"); LongShot.librarySource = code("Long"); Catalog.folder = root.appendingPathComponent("Resources")
 if args[2] == "khop" { khop(); exit(0) }
+if args[2] == "phim" { phim(URL(fileURLWithPath: args[3])); exit(0) }
 let src = try! Photo.open(URL(fileURLWithPath: args[2])), base = Photo.pixels(src.texture, maxSide: 1600)!, BW = base.w, BH = base.h
 let W = BW * 8 / 10, H = BH * 8 / 10, S = Float(min(W, H)), cx = Float(W) / 2, cy = Float(H) / 2
 func write(_ g: CGImage, _ n: String) { let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: args[3] + n) as CFURL, "public.png" as CFString, 1, nil)!; CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
