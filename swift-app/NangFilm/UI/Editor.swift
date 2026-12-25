@@ -322,7 +322,7 @@ final class Editor {
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
                 // đặt ngay thông số của ảnh mới, để ảnh không hiện tạm theo khung cắt của ảnh trước
-                p = q; last = q; past = []; ahead = []
+                p = q; last = q; past = []; ahead = []; publish()      // dải máy ảnh và thanh kéo theo ảnh mới ngay, không đợi đọc cảnh xong
                 if !hold { stage?.load(s) }
                 let base = q
                 let r = await Task.detached(priority: .userInitiated) { Self.prepare(s, base, light: restore == nil) }.value
