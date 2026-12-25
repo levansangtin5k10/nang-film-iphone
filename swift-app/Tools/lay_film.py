@@ -33,6 +33,7 @@ for ten, cs in NHOM.items():
         except Exception as e: print('LOI', c, e, flush=True); continue
         time.sleep(5); q = []
         for p in d.get('query', {}).get('pages', {}).values():
+            if 'imageinfo' not in p: continue
             i = p['imageinfo'][0]; m = i['extmetadata']; lic = m.get('LicenseShortName', {}).get('value', '')
             if re.search(r'nude|naked|nudi|topless|erotic', (p['title'] + str(m.get('Categories', ''))).lower()): continue
             if i['mime'] == 'image/jpeg' and min(i['width'], i['height']) >= 1000 and i['width'] > 1920 and lic.startswith(('CC', 'Public')):
