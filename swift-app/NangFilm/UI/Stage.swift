@@ -42,7 +42,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private var flip: Flip?
     private enum Mode { case none, flip, amount, value, menu, pan, spot, crop, corner }
     private var grab = (x: 0, y: 0)               // góc hay cạnh khung cắt đang nắm: -1, 0, 1 theo mỗi chiều
-    private var close = false
+    private var close = false, held: Source?      // held: ảnh đang được giữ tay để xem gốc
     private var mode = Mode.none, v0: Float = 0, i0 = 0, start = Params(), panStart = CGPoint.zero
     private var pinchZoom: CGFloat = 1, pinchPan = CGPoint.zero, pinchAt = CGPoint.zero
 
@@ -199,7 +199,8 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     }
 
     @objc private func onPan(_ g: UIPanGestureRecognizer) {
-        guard model.hasPhoto, model.busy == nil else { return }
+        // app bận giữa lúc đang kéo thì coi như nhấc tay, không để màn hình kẹt ở trạng thái đang kéo
+        guard model.hasPhoto, model.busy == nil else { if mode != .none { end(.zero, .zero, max(200, bounds.width), false) }; return }
         let d = g.translation(in: self), W = max(200, bounds.width)
         switch g.state {
         case .began:
@@ -339,8 +340,8 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         return CGRect(x: r.minX + b.x - b.w, y: r.minY + b.y - b.s, width: b.w, height: b.s).insetBy(dx: -12, dy: -14).contains(q)
     }
     @objc private func onHold(_ g: UILongPressGestureRecognizer) {
-        guard model.hasPhoto, model.busy == nil else { return }
-        if g.state == .began { model.comparing = true; Haptic.tap(); wake() }
-        if g.state == .ended || g.state == .cancelled || g.state == .failed { model.comparing = false; wake() }
+        if g.state == .began, model.hasPhoto, model.busy == nil { held = source; model.comparing = true; Haptic.tap(); wake() }
+        // nhấc tay lúc app đang bận vẫn phải thôi hiện ảnh gốc; ảnh mới mở thì tự lo phần của nó
+        if g.state == .ended || g.state == .cancelled || g.state == .failed, let h = held { held = nil; if h === source { model.comparing = false; wake() } }
     }
 }
