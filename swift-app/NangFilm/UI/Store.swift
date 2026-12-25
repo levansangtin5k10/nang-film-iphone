@@ -29,7 +29,8 @@ enum ProPlan: String, CaseIterable, Identifiable {
     private(set) var products: [ProPlan: Product] = [:]
     private(set) var owned: Set<String> = []          // mã các gói đang có hiệu lực
     private(set) var trial: [ProPlan: Bool] = [:]     // còn được dùng thử miễn phí không
-    private(set) var loading = false, failed = false
+    private(set) var loading = false
+    private(set) var failed = false
     private(set) var busy = false
     var note: String?                                 // báo kết quả mua / khôi phục trên màn hình mua
     var showing = false                               // màn hình mua đang mở
@@ -44,7 +45,7 @@ enum ProPlan: String, CaseIterable, Identifiable {
     private init() {
         // Giao dịch đến ngoài lúc bấm mua: gia hạn, mua từ máy khác, hoàn tiền, "Hỏi mua" của Chia sẻ trong gia đình.
         listener = Task { [weak self] in
-            for await r in Transaction.updates { await self?.handle(r) }
+            for await r in StoreKit.Transaction.updates { await self?.handle(r) }
         }
         Task { await refresh(); await load() }
     }
@@ -75,7 +76,7 @@ enum ProPlan: String, CaseIterable, Identifiable {
     /// Đọc lại các quyền đang có từ StoreKit (chạy được cả khi không có mạng).
     func refresh() async {
         var s = Set<String>()
-        for await r in Transaction.currentEntitlements {
+        for await r in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let t) = r, t.revocationDate == nil, ProPlan(rawValue: t.productID) != nil else { continue }
             if let e = t.expirationDate, e < .now { continue }
             s.insert(t.productID)
@@ -83,7 +84,7 @@ enum ProPlan: String, CaseIterable, Identifiable {
         owned = s
     }
 
-    private func handle(_ r: VerificationResult<Transaction>) async {
+    private func handle(_ r: VerificationResult<StoreKit.Transaction>) async {
         if case .verified(let t) = r { await t.finish() }
         await refresh()
     }
