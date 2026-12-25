@@ -1,6 +1,7 @@
 #!/bin/bash
 # Chạy thử riêng phần giao diện (nhánh giao-dien). PHAN chọn việc, để chia cho nhiều máy chạy cùng lúc:
 #   phoi       thử gộp khung hình phơi sáng, đo nhịp kéo
+#   toc        đo tốc độ lõi ngay trên máy Mac
 #   man        ảnh từng màn hình trên máy to, hai thứ tiếng
 #   nho        ảnh từng màn hình trên máy nhỏ nhất và iPad
 #   test...    các bài chạm, cách nhau bằng dấu cách
@@ -32,6 +33,10 @@ lien)
   for i in $(seq 200); do grep -q "NF_BURST b" /tmp/man/dut.log && break; sleep 1; done; sleep 4; CHO=150 shot lai ${E}_RESUME=1; grep -hE "NF_BURST|NF_LOOSE|NF_RESUME" /tmp/man/*.log ;;
 nhip)
   may to iPhone-17-Pro; sleep 60; CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
+toc)
+  # đo tốc độ lõi trên máy Mac, không bật máy giả lập nên không bị máy quá tải làm sai số
+  swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/DoThu/main.swift -o /tmp/do 2>&1 | grep error: | sort -u | head -40
+  sleep 20; /tmp/do "$PWD/NangFilm" $(ls /tmp/anh/{danglong1,treem0,pho0,caphe0}.* 2>/dev/null) 2>&1 | grep -E '^DO|rror' | tee /tmp/man/toc.log ;;
 treo)
   # mở ảnh đêm nhiều lần, đo thời gian; quá 90 giây thì ghi lại app đang kẹt ở hàm nào
   may to iPhone-17-Pro; sleep 60
