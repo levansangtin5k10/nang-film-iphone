@@ -181,11 +181,11 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     float lo = dot(o - fix, L);
     float n1 = dot(t.sample(lin, p + float2(px.x, 0.)).rgb, L), n2 = dot(t.sample(lin, p - float2(px.x, 0.)).rgb, L),
           n3 = dot(t.sample(lin, p + float2(0., px.y)).rgb, L), n4 = dot(t.sample(lin, p - float2(0., px.y)).rgb, L);
-    float hf = lo - (n1 + n2 + n3 + n4) * .25, hs = hf;
+    float hf = lo - (n1 + n2 + n3 + n4) * .25, hs = hf, fine = 0.;
     {
         float m1 = dot(t.sample(lin, p + p1).rgb, L), m2 = dot(t.sample(lin, p - p1).rgb, L),
               m3 = dot(t.sample(lin, p + float2(p1.x, -p1.y)).rgb, L), m4 = dot(t.sample(lin, p + float2(-p1.x, p1.y)).rgb, L);
-        float fine = lo - (m1 + m2 + m3 + m4) * .25;
+        fine = lo - (m1 + m2 + m3 + m4) * .25;
         hs = hf * .65 + fine * .75;
         // chặn viền trắng quanh mép tương phản mạnh, bỏ qua nhiễu li ti ở vùng tối
         float hiL = max(max(n1, n2), max(n3, n4)), loL = min(min(n1, n2), min(n3, n4)), e = .01 + (hiL - loL) * .11;
@@ -261,8 +261,10 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     float v = dot(q, L), c = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b));
     q = v + (q - v) * (1. + (u.sat > 0. ? u.sat * (1.15 - c) * (1. - .6 * k) : u.sat));
     if (rw > 0. && u.rsat != 0.) { float vv = dot(q, L); q = vv + (q - vv) * (1. + u.rsat * rw); }
-    q *= 1. + u.depth * .36 * (l0 - ba) / (ba + .3) * (1. - .75 * k);
-    q += hs * u.shp * 1.5 * (1. - .75 * k) - hf * u.ana * .12;
+    // Có phủ film thì bỏ dấu vết máy số: điện thoại tự làm gắt mép và nâng tương phản từng vùng, film thì chi tiết nhỏ nhất mềm dần.
+    float old = min(1., amt * 1.2);
+    q *= 1. + u.depth * .36 * (1. - .45 * old) * (l0 - ba) / (ba + .3) * (1. - .75 * k);
+    q += hs * u.shp * 1.5 * (1. - .75 * k) - hf * u.ana * .12 - (hf * .3 + fine * .22) * old;
     q = clamp(q, 0., 1.);
     c = max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b)); v = dot(q, L);
     if (c > .5 && amt > 0.) { float c2 = .5 + .36 * (1. - exp(-(c - .5) / .36)); q = clamp(v + (q - v) * c2 / c, 0., 1.); }
@@ -328,7 +330,9 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             float gq = (f1 * .5 + hat(P) * .75 + f3 * .42 * sw + f0 * big) * .95;
             float3 c3 = float3(vn(xoay(P, .35) * 1.1 + 101.), vn(xoay(P, .92) * 1.25 + 203.), vn(xoay(P, 1.31) * .9 + 307.)) - .5; c3 -= dot(c3, float3(.3333));
             float3 no = float3(gq) + c3 * (u.skp < 0. ? 0. : .42) * (1. - v * .6);
-            q += no * ga * .42 * (.1 + 2.6 * v * (1. - v)) * pow(max(mn / 800., 1.), .15) * (1. - .3 * k);
+            // ảnh scan film: hạt lộ rõ ở vùng tối vừa, và nằm đều trên da lẫn nền thì mới ra một tấm film
+            float dark = .28 * smoothstep(0., .1, v) * (1. - smoothstep(.2, .5, v)) * old;
+            q += no * ga * .42 * (1. + .15 * old) * (.1 + 2.6 * v * (1. - v) + dark) * pow(max(mn / 800., 1.), .15) * (1. - (.3 - .2 * old) * k);
         }
     }
     q = clamp(q * fm, 0., 1.);
@@ -444,7 +448,10 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around)));
     // Ảnh đêm: đèn cháy trắng thật ra sáng gấp nhiều lần mức máy ghi được. Trả lại phần đó thì đốm to vẫn trong và sáng, không xỉn thành xám.
     float clip = smoothstep(.9, 1., max(o.r, max(o.g, o.b)));
-    l += pow(o, float3(2.2)) * u.night * u.boh * 36. * clip * clip * (1. - smoothstep(.3, .85, around));
+    if (clip * u.night > 0.) {      // độ sáng quanh đèn đo ở một vòng rộng hơn bóng đèn, để đèn đường to vẫn được tính là đèn
+        float ring = 0.; for (int i = 0; i < 8; i++) { float f = float(i) * .7854; ring += dot(thumb.sample(lin, in.uv + float2(cos(f), sin(f)) * mn * .07 / z).rgb, L) / 8.; }
+        l += pow(o, float3(2.2)) * u.night * u.boh * 36. * clip * clip * (1. - smoothstep(.3, .7, min(around, ring)));
+    }
     return float4(l * w, w);
 }
 
