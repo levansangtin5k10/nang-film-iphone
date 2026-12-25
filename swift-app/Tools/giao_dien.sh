@@ -71,7 +71,8 @@ cat)
       TEST_RUNNER_NF_OUT=/tmp/tay perl -e 'alarm 1080; exec @ARGV' xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 && break
       echo "$t chua dat"; grep -qE 'Failed to initialize for UI testing|Error received: Connection interrupted' /tmp/tay/$t.log || break; cp /tmp/tay/$t.log /tmp/tay/$t-hong.log      # chỉ thử lại khi chính bộ thử không mở được hoặc bị đứt giữa chừng
     done
+    grep -q 'TEST SUCCEEDED' /tmp/tay/$t.log || HONG=1
     grep -E '^TAY|error:|TEST (SUCC|FAIL)' /tmp/tay/$t.log | sort -u | head -14; echo "$t $(( $(date +%s) - NOW )) giay"
   done ;;
 esac
-cp ~/Library/Logs/DiagnosticReports/NangFilm* /tmp/man/ 2>/dev/null; ls /tmp/man | grep -i ips; true
+cp ~/Library/Logs/DiagnosticReports/NangFilm* /tmp/man/ 2>/dev/null; ls /tmp/man | grep -i ips; exit ${HONG:-0}     # bài chạm hỏng thì việc này phải báo đỏ

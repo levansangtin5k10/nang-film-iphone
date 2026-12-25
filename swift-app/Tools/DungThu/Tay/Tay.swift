@@ -131,8 +131,10 @@ final class Tay: XCTestCase {
         press("Hoàn tác"); sleep(1); shot("hoantac")
         // ghim một màu film lên đầu dải
         press("Film"); sleep(1); press("Tinh chỉnh"); sleep(1); shot("tinhchinh"); press("Hạt film"); sleep(1); press("Xong tinh chỉnh"); sleep(1); let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lấy Liền'")).firstMatch
-        XCTAssertTrue(cell.waitForExistence(timeout: 20)); cell.press(forDuration: 1.2); sleep(1); shot("menughim")
-        let pin = app.buttons["Ghim lên đầu"].firstMatch; XCTAssertTrue(pin.waitForExistence(timeout: 15)); pin.tap(); sleep(2); shot("daghim")
+        XCTAssertTrue(cell.waitForExistence(timeout: 20)); let pin = app.buttons["Ghim lên đầu"].firstMatch
+        // dải film còn đang trôi thì lần giữ đầu chỉ thành chạm: giữ lại như người dùng thật, ghi số lần để biết
+        var times = 0; while times < 3 && !pin.exists { times += 1; sleep(2); cell.press(forDuration: 1.5); _ = pin.waitForExistence(timeout: 6) }
+        print("TAY 8dihet giữ để ghim \(times) lần"); shot("menughim"); XCTAssertTrue(pin.exists); pin.tap(); sleep(2); shot("daghim")
         press("Dịp chụp"); sleep(2); shot("dip"); let street = app.buttons["Đường phố"].firstMatch; XCTAssertTrue(street.waitForExistence(timeout: 15)); street.tap(); sleep(2); shot("duongpho"); press("Bụi Phố 400"); sleep(2); shot("buipho")
         // giữ kiểu đang dùng, sang máy ảnh khác rồi lấy lại
         press("Máy ảnh"); sleep(1); press("Giữ kiểu màu đang dùng"); sleep(2); shot("datten"); let keep = app.alerts.buttons["Giữ"]; XCTAssertTrue(keep.waitForExistence(timeout: 15)); keep.tap(); sleep(3); shot("dagiu")
