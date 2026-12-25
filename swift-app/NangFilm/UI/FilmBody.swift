@@ -157,9 +157,9 @@ struct WindLever: View {
             if wound || !free { turn = min(9, max(0, s * 0.2)); return }      // phim đã lên rồi thì cần chỉ lỏng một chút
             turn = min(Self.full, max(0, s)); let k = Int(turn / (Self.full - 5) * Double(Clack.cogs)); if k > click { Clack.cog(k - 1); click = k }
             if turn >= Self.full - 5 { gone = true; Clack.locked(); done() }
-        }.onEnded { _ in hand = nil; if gone { Clack.back() }; withAnimation(.spring(duration: 0.28, bounce: 0.12)) { turn = 0 } })
+        }.onEnded { _ in hand = nil; if gone { Clack.back(); withAnimation(.easeIn(duration: 0.1)) { turn = 0 } } else { withAnimation(.spring(duration: 0.28, bounce: 0.12)) { turn = 0 } } })      // lên phim xong thì cần bật về, đập chốt đúng lúc có tiếng
         .onChange(of: swing) { _, _ in
-            withAnimation(.easeInOut(duration: 0.53)) { turn = Self.full } completion: { withAnimation(.easeOut(duration: 0.16)) { turn = 0 } }      // bằng đúng tiếng gạt thật
+            withAnimation(.easeInOut(duration: 0.28)) { turn = Self.full } completion: { withAnimation(.easeIn(duration: 0.1).delay(0.14)) { turn = 0 } }      // bằng đúng tiếng gạt thật
             Clack.wind()
         }
         .accessibilityElement().accessibilityLabel("Lên phim").accessibilityValue(tr("Còn %ld tấm", left)).accessibilityAddTraits(.isButton).accessibilityAction { if !wound && free { Clack.wind(); done() } }
@@ -243,9 +243,9 @@ struct Curtain: View {
     static let cogs = 12                          // số nấc bánh cóc trong một lần gạt cần
     /// Vị trí từng tiếng trong tieng_may.wav, Tools/tieng_may.py in ra.
     private static let cuts: [String: (Int, Int)] = [
-        "tick0": (0, 2690), "tick1": (2690, 2690), "tick2": (5380, 2690), "tick3": (8070, 2690), "tick4": (10760, 2690), "cog0": (13450, 2778), "cog1": (16228, 2117), "cog2": (18345, 1632),
-        "cog3": (19977, 1852), "cog4": (21829, 2910), "cog5": (24739, 1676), "cog6": (26415, 1720), "cog7": (28135, 2601), "cog8": (30736, 1940), "cog9": (32676, 2558), "cog10": (35234, 1543),
-        "cog11": (36777, 1896), "stroke": (38673, 23593), "lock": (62266, 4631), "back": (66897, 7718), "fire": (74615, 17861), "open": (92476, 3219), "shut": (95695, 14642)
+        "tick0": (0, 2690), "tick1": (2690, 2690), "tick2": (5380, 2690), "tick3": (8070, 2690), "tick4": (10760, 2690), "cog0": (13450, 1111), "cog1": (14561, 1111), "cog2": (15672, 1111),
+        "cog3": (16783, 1111), "cog4": (17894, 1111), "cog5": (19005, 1112), "cog6": (20117, 1112), "cog7": (21229, 1112), "cog8": (22341, 1112), "cog9": (23453, 1111), "cog10": (24564, 1111),
+        "cog11": (25675, 1111), "lock": (26786, 2779), "stroke": (29565, 27122), "back": (56687, 8379), "fire": (65066, 14288), "open": (79354, 6130), "shut": (85484, 6703)
     ]
     private static let tape: AVAudioPCMBuffer? = {
         guard let u = Bundle.main.url(forResource: "tieng_may", withExtension: "wav"), let f = try? AVAudioFile(forReading: u), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { return nil }
@@ -259,16 +259,16 @@ struct Curtain: View {
         }
     }()
     private static let strokeKnocks: [(Double, Float, Float)] = {
-        var k: [(Double, Float, Float)] = []; for i in 0..<cogs { k.append((0.02 + Double(i) * 0.042, 0.3, 0.8)) }
-        k.append((0.535, 0.55, 0.6)); k.append((0.553, 0.85, 0.45)); return k
+        var k: [(Double, Float, Float)] = []; for i in 0..<9 { k.append((0.02 + Double(i) * 0.029, 0.28, 0.8)) }
+        k.append((0.43, 0.25, 0.7)); k.append((0.47, 0.35, 0.7)); k.append((0.529, 1, 0.5)); k.append((0.546, 0.5, 0.5)); return k      // cần trả về đập vào chốt
     }()
     /// Mỗi nhịp gõ: lúc nào (giây), mạnh bao nhiêu, đanh bao nhiêu.
     private static let knocks: [String: [(Double, Float, Float)]] = [
-        "tick": [(0, 0.5, 0.95)], "cog": [(0, 0.32, 0.8)], "lock": [(0, 0.55, 0.6), (0.018, 0.85, 0.45)], "back": [(0.02, 0.25, 0.7), (0.09, 0.2, 0.7), (0.14, 0.3, 0.6)],
+        "tick": [(0, 0.5, 0.95)], "cog": [(0, 0.3, 0.8)], "lock": [(0, 0.65, 0.6)], "back": [(0.02, 0.25, 0.7), (0.06, 0.35, 0.7), (0.104, 1, 0.5), (0.121, 0.5, 0.5)],
         "stroke": strokeKnocks,
-        "fire": [(0, 0.55, 0.9), (0.04, 1, 0.35), (0.08, 0.95, 0.25), (0.1, 0.5, 0.5)],      // chốt nhả, gương lật lên cùng màn trập, gương sập xuống
-        "soft": [(0, 0.35, 0.9), (0.04, 0.4, 0.4)],      // tốc độ chậm: rung nhẹ để khỏi nhòe ảnh
-        "shut": [(0, 0.95, 0.25), (0.02, 0.5, 0.5)], "dead": [(0, 0.4, 0.2)], "up": [(0, 0.22, 0.6)]]
+        "fire": [(0.005, 0.45, 0.85), (0.047, 0.7, 0.5), (0.069, 1, 0.3), (0.102, 0.5, 0.4), (0.2, 0.45, 0.5), (0.227, 0.3, 0.5)],      // chốt nhả, gương lật lên cùng màn trập, gương sập xuống
+        "soft": [(0.005, 0.35, 0.9), (0.069, 0.4, 0.4)],      // tốc độ chậm: rung nhẹ để khỏi nhòe ảnh
+        "shut": [(0.02, 0.9, 0.3), (0.055, 0.5, 0.5)], "dead": [(0, 0.4, 0.2)], "up": [(0, 0.22, 0.6)]]
     static func start() {
         let a = AVAudioSession.sharedInstance(); try? a.setCategory(.ambient, options: .mixWithOthers); try? a.setPreferredIOBufferDuration(0.005); try? a.setActive(true)
         if haptic == nil, CHHapticEngine.capabilitiesForHardware().supportsHaptics, let h = try? CHHapticEngine() {
@@ -297,7 +297,7 @@ struct Curtain: View {
     static func cog(_ i: Int) { play("cog\(min(cogs - 1, max(0, i)))"); knock("cog") { Haptic.tick() } }
     static func locked() { play("lock"); knock("lock") { Haptic.done() } }
     static func back() { play("back"); knock("back") }
-    static func wind() { play("stroke", "lock"); knock("stroke") { Haptic.tap() } }
+    static func wind() { play("stroke"); knock("stroke") { Haptic.tap() } }
     static func shutter(sound: Bool = true, soft: Bool = false) { if sound { play("fire") }; knock(soft ? "soft" : "fire") { Haptic.done() } }
     /// Phơi sáng: gương lật lên lúc bắt đầu, sập xuống lúc xong.
     static func open() { play("open"); knock("soft") { Haptic.tap() } }
