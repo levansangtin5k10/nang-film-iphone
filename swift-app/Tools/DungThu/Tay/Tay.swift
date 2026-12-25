@@ -17,13 +17,13 @@ final class Tay: XCTestCase {
         let u = URL(fileURLWithPath: "\(out)/\(bai)_\(step)\(t).png")
         do { try XCUIScreen.main.screenshot().pngRepresentation.write(to: u) } catch { print("TAY LOI ghi", error) }
     }
-    private func note(_ s: String) { print("TAY", bai, s) }
+    private func note(_ s: String) { print("TAY", bai, s); if s.hasPrefix("LOI") { XCTFail(s) } }     // có lỗi thì bài phải báo hỏng, không lẫn với bài đạt
 
     /// App rảnh khi nút Lưu bấm được.
     private func idle(_ seconds: Double = 150) {
-        let b = app.buttons["Lưu"], end = Date().addingTimeInterval(seconds)
+        let b = app.buttons["Lưu"], from = Date(), end = from.addingTimeInterval(seconds)
         while Date() < end { if b.exists && b.isEnabled { break }; usleep(300_000) }
-        if Date() >= end { note("LOI: chờ quá \(Int(seconds)) giây") }
+        if Date() >= end { note("LOI: chờ quá \(Int(seconds)) giây") } else if Date().timeIntervalSince(from) > 20 { note("chờ \(Int(Date().timeIntervalSince(from))) giây") }
         usleep(900_000)
     }
     private func press(_ label: String) {
