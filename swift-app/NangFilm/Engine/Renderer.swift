@@ -341,7 +341,7 @@ final class Renderer {
         }
         if p.dust > 0 && !plainFX {
             // đang kéo tay thì vẽ bụi ở cỡ nhỏ cho kịp, thả tay mới vẽ đủ nét. Đã có sẵn bản đủ nét thì dùng luôn.
-            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(p.dust)|\(p.lk)|\(g.width)x\(g.height)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|"
+            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(Overlay.dustCount(p.dust))|\(p.lk)|\(g.width)x\(g.height)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|"
             if dust?.key != name + "\(full)" {
                 let k = rough ? min(full, 900 / long) : full, key = name + "\(k)"
                 if dust?.key != key { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, $0) } }
