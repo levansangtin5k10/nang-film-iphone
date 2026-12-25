@@ -66,8 +66,8 @@ cat)
   for i in $(seq 28); do sleep 15; L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $i -gt 4 ] && [ $L -lt $(($(sysctl -n hw.ncpu) + 2)) ] && break; done; echo "chờ $((i * 15)) giây, tải $L"
   for t in $PHAN; do
     NOW=$(date +%s); for lan in 1 2; do
-      TEST_RUNNER_NF_OUT=/tmp/tay xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 && break
-      echo "$t chua dat"; grep -q 'Failed to initialize for UI testing' /tmp/tay/$t.log || break      # chỉ thử lại khi chính bộ thử không mở được
+      TEST_RUNNER_NF_OUT=/tmp/tay perl -e 'alarm 1080; exec @ARGV' xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 && break
+      echo "$t chua dat"; grep -qE 'Failed to initialize for UI testing|Error received: Connection interrupted' /tmp/tay/$t.log || break; cp /tmp/tay/$t.log /tmp/tay/$t-hong.log      # chỉ thử lại khi chính bộ thử không mở được hoặc bị đứt giữa chừng
     done
     grep -E '^TAY|error:|TEST (SUCC|FAIL)' /tmp/tay/$t.log | sort -u | head -14; echo "$t $(( $(date +%s) - NOW )) giay"
   done ;;
