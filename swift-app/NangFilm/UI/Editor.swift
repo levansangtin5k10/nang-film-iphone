@@ -402,10 +402,10 @@ final class Editor {
             for _ in 0..<80 where busy != nil { try? await Task.sleep(for: .milliseconds(250)) }      // nhường cho ảnh đang mở
             do {
                 if tries > 1 { throw PhotoError.save }      // đã hai lần dở dang: thôi tráng, lưu ảnh gốc cho chắc
-                let r = try await Task.detached(priority: .utility) { () -> (URL, Params, CGImage?) in
+                let r = try await awake(.utility, asleep: { self.letGo(n) }) { () -> (URL, Params, CGImage?) in
                     let s = try Photo.open(u), q = Self.prepare(s, base, light: true)
                     return (try Self.burn(s, q, f), q, Renderer().still(s, q, maxSide: 320).flatMap { Photo.cgImage($0) })
-                }.value
+                }
                 try await Self.toLibrary(r.0); try? FileManager.default.removeItem(at: r.0)
                 if let i = r.2 { lastShot = (u, r.1, UIImage(cgImage: i)) }
             } catch {
@@ -437,7 +437,7 @@ final class Editor {
             await before?.value
             for _ in 0..<80 where busy != nil { try? await Task.sleep(for: .milliseconds(250)) }      // nhường cho ảnh mới mở xong đã
             let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-            if ok == .authorized || ok == .limited, let u = try? await Task.detached(priority: .utility, operation: { try Self.burn(s, q, f) }).value {
+            if ok == .authorized || ok == .limited, let u = try? await awake(.utility, { try Self.burn(s, q, f) }) {
                 if (try? await Self.toLibrary(u)) != nil { rescued += 1; flash("Đã tự lưu ảnh vừa chụp vào Ảnh.") }
                 try? FileManager.default.removeItem(at: u)
             }
@@ -554,6 +554,18 @@ final class Editor {
 
     // MARK: lưu
 
+    /// Số lần app bị đưa ra nền.
+    private static var left = 0
+    private static let watchLeaving = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { left += 1 } }
+    /// Làm một việc cần GPU. Người dùng rời app giữa chừng thì iOS cắt GPU và việc đó hỏng: đợi họ quay lại rồi làm lại từ đầu, thay vì báo lỗi.
+    private func awake<T>(_ rank: TaskPriority, asleep: () -> Void = {}, _ work: @escaping () throws -> T) async throws -> T {
+        _ = Self.watchLeaving
+        while true {
+            if UIApplication.shared.applicationState == .background { asleep(); while UIApplication.shared.applicationState == .background { try? await Task.sleep(for: .milliseconds(300)) } }
+            let n = Self.left
+            do { return try await Task.detached(priority: rank) { try work() }.value } catch { if n == Self.left { throw error } }
+        }
+    }
     nonisolated private static func toLibrary(_ u: URL) async throws {
         try await PHPhotoLibrary.shared().performChanges { PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: u, options: nil) }
     }
@@ -563,11 +575,13 @@ final class Editor {
         busy = "Đang tráng ảnh…"; let q = p, f = format, id = loadID, turn = waitID
         // trong lúc lưu mà đã mở ảnh khác thì không đụng vào trạng thái của ảnh mới
         func free() { if turn == waitID { busy = nil } }
+        let pass = "luu-\(UUID().uuidString)"; rests[pass] = UIApplication.shared.beginBackgroundTask { [weak self] in self?.letGo(pass) }      // rời app ngay khi vừa tráng xong thì vẫn kịp ghi vào Ảnh
         Task {
+            defer { letGo(pass) }
             do {
                 // hỏi quyền trước, để không phải chờ tráng ảnh xong mới thấy bảng hỏi
                 let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly), began = Date()
-                let r = try await Task.detached(priority: .userInitiated) { let r = try Photo.export(s, q, f); Photo.sweep(keeping: r.url); return r }.value
+                let r = try await awake(.userInitiated, asleep: { self.letGo(pass) }) { let r = try Photo.export(s, q, f); Photo.sweep(keeping: r.url); return r }
                 Pace.save = Date().timeIntervalSince(began); keepStyle(q); if id == loadID { if p == q { saved = r.url }; ahead = []; canRedo = false }
                 guard ok == .authorized || ok == .limited else { free(); flash("Chưa được phép lưu vào Ảnh. Bấm nút chia sẻ để lưu cách khác."); return }
                 try await Self.toLibrary(r.url)
