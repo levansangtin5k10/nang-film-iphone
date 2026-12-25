@@ -275,6 +275,11 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             if (la > .012 && lb > .012) q = yb + normalize(mix(cb / lb, normalize(mix(ca / la, id, .25)), u.skp * ks)) * lb;
         }
     }
+    if (u.skp > 0. && amt > 0. && u.hasMask > .5) {   // da rất sẫm nằm trong vùng tối của film: gỡ phần xanh film nhuộm thêm, trừ chỗ vốn đã xanh như áo quần
+        float dk = clamp((pg - .2) / .8, 0., 1.) * (1. - smoothstep(.22, .5, dot(qa, L))) * smoothstep(-.08, -.01, qa.r - qa.b);
+        float cool = max(0., (q.b - q.r) - min(0., qa.b - qa.r)) * dk * .9;
+        float y0 = dot(q, L); q += float3(cool * .55, 0., -cool * .45); q += y0 - dot(q, L);
+    }
     {   // nén màu chói về trong gam, giữ nguyên sắc
         float gy = dot(q, L); float3 gk = q - gy; float hu = max(.988 - gy, .002), lw = max(gy - .014, .002);
         float3 gu = max(gk / hu, -gk / lw); float gm = max(gu.r, max(gu.g, gu.b));
