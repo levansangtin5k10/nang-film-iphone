@@ -1,0 +1,33 @@
+# Thử mua trong app (StoreKit) trên nhánh storekit: chạy bài ThuMua ngay trong app trên máy giả lập
+# với NangFilm.storekit (không cần tài khoản Apple). Kết quả vào bản nháp ban-thu-swift-mua.
+name: Mua trong app
+on:
+  push:
+    branches: [storekit]
+    paths: ['swift-app/**', '.github/workflows/mua.yml']
+concurrency: { group: storekit, cancel-in-progress: true }
+defaults: { run: { working-directory: swift-app } }
+env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
+permissions: { contents: write }
+jobs:
+  mua:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
+      - run: bash Tools/lay_mo_hinh.sh; python3 Tools/ngon_ngu.py
+      - name: Thử mua
+        run: |
+          mkdir -p /tmp/tay
+          xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
+          RT=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+' | sort -V | tail -1)
+          D=$(xcrun simctl create mua com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$RT"); xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null
+          TEST_RUNNER_NF_OUT=/tmp/tay perl -e 'alarm 2400; exec @ARGV' xcodebuild test -project NangFilm.xcodeproj -scheme ThuMua -destination "id=$D" -derivedDataPath /tmp/ds ARCHS=$(uname -m) ENABLE_TESTABILITY=YES CODE_SIGNING_ALLOWED=NO > /tmp/tay/mua.log 2>&1 || true
+          grep -E '^MUA|error:|TEST (SUCC|FAIL)' /tmp/tay/mua.log | sort -u | head -40
+          grep -q 'TEST SUCCEEDED' /tmp/tay/mua.log
+      - name: Gửi kết quả vào bản nháp
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: mkdir -p /tmp/kq && mv /tmp/tay /tmp/kq/ 2>/dev/null || true; bash Tools/gui.sh mua /tmp/kq

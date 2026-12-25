@@ -1,0 +1,117 @@
+{
+  "appPolicies": {
+    "eula": "",
+    "policies": [
+      {
+        "locale": "en_US",
+        "policyText": "",
+        "policyURL": ""
+      }
+    ]
+  },
+  "identifier": "NangFilmStoreKit",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "499000",
+      "familyShareable": false,
+      "internalID": "6A1F00A3",
+      "localizations": [
+        {
+          "description": "Mở mọi tính năng Pro, trả một lần",
+          "displayName": "Nắng Film Pro trọn đời",
+          "locale": "vi"
+        },
+        {
+          "description": "Mở mọi tính năng Pro, trả một lần",
+          "displayName": "Nắng Film Pro trọn đời",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "nangfilm.pro.lifetime",
+      "referenceName": "Pro Lifetime",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "",
+    "_compatibilityTimeRate": {},
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_lastSynchronizedDate": 0,
+    "_locale": "vi",
+    "_storefront": "VNM",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21A2F1C0",
+      "localizations": [],
+      "name": "Nắng Film Pro",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "249000",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6A1F00A1",
+          "introductoryOffer": {
+            "internalID": "6A1F00B1",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P3D"
+          },
+          "localizations": [
+            {
+              "description": "Mở mọi tính năng Pro, gia hạn mỗi năm",
+              "displayName": "Nắng Film Pro theo năm",
+              "locale": "vi"
+            },
+            {
+              "description": "Mở mọi tính năng Pro, gia hạn mỗi năm",
+              "displayName": "Nắng Film Pro theo năm",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "nangfilm.pro.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Nắng Film Pro theo năm",
+          "subscriptionGroupID": "21A2F1C0",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "39000",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6A1F00A2",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Mở mọi tính năng Pro, gia hạn mỗi tháng",
+              "displayName": "Nắng Film Pro theo tháng",
+              "locale": "vi"
+            },
+            {
+              "description": "Mở mọi tính năng Pro, gia hạn mỗi tháng",
+              "displayName": "Nắng Film Pro theo tháng",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "nangfilm.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Nắng Film Pro theo tháng",
+          "subscriptionGroupID": "21A2F1C0",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
