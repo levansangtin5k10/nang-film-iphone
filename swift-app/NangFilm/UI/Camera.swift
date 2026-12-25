@@ -14,23 +14,30 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     private var done: ((URL?) -> Void)?
     var onFrame: ((Source, CVPixelBuffer) -> Void)?
     private var level: AVCaptureDevice.RotationCoordinator?      // biết máy đang cầm dọc hay ngang, kể cả khi khóa xoay màn hình
-    private var watch: NSObjectProtocol?
+    private var watch: [NSObjectProtocol] = [], live = false      // live: màn hình chụp đang mở và muốn máy ảnh chạy
 
     override init() {
         super.init(); CVMetalTextureCacheCreate(nil, nil, GPU.chip, nil, &cache)
-        watch = NotificationCenter.default.addObserver(forName: AVCaptureDevice.subjectAreaDidChangeNotification, object: nil, queue: nil) { [weak self] _ in self?.refocus() }
+        let c = NotificationCenter.default
+        watch = [c.addObserver(forName: AVCaptureDevice.subjectAreaDidChangeNotification, object: nil, queue: nil) { [weak self] _ in self?.refocus() },
+            // app khác giành máy ảnh hay máy quá nóng: khung hình ngừng, đừng để tấm đang chụp treo mãi. Hết bị ngắt thì iOS tự chạy tiếp.
+            c.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in self?.giveUp() },
+            // dịch vụ máy ảnh của iOS bị khởi động lại: phiên chụp đã dừng, tự mở lại
+            c.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] _ in self?.giveUp(); self?.revive() }]
     }
-    deinit { if let watch { NotificationCenter.default.removeObserver(watch) } }
+    deinit { watch.forEach(NotificationCenter.default.removeObserver) }
+    private func giveUp() { q.async { self.dropLong(); if let f = self.done { self.done = nil; f(nil) } } }
+    private func revive() { q.asyncAfter(deadline: .now() + 0.5) { if self.live, self.ready, !self.session.isRunning { self.session.startRunning() } } }
 
     func start(_ result: @escaping @Sendable (Bool) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             guard ok else { result(false); return }
-            self.q.async { let old = self.ready, r = old || self.setup(); if r { if !old { self.depthOn(); self.sizeFrames() }; self.session.startRunning() }; result(r) }
+            self.q.async { let old = self.ready, r = old || self.setup(); if r { if !old { self.depthOn(); self.sizeFrames() }; self.live = true; self.session.startRunning() }; result(r) }
         }
     }
-    func stop() { q.async { self.dropLong(); self.session.stopRunning() } }
+    func stop() { q.async { self.live = false; self.dropLong(); self.session.stopRunning() } }
     /// Đóng hẳn máy ảnh: buông mọi liên hệ với màn hình để bộ nhớ được trả lại.
-    func close() { q.async { self.dropLong(); self.session.stopRunning(); self.onFrame = nil; DispatchQueue.main.async { self.onStops = nil; self.onDepth = nil; self.onZoom = nil; self.onLong = nil; self.onMeter = nil; self.onFocus = nil } } }
+    func close() { q.async { self.live = false; self.dropLong(); self.session.stopRunning(); self.onFrame = nil; DispatchQueue.main.async { self.onStops = nil; self.onDepth = nil; self.onZoom = nil; self.onLong = nil; self.onMeter = nil; self.onFocus = nil } } }
 
     private func setup() -> Bool {
         session.beginConfiguration(); defer { session.commitConfiguration() }
@@ -60,7 +67,10 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         if (try? d.lockForConfiguration()) != nil { d.videoZoomFactor = unit; d.unlockForConfiguration() }
         all = front ? [1] : L; ready = true; return true
     }
-    func swap() { q.async { if self.long != nil { return }; self.front.toggle(); if self.setup() { self.depthOn(); self.sizeFrames() } } }
+    func swap() { q.async {
+        if self.long != nil || self.done != nil { return }      // đang chụp dở mà đổi máy thì mất tấm đó
+        self.front.toggle(); var ok = self.setup(); if !ok { self.front.toggle(); ok = self.setup() }; if ok { self.depthOn(); self.sizeFrames() }
+    } }
 
     // MARK: Chân dung, chụp kèm bản đồ độ sâu
 
@@ -178,14 +188,17 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     }
     /// Bấm lần nữa để dừng sớm: giữ những gì đã phơi được.
     func endLong() { q.async { if self.long != nil { self.finishLong() } } }
-    private func dropLong() { if long == nil { return }; long = nil; let f = longDone; longDone = nil; f?(nil) }
+    /// Trả nét, màu và độ sáng về tự động sau khi phơi.
+    private func unlock() {
+        guard let d = device, (try? d.lockForConfiguration()) != nil else { return }
+        if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }; if d.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { d.whiteBalanceMode = .continuousAutoWhiteBalance }
+        if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }; d.unlockForConfiguration()
+    }
+    private func dropLong() { if long == nil { return }; long = nil; unlock(); let f = longDone; longDone = nil; f?(nil) }
     private func finishLong() {
         guard let l = long else { return }
         let f = longDone; long = nil; longDone = nil
-        if let d = device, (try? d.lockForConfiguration()) != nil {
-            if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }; if d.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { d.whiteBalanceMode = .continuousAutoWhiteBalance }
-            if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }; d.unlockForConfiguration()
-        }
+        unlock()
         // khung ngắm luôn ở chiều dọc: máy cầm ngang thì xoay ảnh cho đúng. Camera trước soi gương nên xoay ngược lại.
         var turn = Int(((level?.videoRotationAngleForHorizonLevelCapture ?? 90) - 90).rounded()); if front { turn = -turn }
         let way: CGImagePropertyOrientation = switch (turn + 360) % 360 { case 90: .right; case 180: .down; case 270: .left; default: .up }
@@ -196,7 +209,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     }
     /// Một khung hình trong lúc phơi. Khung ngắm hiện ảnh đang dần hình thành.
     private func feed(_ l: LongShot, _ pb: CVPixelBuffer, _ m: MTLTexture, _ hold: CVMetalTexture, _ t: Double) {
-        guard l.add(pb, m, at: t, hold: hold) else { long = nil; let f = longDone; longDone = nil; f?(nil); return }
+        guard l.add(pb, m, at: t, hold: hold) else { dropLong(); return }
         let p = l.progress(at: t)
         if p - longTold > 0.02 || p >= 1 { longTold = p; DispatchQueue.main.async { self.onLong?(p) } }
         if p >= 1 { finishLong(); return }
@@ -230,6 +243,8 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         }
         q.async { let f = self.done; self.done = nil; f?(out) }
     }
+    /// Lượt chụp đã kết thúc mà không có ảnh nào về: báo lỗi thay vì để nút chụp khóa mãi.
+    func photoOutput(_ o: AVCapturePhotoOutput, didFinishCaptureFor r: AVCaptureResolvedPhotoSettings, error: Error?) { q.async { if let f = self.done { self.done = nil; f(nil) } } }
     func captureOutput(_ o: AVCaptureOutput, didOutput b: CMSampleBuffer, from c: AVCaptureConnection) {
         guard let pb = CMSampleBufferGetImageBuffer(b), let cache else { return }
         var t: CVMetalTexture?

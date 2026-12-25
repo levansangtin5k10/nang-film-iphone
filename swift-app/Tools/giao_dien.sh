@@ -9,9 +9,9 @@ A=$(uname -m); mkdir -p /tmp/man /tmp/tay; xcrun metal --version > /dev/null 2>&
 RT=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+' | sort -V | tail -1); echo "$RT $A"
 # bài chạm: bật máy giả lập ngay từ đầu, để nó tự sắp xếp dữ liệu trong lúc app đang được dịch
 case "$PHAN" in test*) D0=$(xcrun simctl create to com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$RT") && xcrun simctl boot $D0;; esac
-xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds ARCHS=$A SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1 || { grep error: /tmp/sim.log | sort -u | head -40; exit 1; }
-# Engine còn được dịch cho macOS để dựng ảnh thử: có hàm chỉ iPhone mới có nên phải kiểm cả hai
-swiftc -typecheck -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift > /tmp/man/mac.log 2>&1 || { echo "LOI: Engine không dịch được cho macOS"; grep error: /tmp/man/mac.log | sort -u | head -40; exit 1; }
+xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds ARCHS=$A SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1 || { grep error: /tmp/sim.log | sort -u | head -40; exit 1; }
+# Engine còn được dịch cho macOS để dựng ảnh thử: có hàm chỉ iPhone mới có nên phải kiểm cả hai. Một máy kiểm là đủ.
+[[ "$PHAN" == *CaPhe* || "$PHAN" == *PhoDem* ]] || swiftc -typecheck -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift > /tmp/man/mac.log 2>&1 || { echo "LOI: Engine không dịch được cho macOS"; grep error: /tmp/man/mac.log | sort -u | head -40; exit 1; }
 echo "dịch xong sau $SECONDS giây"
 APP=/tmp/ds/Build/Products/Debug-iphonesimulator/NangFilm.app
 may() { if [ -n "$D0" ]; then D=$D0; else D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; fi; xcrun simctl bootstatus $D -b > /dev/null; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; }
@@ -61,6 +61,7 @@ man)
   NN=en; for i in 0 1 2 3 4 5 7 8 9; do shot en$i ${E}_TAB=$i; done; shot enchup ${E}_SHOOT=1 ${E}_LONG=3; shot encaidat ${E}_ABOUT=1 ;;
 mayphim)
   # kiểu chụp Máy phim trên máy to, máy nhỏ nhất, hai thứ tiếng
+  LAU=300      # máy giả lập vừa tạo có khi mất hơn hai phút mới mở xong app
   may to iPhone-17-Pro; shot mp_vi ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0; shot mp_gon ${E}_SHOOT=1 ${E}_LONG=0; NN=en; shot mp_en ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=8; NN=vi
   xcrun simctl shutdown $D; may nho iPhone-SE-3rd-generation && shot mp_nho ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0 ;;
 nho)
