@@ -65,9 +65,9 @@ enum Occasion: String, CaseIterable, Identifiable {
     var looks: [String] {
         switch self {
         case .all: []
-        case .daily: ["vang200", "ngay200", "xanh200", "xanh400", "chuan", "thiennhien", "rungngoc", "duongban"]
+        case .daily: ["vang200", "hanoi", "ngay200", "xanh200", "xanh400", "chuan", "thiennhien", "rungngoc", "duongban"]
         case .allDay: ["cangay400", "amban", "hophach", "chieu", "nangtat", "lamchieu"]
-        case .portrait: ["chandung", "mem160", "dienanh50", "nauam", "phimtruong", "denmin"]
+        case .portrait: ["hanoi", "chandung", "mem160", "dienanh50", "nauam", "phimtruong", "denmin"]
         case .street: ["buipho400", "bac", "denmin", "pho", "dienanh50", "cangay400"]
         case .cinema: ["dienanh50", "dem800", "phimtruong", "demngoc", "dem", "lamchieu"]
         case .memory: ["ngay200", "hn88", "xua", "lien", "he98", "ccd"]
