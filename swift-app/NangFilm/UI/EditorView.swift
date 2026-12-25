@@ -35,6 +35,7 @@ struct EditorView: View {
         .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onChange(of: m.tab) { if !coached && m.hasPhoto && !m.isSample { withAnimation(.easeOut(duration: 0.25)) { coached = true } } }     // đã tự bấm vào mục khác thì khỏi che ảnh nữa
         .onChange(of: phase) { _, v in if v == .inactive { m.rest() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in Photo.ci.clearCaches() }      // máy sắp hết bộ nhớ: trả lại phần đệm
         .onOpenURL { u in
             let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
             if let k = try? Editor.keep(u) { shoot = false; library = false; m.open(k) } else { m.flash("Không đọc được file này.") }
