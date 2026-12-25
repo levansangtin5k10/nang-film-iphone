@@ -86,7 +86,7 @@ struct Knurl: View {
 /// Núm tốc độ: xoay quanh tâm. Lúc đang xoay chỉ kêu từng nấc, nhấc tay mới đổi máy ảnh.
 struct SpeedDial: View {
     static let marks = ["A", "1000", "500", "250", "125", "60", "30", "3s", "8s", "20s"]
-    let at: Int, told: (Int) -> Void, turn: (Int) -> Void
+    let at: Int, told: (Int) -> Void, turn: (Int) -> Bool      // turn trả về false: không nhận số này, núm quay về chỗ cũ
     @State private var angle: Double?            // góc mặt số lúc tay đang giữ
     @State private var hand = 0.0
     @State private var began = 0.0
@@ -113,12 +113,12 @@ struct SpeedDial: View {
             let was = index(angle!); angle! += s; let now = index(angle!); if now != was { Clack.tick(); told(now) }
         }.onEnded { d in
             var z = angle ?? rest; if abs(z - began) < 4, hypot(d.translation.width, d.translation.height) < 6 { z = began + (d.location.x < side / 2 ? bit : -bit); Clack.tick(); told(index(z)) }      // chỉ chạm: nhích một nấc
-            let i = index(z); angle = z; withAnimation(.snappy(duration: 0.18)) { rest = (z / bit).rounded() * bit; angle = nil }; turn(i)
+            let i = index(z); angle = z; withAnimation(.snappy(duration: 0.18)) { rest = (z / bit).rounded() * bit; angle = nil }; if !turn(i) { withAnimation(.snappy) { rest = -Double(at) * bit } }
         })
         .onAppear { rest = -Double(at) * bit }
         .onChange(of: at) { _, v in if angle == nil, index(rest) != v { withAnimation(.snappy) { rest = -Double(v) * bit } } }
         .accessibilityElement().accessibilityLabel("Tốc độ").accessibilityValue(Self.marks[at])
-        .accessibilityAdjustableAction { d in let w = at + (d == .increment ? 1 : -1); if Self.marks.indices.contains(w) { turn(w) } }
+        .accessibilityAdjustableAction { d in let w = at + (d == .increment ? 1 : -1); if Self.marks.indices.contains(w) { _ = turn(w) } }
     }
 }
 

@@ -20,7 +20,11 @@ enum ProPlan: String, CaseIterable, Identifiable {
 
     /// Khóa các tính năng Pro khi chưa mua. Đang TẮT vì Sang còn thử app: mọi tính năng đều mở,
     /// màn hình mua vẫn xem và thử mua được. Bật lên (true) trước khi gửi Apple duyệt.
+    #if DEBUG
+    static let lock = ProcessInfo.processInfo.environment["NF_LOCK"] != nil      // cho bài thử xem lúc khóa đã bật
+    #else
     static let lock = false
+    #endif
 
     /// Link bắt buộc trên màn hình mua (Apple 3.1.2). Điều khoản dùng EULA chuẩn của Apple.
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!

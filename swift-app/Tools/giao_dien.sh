@@ -64,6 +64,9 @@ mayphim)
   LAU=300      # máy giả lập vừa tạo có khi mất hơn hai phút mới mở xong app
   may to iPhone-17-Pro; shot mp_vi ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0; shot mp_gon ${E}_SHOOT=1 ${E}_LONG=0; NN=en; shot mp_en ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=8; NN=vi
   xcrun simctl shutdown $D; may nho iPhone-SE-3rd-generation && shot mp_nho ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0 ;;
+nhan)
+  # nhãn PRO trên ô máy, ô màu, ống kính và trong máy ảnh
+  LAU=300; may to iPhone-17-Pro; shot nhan_may ${E}_TAB=0 ${E}_CAM=dem; shot nhan_film ${E}_TAB=1 ${E}_CAM=dem; shot nhan_xoa ${E}_TAB=4; shot nhan_chup ${E}_SHOOT=1 ${E}_LONG=0 ;;
 nho)
   may nho iPhone-SE-3rd-generation && for NN in vi en; do for i in 0 1 2 4 5 7 8 9; do shot nho_$NN$i ${E}_TAB=$i; done; shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8; done
   NN=vi; may bang iPad-Air-11-inch-M3 && for i in 1 4; do shot ipad$i ${E}_TAB=$i; done ;;

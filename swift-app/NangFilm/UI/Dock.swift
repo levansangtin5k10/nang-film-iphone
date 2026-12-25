@@ -73,7 +73,7 @@ struct LookPanel: View {
                                 }
                             }
                             ForEach(ids, id: \.self) { id in
-                                Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], wait: m.plain, on: id == sel, hint: film ? m.suits.contains(id) : id == m.suggested, pinned: m.pinned(id)) }.buttonStyle(.plain).id(id)
+                                Button { m.choose(id) } label: { LookCell(name: m.name(id), image: m.thumbs[(film ? "l" : "c") + id], wait: m.plain, on: id == sel, hint: film ? m.suits.contains(id) : id == m.suggested, pinned: m.pinned(id), pro: film ? Catalog.look(id).p != 0 : Catalog.cam(id)?.p ?? 0 != 0) }.buttonStyle(.plain).id(id)
                                     .contextMenu { Button { withAnimation(.snappy) { m.pin(id) } } label: { Label(tr(m.pinned(id) ? "Bỏ ghim" : "Ghim lên đầu"), systemImage: m.pinned(id) ? "pin.slash" : "pin") } }
                             }
                         }.padding(.horizontal, 14)
@@ -126,8 +126,16 @@ struct StyleCell: View {
     }
 }
 
+/// Nhãn nhỏ trên thứ thuộc gói Pro. Đã mua rồi thì không hiện nữa.
+struct ProTag: View {
+    static func shows(_ pro: Bool) -> Bool { pro && !Store.shared.isPro }
+    var body: some View {
+        Text(verbatim: "PRO").font(.system(size: 8.5, weight: .heavy)).foregroundStyle(Theme.bg).padding(.horizontal, 4.5).padding(.vertical, 1.5).background(Theme.sun, in: Capsule()).fixedSize().accessibilityHidden(true)
+    }
+}
+
 struct LookCell: View {
-    let name: String, image: UIImage?, wait: UIImage?, on: Bool, hint: Bool, pinned: Bool
+    let name: String, image: UIImage?, wait: UIImage?, on: Bool, hint: Bool, pinned: Bool; var pro = false
     var body: some View {
         VStack(spacing: 5) {
             ZStack { RoundedRectangle(cornerRadius: 13).fill(Theme.up.opacity(0.6)); if let image { Image(uiImage: image).resizable().scaledToFill() } else if let wait { Image(uiImage: wait).resizable().scaledToFill().opacity(0.45) } }
@@ -135,15 +143,16 @@ struct LookCell: View {
                 .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
                 .overlay(alignment: .topTrailing) { if hint { Circle().fill(Theme.sun).frame(width: 9, height: 9).padding(5).accessibilityLabel("Hợp ảnh này") } }
                 .overlay(alignment: .topLeading) { if pinned { Image(systemName: "pin.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.ink).padding(4).background(.black.opacity(0.45), in: Circle()).padding(3).accessibilityLabel("Đã ghim") } }
+                .overlay(alignment: .bottomTrailing) { if ProTag.shows(pro) { ProTag().padding(5) } }
             Text(name).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
-        }.frame(width: 72).accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
+        }.frame(width: 72).accessibilityElement(children: .combine).accessibilityValue(ProTag.shows(pro) ? "Pro" : "").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
 struct Chip: View {
-    let t: String, on: Bool; var dot = false, icon: String?
+    let t: String, on: Bool; var dot = false, icon: String?, pro = false
     var body: some View {
-        HStack(spacing: 6) { if dot { Circle().fill(Theme.sun).frame(width: 5, height: 5) }; if let icon { Image(systemName: icon).font(.system(size: 13, weight: .medium)) }; Text(tr(t)).lineLimit(1) }
+        HStack(spacing: 6) { if dot { Circle().fill(Theme.sun).frame(width: 5, height: 5) }; if let icon { Image(systemName: icon).font(.system(size: 13, weight: .medium)) }; Text(tr(t)).lineLimit(1); if ProTag.shows(pro) { ProTag() } }
             .font(.system(size: 13.5, weight: on ? .semibold : .regular)).padding(.horizontal, 13).frame(height: 34)
             .background(on ? Theme.up : Theme.up.opacity(0.28), in: Capsule()).contentShape(Rectangle())
     }

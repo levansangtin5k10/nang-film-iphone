@@ -433,12 +433,14 @@ final class Editor {
 
     private func rescue(_ s: Source, _ q: Params) {
         guard let n = s.url?.lastPathComponent else { return }
-        let f = format, before = line; held.insert(n)
+        let f = format, before = line, free = Store.shared.unlocked || Store.shared.proParts(q, photo: loadID).isEmpty; held.insert(n)
         line = Task {
             await before?.value
             for _ in 0..<80 where busy != nil { try? await Task.sleep(for: .milliseconds(250)) }      // nhường cho ảnh mới mở xong đã
             let ok = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-            if ok == .authorized || ok == .limited, let u = try? await awake(.utility, { try Self.burn(s, q, f) }) {
+            if !free, ok == .authorized || ok == .limited, let u = s.url {      // ảnh đang thử máy hay màu Pro mà chưa mua: giữ hộ ảnh gốc, không để mất
+                if (try? await Self.toLibrary(u)) != nil { rescued += 1; flash("Đã tự lưu ảnh gốc vừa chụp vào Ảnh.") }
+            } else if ok == .authorized || ok == .limited, let u = try? await awake(.utility, { try Self.burn(s, q, f) }) {
                 if (try? await Self.toLibrary(u)) != nil { rescued += 1; flash("Đã tự lưu ảnh vừa chụp vào Ảnh.") }
                 try? FileManager.default.removeItem(at: u)
             }
