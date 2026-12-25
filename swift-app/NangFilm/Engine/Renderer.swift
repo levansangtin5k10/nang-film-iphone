@@ -227,7 +227,7 @@ final class Renderer {
         let R: Float = Float(Double(min(w, h)) * 0.085 * zoom) * f.bo * f.bo * lens.size * (lens.kind == .lens ? m?.open ?? 1 : 1), hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil || flat ? 0 : 1, foot: Float = lens.kind == .pan ? 2 : m?.foot ?? 2
         u += [Float(w), Float(h), R, f.boh * lens.glow, hasM, hasD, d0, foot]
         u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, !sub.bulbs.isEmpty && f.boh > 0.01 ? 1 : 0, min(0.7, 0.42 * lens.fall * f.bo * f.bo), lead]
-        u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count), far]
+        u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count), far, 1 - sub.sun]
         func go(_ p: MTLRenderPipelineState, _ to: MTLTexture, _ T: [MTLTexture]) {
             gpu.pass(cb, p, to: to) { e in
                 e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentBytes(spots, length: spots.count * 16, index: 1); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }
@@ -310,6 +310,7 @@ final class Renderer {
         u.ex = p.exp; u.con = p.con; u.hi = p.hi; u.sh = p.sh; u.wh = p.wh; u.bk = p.bk; u.warm = p.warm; u.tint = p.tint; u.sat = p.sat; u.dh = p.dh; u.nr = p.nr
         u.grain = plainFX ? 0 : p.grain * (1 + 0.6 * max(0, p.push)) * (1 - 0.35 * max(0, -p.push)); u.gz = p.gz
         u.vig = p.vig; u.hal = p.hal; u.leak = p.leak; u.depth = p.depth; u.pop = sc.hasPerson ? p.pop : 0; u.shp = p.shp
+        if p.bo > 0.005 { u.shp -= 0.6 * min(0.13, max(0, p.shp)) }     // phông đã mờ thì chủ thể tự nổi, làm nét thêm chỉ thấy gắt
         u.skp = f.skp; u.ana = p.ana; u.fr = p.fringe; u.fe = p.fe; u.pr = p.pr; u.fd = p.fd; u.bm = p.bm; u.cool = p.look == "lamchieu" ? 0.85 * min(1, p.amt * 1.2) : 0
         if p.rex != 0 || p.rwm != 0 || p.rsat != 0 { u.rr = p.rr == 0 ? 0.45 : p.rr }
         u.rcx = p.rx; u.rcy = p.ry; u.rex = p.rex; u.rwm = p.rwm; u.rsat = p.rsat; u.rinv = p.rinv ? 1 : 0

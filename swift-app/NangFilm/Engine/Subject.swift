@@ -27,7 +27,7 @@ final class Subject: @unchecked Sendable {
         var v: [UInt8] = [], w = 0, h = 0
         func at(_ x: CGFloat, _ y: CGFloat) -> Int { v.isEmpty ? 0 : Int(v[min(h - 1, max(0, Int(y * CGFloat(h)))) * w + min(w - 1, max(0, Int(x * CGFloat(w))))]) }
     }
-    private var sun: Float = 0               // ảnh ban ngày tới mức nào, 0...1
+    private(set) var sun: Float = 0               // ảnh ban ngày tới mức nào, 0...1
     private var things = Labels(), people = Labels()
     private var handler: VNImageRequestHandler?, found: VNInstanceMaskObservation?, folk: VNInstanceMaskObservation?
     private var whole: [Int: [Int]] = [:]     // vật -> những người mà nó chỉ mới tách được một phần
