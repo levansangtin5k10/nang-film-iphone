@@ -159,4 +159,20 @@ final class Tay: XCTestCase {
         XCTAssertTrue(ky.waitForExistence(timeout: 15)); XCTAssertTrue(ky.isSelected, "mở ra không đúng máy ảnh đã chụp")
         press("Chụp ảnh"); sleep(3); shot("chuptiep"); XCTAssertTrue(app.buttons["Chụp"].waitForExistence(timeout: 15))
     }
+
+    /// Kiểu chụp Máy phim: chụp xong phải gạt cần mới chụp tiếp được, bật tự lên phim thì khỏi.
+    func test9MayPhim() {
+        bai = "10mayphim"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_PHIM": "1", "NF_LONG": "0"]; app.launch()
+        let lever = app.buttons["Lên phim"].firstMatch, shutter = app.buttons["Chụp"].firstMatch; XCTAssertTrue(lever.waitForExistence(timeout: 180)); sleep(3)
+        func left() -> String { lever.value as? String ?? "" }
+        XCTAssertEqual(left(), "Còn 36 tấm"); shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 35 tấm")
+        shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 35 tấm", "chưa lên phim mà vẫn chụp được"); shot("chualen")
+        // gạt cần theo hai đoạn thẳng nối nhau không được trong một lần kéo, nên kéo thẳng từ đầu cần xuống dưới rồi sang phải: góc quay vẫn đủ
+        let f = lever.frame, o = app.coordinate(withNormalizedOffset: .zero), hub = CGPoint(x: f.minX + 112, y: f.minY + 60)
+        o.withOffset(CGVector(dx: hub.x - 82, dy: hub.y + 36)).press(forDuration: 0.1, thenDragTo: o.withOffset(CGVector(dx: hub.x + 48, dy: hub.y + 22))); sleep(1)
+        shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 34 tấm", "gạt cần rồi mà không chụp được"); shot("dalen")
+        press("Tự lên phim"); sleep(1); for _ in 0..<3 { shutter.tap(); sleep(2) }; XCTAssertEqual(left(), "Còn 31 tấm", "tự lên phim không chạy")
+        // núm tốc độ: chạm nửa trái là nhích một nấc sang số kế tiếp phía trái
+        let dial = app.descendants(matching: .any)["Tốc độ"].firstMatch; let was = dial.value as? String; dial.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap(); sleep(2); XCTAssertNotEqual(dial.value as? String, was); note("tốc độ \(was ?? "") thành \(dial.value as? String ?? "")"); shot("tocdo")
+    }
 }

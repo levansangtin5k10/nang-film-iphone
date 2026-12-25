@@ -43,6 +43,9 @@ struct EditorView: View {
             #if DEBUG
             Demo.run(m)
             if let v = ProcessInfo.processInfo.environment["NF_LONG"], let n = Int(v) { UserDefaults.standard.set(n, forKey: "phoilau") }
+            if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil {
+                let d = UserDefaults.standard; d.set(ProcessInfo.processInfo.environment["NF_PHIM"] != nil, forKey: "mayphim"); d.set(36, forKey: "cuonphim"); d.set(true, forKey: "dalenphim"); d.set(false, forKey: "tulenphim")
+            }
             if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil { Task { await Demo.settle(m); Demo.source = m.source; shoot = true
                 if ProcessInfo.processInfo.environment["NF_BURST"] != nil, let u = m.source?.url {
                     UserDefaults.standard.set(true, forKey: "lientiep"); for _ in 0..<2 { if let k = try? Editor.keep(u) { m.develop(k, camera: "ky", portrait: false) } }
