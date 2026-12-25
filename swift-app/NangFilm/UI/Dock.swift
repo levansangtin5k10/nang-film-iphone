@@ -303,7 +303,8 @@ struct FramePanel: View {
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) {
                 if m.now.frame == 2 {
                     TextField("Viết chú thích", text: $cap).focused($typing).submitLabel(.done).font(.system(size: 14)).padding(.horizontal, 13).frame(width: 190, height: 34).background(Theme.up.opacity(0.4), in: Capsule())
-                        .onChange(of: cap) { _, v in let c = String(v.prefix(40)); if c != m.p.cap { m.p.cap = c; m.stage?.changed(final: true) } }.onSubmit { m.commit() }.onAppear { cap = m.p.cap }
+                        .onChange(of: cap) { _, v in let c = String(v.prefix(40)); if c != v { cap = c }; if c != m.p.cap { m.write(c) } }
+                        .onChange(of: typing) { _, on in if !on { m.wrote() } }.onChange(of: m.rev) { if !typing { cap = m.p.cap } }.onAppear { cap = m.p.cap }.onDisappear { m.wrote() }
                 }
                 Button { m.edit(fade: false) { $0.date.toggle() } } label: { Chip(t: "In ngày", on: m.now.date, icon: "calendar") }
                 if m.now.date { Button { m.dating = true } label: { Chip(t: "Đổi ngày", on: m.now.day != 0) } }

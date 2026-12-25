@@ -153,6 +153,10 @@ final class Editor {
     static func text(_ v: Float, _ t: Tool) -> String { t.id == "ang" ? (abs(v) < 0.003 ? "0°" : String(format: "%+.1f°", Double(v) * 15)) : text(v, t.lo) }
     static func text(_ v: Float, _ lo: Float) -> String { let r = Int((v * 100).rounded()); return lo < 0 && r > 0 ? "+\(r)" : "\(r)" }
 
+    /// Đang gõ chú thích: ảnh đổi theo từng chữ, gõ xong mới tính là một bước.
+    func write(_ c: String) { p.cap = c; if saved != nil { saved = nil }; stage?.changed(final: true) }
+    func wrote() { if p.cap != last.cap { commit() } }
+
     // MARK: chốt và hoàn tác
 
     func commit(fade: Bool = false) {
