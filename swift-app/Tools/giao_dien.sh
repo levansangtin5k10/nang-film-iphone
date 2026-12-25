@@ -6,12 +6,15 @@
 #   nho        ảnh từng màn hình trên máy nhỏ nhất và iPad
 #   test...    các bài chạm, cách nhau bằng dấu cách
 A=$(uname -m); mkdir -p /tmp/man /tmp/tay; xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
+RT=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+' | sort -V | tail -1); echo "$RT $A"
+# bài chạm: bật máy giả lập ngay từ đầu, để nó tự sắp xếp dữ liệu trong lúc app đang được dịch
+case "$PHAN" in test*) D0=$(xcrun simctl create to com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$RT") && xcrun simctl boot $D0;; esac
 xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds ARCHS=$A SWIFT_OPTIMIZATION_LEVEL=-O CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1 || { grep error: /tmp/sim.log | sort -u | head -40; exit 1; }
 # Engine còn được dịch cho macOS để dựng ảnh thử: có hàm chỉ iPhone mới có nên phải kiểm cả hai
 swiftc -typecheck -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift > /tmp/man/mac.log 2>&1 || { echo "LOI: Engine không dịch được cho macOS"; grep error: /tmp/man/mac.log | sort -u | head -40; exit 1; }
+echo "dịch xong sau $SECONDS giây"
 APP=/tmp/ds/Build/Products/Debug-iphonesimulator/NangFilm.app
-RT=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+' | sort -V | tail -1); echo "$RT $A"
-may() { D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; }
+may() { if [ -n "$D0" ]; then D=$D0; else D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; fi; xcrun simctl bootstatus $D -b > /dev/null; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; }
 E=SIMCTL_CHILD_NF; NN=vi
 # Chụp khi app báo màn hình đã yên (NF_SAN), hoặc sau đúng CHO giây nếu có đặt.
 shot() {
@@ -69,7 +72,7 @@ cat)
 *)
   may to iPhone-17-Pro; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
   # máy giả lập vừa tạo còn bận sắp xếp dữ liệu, thử ngay thì chậm gấp mấy lần hoặc không mở nổi bài thử
-  for i in $(seq 28); do sleep 15; L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $i -gt 4 ] && [ $L -lt $(($(sysctl -n hw.ncpu) + 2)) ] && break; done; echo "chờ $((i * 15)) giây, tải $L"
+  for i in $(seq 10); do sleep 15; L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $i -gt 2 ] && [ $L -lt $(($(sysctl -n hw.ncpu) + 2)) ] && break; done; echo "chờ $((i * 15)) giây, tải $L"
   for t in $PHAN; do
     NOW=$(date +%s); for lan in 1 2; do
       TEST_RUNNER_NF_OUT=/tmp/tay perl -e 'alarm 1080; exec @ARGV' xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 && break
