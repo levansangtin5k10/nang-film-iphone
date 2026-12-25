@@ -25,6 +25,24 @@ import StoreKitTest
         try? img.pngData()?.write(to: URL(fileURLWithPath: "\(out)/mua_\(t).png"))
     }
 
+    /// Màu Pro do Tự động chọn thì lưu miễn phí trên chính ảnh đó; tự chọn màu, máy, ống kính Pro thì phải mua.
+    func testTuDongKhongGai() {
+        let st = Store.shared
+        var p = Params(); p.cam = "nang"; p.look = "bac"; p.bo = 0; p.bl = 0
+        st.autoGift = (7, "bac")
+        XCTAssertTrue(st.proParts(p, photo: 7).isEmpty, "MUA LOI: màu Pro do Tự động chọn vẫn bị tính Pro")
+        XCTAssertFalse(st.proParts(p, photo: 8).isEmpty, "MUA LOI: màu Pro tự chọn trên ảnh khác không bị tính Pro")
+        p.look = "dienanh50"; XCTAssertFalse(st.proParts(p, photo: 7).isEmpty, "MUA LOI: đổi sang màu Pro khác không bị tính Pro")
+        p.look = "hanoi"; p.bo = 0.6; p.bl = 2; XCTAssertEqual(st.proParts(p, photo: 7).count, 1, "MUA LOI: ống kính Xoáy không bị tính Pro")
+        p.bl = 0; p.cam = "dem"; XCTAssertEqual(st.proParts(p, photo: 7).count, 1, "MUA LOI: máy Phố Đêm không bị tính Pro")
+        // mọi màu Tự động có thể chọn đều phải có trong danh sách màu
+        for m in [Auto.Mood.night, .golden, .person, .sky, .green, .indoor, .grey, .day] {
+            for r in Auto.recipes(m) + Auto.recipes(m, warm: true) { XCTAssertNotNil(Catalog.looks.first { $0.id == r.look }, "MUA LOI: Tự động dùng màu lạ \(r.look)") }
+        }
+        st.autoGift = nil
+        print("MUA Tự động không gài: xong")
+    }
+
     func testMua() async throws {
         let st = Store.shared
         await st.load()
