@@ -111,8 +111,21 @@ enum Grade {
             if lift > 0 { o *= 1 + lift * pow(y, 1.2) }
             // vùng gần trắng của ảnh scan film thật sáng hẳn lên, không xám đục
             let y5 = y * y * y * y * y; o *= 1 + airy * y5 * (1 - y)
-            return o
+            return old > 0 ? keepGold(c, o, old) : o
         }
+    }
+
+    /// Vải vàng, hoa vàng, đồ ăn cam: phần kéo sáng ở trên làm kênh đỏ chạm trần trước nên màu nhạt thành kem.
+    /// Giữ lại gần đủ độ đậm của màu gốc ở đúng những chỗ vàng cam vừa sáng vừa rực, chừa da người.
+    private static func keepGold(_ c: SIMD3<Float>, _ o: SIMD3<Float>, _ a: Float) -> SIMD3<Float> {
+        let t = c.max(), d = t - c.min()
+        if t != c.x || t < 0.55 || d < 0.3 * t { return o }
+        func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let q = cl((x - a) / (b - a)); return q * q * (3 - 2 * q) }
+        let s = d / t, h = 60 * (c.y - c.z) / d
+        let w = ramp(0.3, 0.5, s) * ramp(0.55, 0.8, t) * ramp(12, 25, h) * (1 - ramp(56, 66, h)) * (1 - 0.7 * skin(c)) * a
+        let m = max(o.max(), 1e-4), k = 1 + w * (min(1.6, max(1, 0.95 * s * m / max(m - o.min(), 1e-4))) - 1)
+        let v = SIMD3<Float>(repeating: lum(o)), q = v + (o - v) * k
+        return q - max(0, q.max() - 1)
     }
 
     private static func tone(_ p: Params) -> (SIMD3<Float>, SIMD3<Float>) -> SIMD3<Float> {
