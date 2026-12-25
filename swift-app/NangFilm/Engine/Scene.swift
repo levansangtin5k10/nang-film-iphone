@@ -339,13 +339,13 @@ enum Auto {
         let L = recipes(m, warm: cast(s) > 0.11)
         // da rất sẫm nằm trong vùng tối của film: màu nhuộm bóng xanh két sẽ làm da ngả xanh, nên đổi sang màu nắng vàng
         let deep = deepSkin(s)
-        // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu ảnh in cũ, da nâu ấm; màu dương bản đậm quá làm da loang và ngả xanh: thay bằng màu mềm
+        // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu nâu ấm; màu dương bản đậm quá làm da loang và ngả xanh: thay bằng màu mềm
         if !deep { return L }
-        let swap: [String: (look: String, amt: Float)] = ["nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("hn88", 0.65), "duongban": ("mem160", 0.9)]
-        // màu thay thế đã có sẵn trong danh sách thì dùng màu ảnh in cũ, để lần bấm nào cũng ra kiểu khác
+        let swap: [String: (look: String, amt: Float)] = ["nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("nauam", 0.85), "duongban": ("mem160", 0.9)]
+        // màu thay thế đã có sẵn trong danh sách thì dùng màu nâu ấm, để lần bấm nào cũng ra kiểu khác
         return L.map { r in
             guard let q = swap[r.look] else { return r }
-            return L.contains { $0.look == q.look } ? (look: "hn88", amt: 0.9, neg: r.neg) : (look: q.look, amt: q.amt, neg: r.neg)
+            return L.contains { $0.look == q.look } ? (look: "nauam", amt: 0.85, neg: r.neg) : (look: q.look, amt: q.amt, neg: r.neg)
         }
     }
 
