@@ -37,7 +37,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     }
     func stop() { q.async { self.live = false; self.dropLong(); self.session.stopRunning() } }
     /// Đóng hẳn máy ảnh: buông mọi liên hệ với màn hình để bộ nhớ được trả lại.
-    func close() { q.async { self.live = false; self.dropLong(); self.session.stopRunning(); self.onFrame = nil; DispatchQueue.main.async { self.onStops = nil; self.onDepth = nil; self.onZoom = nil; self.onLong = nil; self.onMeter = nil; self.onFocus = nil } } }
+    func close() { q.async { self.live = false; self.dropLong(); self.session.stopRunning(); self.onFrame = nil; DispatchQueue.main.async { self.onStops = nil; self.onDepth = nil; self.onZoom = nil; self.onLong = nil; self.onMeter = nil; self.onTaken = nil; self.onFocus = nil } } }
 
     private func setup() -> Bool {
         session.beginConfiguration(); defer { session.commitConfiguration() }
@@ -217,6 +217,10 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     }
 
     /// Máy cho phép tắt tiếng chụp của iOS thì app dùng tiếng màn trập của mình. Nơi luật bắt buộc có tiếng thì iOS giữ tiếng gốc.
+    /// Cửa trập đang mở lâu tới mức rung tay cũng nhòe.
+    var slow: Bool { (device?.exposureDuration.seconds ?? 0) > 1 / 45.0 }
+    var onTaken: (() -> Void)?               // đã phơi xong tấm ảnh, chưa xử lý
+    func photoOutput(_ o: AVCapturePhotoOutput, didCapturePhotoFor r: AVCaptureResolvedPhotoSettings) { DispatchQueue.main.async { self.onTaken?() } }
     var canHush: Bool { if #available(iOS 18.0, *) { return photo.isShutterSoundSuppressionSupported }; return false }
     func shoot(flash: Bool, hush: Bool = false, _ f: @escaping (URL?) -> Void) {
         q.async {
@@ -622,7 +626,7 @@ struct CameraScreen: View {
             return
         }
         busy = true; let own = film && sound && shooter.canHush
-        if film { curtain += 1; Clack.shutter(sound: own, soft: speed > 4) } else { Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false } }
+        if film { curtain += 1; let soft = speed > 4 || shooter.slow; shooter.onTaken = soft ? { Clack.drop() } : nil; Clack.shutter(sound: own, soft: soft) } else { Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false } }
         shooter.shoot(flash: flash, hush: own) { u in DispatchQueue.main.async { busy = false; if let u { took(u, portrait && canDepth) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
     }
 }

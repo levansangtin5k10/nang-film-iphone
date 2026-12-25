@@ -259,22 +259,25 @@ struct Curtain: View {
         }
     }()
     private static let strokeKnocks: [(Double, Float, Float)] = {
-        var k: [(Double, Float, Float)] = []; for i in 0..<9 { k.append((0.02 + Double(i) * 0.029, 0.28, 0.8)) }
-        k.append((0.43, 0.25, 0.7)); k.append((0.47, 0.35, 0.7)); k.append((0.529, 1, 0.5)); k.append((0.546, 0.5, 0.5)); return k      // cần trả về đập vào chốt
+        var k: [(Double, Float, Float)] = []; for i in 0..<9 { k.append((0.02 + Double(i) * 0.029, 0.45, 0.8)) }
+        k.append((0.43, 0.45, 0.7)); k.append((0.47, 0.55, 0.7)); k.append((0.529, 1, 0.5)); k.append((0.546, 0.8, 0.5)); return k      // cần trả về đập vào chốt
     }()
     /// Mỗi nhịp gõ: lúc nào (giây), mạnh bao nhiêu, đanh bao nhiêu.
     private static let knocks: [String: [(Double, Float, Float)]] = [
-        "tick": [(0, 0.5, 0.95)], "cog": [(0, 0.3, 0.8)], "lock": [(0, 0.65, 0.6)], "back": [(0.02, 0.25, 0.7), (0.06, 0.35, 0.7), (0.104, 1, 0.5), (0.121, 0.5, 0.5)],
+        "tick": [(0, 0.72, 0.9)], "cog": [(0, 0.5, 0.8)], "lock": [(0, 0.9, 0.55)], "back": [(0.02, 0.45, 0.7), (0.06, 0.55, 0.7), (0.104, 1, 0.5), (0.121, 0.8, 0.5)],
         "stroke": strokeKnocks,
-        "fire": [(0.005, 0.45, 0.85), (0.047, 0.7, 0.5), (0.069, 1, 0.3), (0.102, 0.5, 0.4), (0.2, 0.45, 0.5), (0.227, 0.3, 0.5)],      // chốt nhả, gương lật lên cùng màn trập, gương sập xuống
-        "soft": [(0.005, 0.35, 0.9), (0.069, 0.4, 0.4)],      // tốc độ chậm: rung nhẹ để khỏi nhòe ảnh
-        "shut": [(0.02, 0.9, 0.3), (0.055, 0.5, 0.5)], "dead": [(0, 0.4, 0.2)], "up": [(0, 0.22, 0.6)]]
+        "fire": [(0.005, 0.7, 0.85), (0.047, 0.9, 0.5), (0.069, 1, 0.3), (0.102, 0.8, 0.4), (0.2, 0.75, 0.45), (0.227, 0.55, 0.5)],      // chốt nhả, gương lật lên cùng màn trập, gương sập xuống
+        "soft": [(0.005, 0.45, 0.9), (0.069, 0.45, 0.4)],      // tốc độ chậm: rung nhẹ để khỏi nhòe ảnh, phơi xong mới rung mạnh ("drop")
+        "drop": [(0, 1, 0.3), (0.03, 0.7, 0.45)],
+        "shut": [(0.02, 1, 0.3), (0.055, 0.8, 0.45)], "dead": [(0, 0.6, 0.2)], "up": [(0, 0.35, 0.6)]]
     static func start() {
         let a = AVAudioSession.sharedInstance(); try? a.setCategory(.ambient, options: .mixWithOthers); try? a.setPreferredIOBufferDuration(0.005); try? a.setActive(true)
         if haptic == nil, CHHapticEngine.capabilitiesForHardware().supportsHaptics, let h = try? CHHapticEngine() {
             h.playsHapticsOnly = true; h.isAutoShutdownEnabled = true; h.resetHandler = { Task { @MainActor in haptic = nil; beats = [:]; if engine.isRunning { start() } } }; haptic = h
             beats = knocks.compactMapValues { k in
-                let e = k.map { CHHapticEvent(eventType: .hapticTransient, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: $0.1), CHHapticEventParameter(parameterID: .hapticSharpness, value: $0.2)], relativeTime: $0.0) }
+                var e = k.map { CHHapticEvent(eventType: .hapticTransient, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: $0.1), CHHapticEventParameter(parameterID: .hapticSharpness, value: $0.2)], relativeTime: $0.0) }
+                // cú đập mạnh có thêm một nhịp rung ngắn đi kèm, tay cảm được sức nặng của gương
+                for h in k where h.1 >= 0.9 { e.append(CHHapticEvent(eventType: .hapticContinuous, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: h.1 * 0.85), CHHapticEventParameter(parameterID: .hapticSharpness, value: h.2 * 0.7)], relativeTime: h.0, duration: 0.035)) }
                 return (try? CHHapticPattern(events: e, parameters: [])).flatMap { try? h.makePlayer(with: $0) }
             }
         }
@@ -302,6 +305,8 @@ struct Curtain: View {
     /// Phơi sáng: gương lật lên lúc bắt đầu, sập xuống lúc xong.
     static func open() { play("open"); knock("soft") { Haptic.tap() } }
     static func shut() { play("shut"); knock("shut") { Haptic.done() } }
+    /// Phơi xong ở tốc độ chậm: gương sập xuống.
+    static func drop() { knock("drop") { Haptic.done() } }
     static func dead() { knock("dead") { Haptic.tick() } }      // chưa lên phim: nút cứng, không kêu
     static func letGo() { knock("up") }
 }

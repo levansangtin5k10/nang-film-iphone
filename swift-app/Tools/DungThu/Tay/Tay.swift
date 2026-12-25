@@ -191,7 +191,7 @@ final class Tay: XCTestCase {
         let long = app.buttons["Phơi sáng dài"].firstMatch, buy = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Khôi phục'")).firstMatch
         XCTAssertTrue(long.waitForExistence(timeout: 180)); sleep(3); shot("mayanh"); app.buttons["Hè 98"].firstMatch.tap(); sleep(2); XCTAssertFalse(buy.exists, "ngắm thử máy Pro mà đã hỏi mua"); shot("mayPro")
         long.tap(); XCTAssertTrue(buy.waitForExistence(timeout: 20), "bật phơi sáng mà không hỏi mua"); shot("hoimua"); XCTAssertEqual(long.value as? String, "Tắt")
-        let x = app.buttons["Đóng"].allElementsBoundByIndex.last; if let x, x.isHittable { x.tap() } else { app.swipeDown(velocity: .fast) }
+        let x = app.buttons.matching(NSPredicate(format: "label == 'Đóng'")).allElementsBoundByIndex.last; if let x, x.isHittable { x.tap() } else { app.swipeDown(velocity: .fast) }
         sleep(2); XCTAssertFalse(buy.exists, "không đóng được màn hình mua"); XCTAssertTrue(app.buttons["Chụp"].firstMatch.isHittable); shot("donglai")
     }
 }
