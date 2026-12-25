@@ -32,6 +32,13 @@ lien)
   for i in $(seq 200); do grep -q "NF_BURST b" /tmp/man/dut.log && break; sleep 1; done; sleep 4; CHO=150 shot lai ${E}_RESUME=1; grep -hE "NF_BURST|NF_LOOSE|NF_RESUME" /tmp/man/*.log ;;
 nhip)
   may to iPhone-17-Pro; sleep 60; CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
+treo)
+  # mở ảnh đêm nhiều lần, đo thời gian; quá 90 giây thì ghi lại app đang kẹt ở hàm nào
+  may to iPhone-17-Pro; sleep 60
+  for k in 1 2 3 4; do for n in pho0 dem0 neon0; do f=$(ls /tmp/anh/$n.* 2>/dev/null | head -1); [ -n "$f" ] || continue
+    T0=$(date +%s); LAU=90 shot treo_${n}_$k ${E}_PHOTO=$f; T=$(($(date +%s) - T0)); echo "TREO $n lan $k $T giay, tai $(sysctl -n vm.loadavg)" | tee -a /tmp/man/treo.log
+    [ $T -lt 85 ] || { P=$(pgrep -f 'NangFilm.app/NangFilm' | head -1); [ -z "$P" ] || sample $P 5 -file /tmp/man/ket_${n}_$k.txt > /dev/null 2>&1; }
+  done; done ;;
 man)
   may to iPhone-17-Pro
   # mở RAW: chụp sớm để thấy bản xem trước, rồi chụp lúc xong
