@@ -18,7 +18,11 @@ import StoreKitTest
 
     private func shot(_ t: String) async {
         try? await Task.sleep(for: .seconds(2))
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(out)/mua_\(t).png"))
+        // chụp ngay trong app (bài chạy trong app không được dùng XCUIScreen)
+        let ws = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let w = ws.first(where: \.isKeyWindow) ?? ws.first else { return }
+        let img = UIGraphicsImageRenderer(bounds: w.bounds).image { _ in for v in ws where !v.isHidden { v.drawHierarchy(in: v.frame, afterScreenUpdates: true) } }
+        try? img.pngData()?.write(to: URL(fileURLWithPath: "\(out)/mua_\(t).png"))
     }
 
     func testMua() async throws {
