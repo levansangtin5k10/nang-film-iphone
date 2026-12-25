@@ -388,6 +388,7 @@ struct FocusU {
     float haze, bend;                    // vùng sáng tỏa mờ; mặt nét cong, giữa ảnh mờ ít hơn rìa
     float mode, gap;                     // 1 = chừa một dải ngang nét, 2 = lia máy; khoảng cách giữa các điểm lấy mẫu
     float far;                           // độ gần lệch chừng này sau chủ thể thì mờ hết cỡ
+    float night;                         // ảnh đêm tới mức nào, 0...1
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
@@ -441,6 +442,9 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     float3 o = max(t.sample(lin, in.uv).rgb, 0.); float w = (1. - smoothstep(.03, .35, m)) * (1. - .98 * coc.sample(lin, in.uv).b), hi = smoothstep(.7, .98, max(o.r, max(o.g, o.b)));
     float around = dot(thumb.sample(lin, in.uv).rgb, L);
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around)));
+    // Ảnh đêm: đèn cháy trắng thật ra sáng gấp nhiều lần mức máy ghi được. Trả lại phần đó thì đốm to vẫn trong và sáng, không xỉn thành xám.
+    float clip = smoothstep(.9, 1., max(o.r, max(o.g, o.b)));
+    l += pow(o, float3(2.2)) * u.night * u.boh * 36. * clip * clip * (1. - smoothstep(.3, .85, around));
     return float4(l * w, w);
 }
 
