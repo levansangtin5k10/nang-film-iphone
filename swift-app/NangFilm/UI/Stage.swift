@@ -16,8 +16,10 @@ struct Stage: UIViewRepresentable {
 /// Mọi thẻ: giữ để xem ảnh gốc, chụm để phóng, chạm đúp phóng nhanh, chạm hai ngón để hoàn tác.
 final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private unowned let model: Editor
-    private var rA = StageView.renderer(), rB = StageView.renderer()
-    private static func renderer() -> Renderer { let r = Renderer(); r.live = true; return r }
+    private var rA = Renderer(), rB = Renderer()
+    private func renderer() -> Renderer { let r = Renderer(); r.live = true; r.baked = { [weak self] in self?.dirty = true; self?.wake() }; return r }
+    /// Tay đang kéo hay ảnh đang lật: việc phụ phía sau nên nhường máy.
+    var handling: Bool { active || flip != nil }
     private var source: Source?
     private var current: Layer?, previous: Layer?, coming: Layer?, plain: Layer?
     private var plainKey: Params?
@@ -49,6 +51,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     init(_ m: Editor) {
         model = m
         super.init(frame: .zero, device: GPU.chip)
+        rA = renderer(); rB = renderer()
         delegate = self; colorPixelFormat = GPU.displayFormat; framebufferOnly = true; isPaused = true; enableSetNeedsDisplay = false
         preferredFramesPerSecond = 120; clearColor = MTLClearColor(red: 0.063, green: 0.049, blue: 0.043, alpha: 1)
         if let l = layer as? CAMetalLayer { l.colorspace = Photo.p3; l.maximumDrawableCount = 3 }
@@ -70,7 +73,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
 
     // MARK: gọi từ Editor
 
-    func load(_ s: Source, peek: Bool = false) { peeking = peek; source = s; rA = Self.renderer(); rB = Self.renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
+    func load(_ s: Source, peek: Bool = false) { peeking = peek; source = s; rA = renderer(); rB = renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
     /// Đã cân màu xong: ảnh gốc tan dần sang ảnh film.
     func ready() { model.comparing = false; previous = plain; current = nil; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
     /// Ảnh thật đã sẵn sàng sau bản chụp lúc rời app: tan dần từ bản đó sang.

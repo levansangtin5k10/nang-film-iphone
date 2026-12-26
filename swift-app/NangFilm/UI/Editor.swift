@@ -500,8 +500,8 @@ final class Editor {
     nonisolated private func draw(_ jobs: [(String, Params)], _ s: Source, _ id: Int) async {
         let r = Renderer(); r.plainFX = true; var batch: [String: UIImage] = [:]
         for (i, j) in jobs.enumerated() {
-            // người dùng vừa bấm Tự động hay Lưu thì nhường máy, xong việc đó mới vẽ ô tiếp
-            while await MainActor.run(body: { id == self.loadID && self.busy != nil }) { try? await Task.sleep(for: .milliseconds(120)) }
+            // người dùng vừa bấm Tự động hay Lưu, hoặc tay đang kéo trên ảnh, thì nhường máy, xong việc đó mới vẽ ô tiếp
+            while await MainActor.run(body: { id == self.loadID && (self.busy != nil || self.stage?.handling == true) }) { try? await Task.sleep(for: .milliseconds(120)) }
             var q = j.1; q.ratio = 1; q.turn = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0; q.bo = 0     // ô nhỏ không cần xóa phông, khỏi phải chờ tách chủ thể
             autoreleasepool { if let t = r.still(s, q, maxSide: 180, flat: true), let g = Photo.cgImage(t) { batch[j.0] = UIImage(cgImage: g) } }
             if i % 3 == 2 || i == jobs.count - 1 {

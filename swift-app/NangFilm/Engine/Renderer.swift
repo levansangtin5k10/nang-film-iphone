@@ -122,7 +122,23 @@ final class Renderer {
     private var lut: MTLTexture?, lutKey: Params.LutKey?
     private var face: MTLTexture?, faceKey: [[Float]]?, faceSrc: UUID?
     private var prot: (geo: Geometry, src: UUID, map: Protect)?
-    private var dust: (key: String, tex: MTLTexture)?
+    private var dust: (key: String, name: String, tex: MTLTexture)?
+    private let bake = Bake()
+    /// Màn hình gắn vào để được gọi (luồng chính) khi lớp bụi đủ nét đã vẽ xong ở luồng nền.
+    var baked: (() -> Void)?
+    /// Lớp bụi đủ nét vẽ bằng CPU mất cả chục mili giây, nên lúc nhấc tay thì vẽ ở luồng nền, tạm hiện bản nhỏ.
+    private final class Bake: @unchecked Sendable {
+        private let lock = NSLock(); private var want = "", got: MTLTexture?
+        func take(_ key: String) -> MTLTexture? { lock.lock(); defer { lock.unlock() }; return want == key ? got : nil }
+        func start(_ key: String, _ make: @escaping () -> MTLTexture?, _ done: (() -> Void)?) {
+            lock.lock(); let same = want == key; want = key; if !same { got = nil }; lock.unlock(); if same { return }
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let t = make(); guard let self else { return }
+                self.lock.lock(); let still = self.want == key; if still { self.got = t }; self.lock.unlock()
+                if still && t != nil { DispatchQueue.main.async { done?() } }
+            }
+        }
+    }
     private var top: (key: String, tex: MTLTexture?)?
     private lazy var white: MTLTexture = gpu.r8([255], 1, 1)!
     private lazy var zero: MTLTexture = gpu.r8([0], 1, 1)!
@@ -145,9 +161,9 @@ final class Renderer {
     }
     /// Ảnh tạm chỉ dùng trong lúc dựng nền, giữ lại để khỏi xin bộ nhớ mới mỗi khung hình.
     private var scratch: [String: MTLTexture] = [:]
-    private func temp(_ name: String, _ w: Int, _ h: Int) -> MTLTexture? {
+    private func temp(_ name: String, _ w: Int, _ h: Int, mips: Bool = false) -> MTLTexture? {
         if let t = scratch[name], t.width == w, t.height == h { return t }
-        let t = gpu.texture(w, h); scratch[name] = t; return t
+        let t = gpu.texture(w, h, mips: mips); scratch[name] = t; return t
     }
 
     private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ want: Params.Focus?, keep: Int) -> Base? {
@@ -203,18 +219,17 @@ final class Renderer {
         bases.append(b); return b
     }
 
-    private struct Defocus { let w, h: Int, rough: Bool, coc, back, lens, fill: MTLTexture }
-    private var work: Defocus?, spots: [SIMD4<Float>] = [], spotsOf = 0
+    private struct Defocus { let coc, back, lens, fill: MTLTexture }
+    private var spots: [SIMD4<Float>] = [], spotsOf = 0
     /// Làm mờ phông. Trả về ảnh cùng cỡ với `raw`.
     private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?) -> MTLTexture? {
         let sub = s.focusSubject(), lens = Lens.at(f.bl), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
         let k = min(1, 2400 / Double(max(g.width, g.height))), w = max(8, Int(Double(g.width) * k)), h = max(8, Int(Double(g.height) * k))
-        if work == nil || work!.w != w || work!.h != h || work!.rough != rough {
-            let n = rough ? 2 : 1
-            guard let c = gpu.texture(w, h), let b = gpu.texture(w, h, mips: true), let l = gpu.texture(w / n, h / n), let q = gpu.texture(w / n, h / n) else { return nil }
-            work = Defocus(w: w, h: h, rough: rough, coc: c, back: b, lens: l, fill: q)
-        }
-        guard let t = work, let out = spare ?? gpu.texture(g.width, g.height) else { return nil }
+        // giữ sẵn cả bộ đệm lúc kéo lẫn lúc buông, để chạm tay vào hay nhấc tay lên không phải xin lại bộ nhớ
+        let n = rough ? 2 : 1, tag = rough ? "keo" : ""
+        guard let c = temp("coc", w, h), let b = temp("back", w, h, mips: true), let l = temp("lens" + tag, w / n, h / n), let q = temp("fill" + tag, w / n, h / n) else { return nil }
+        let t = Defocus(coc: c, back: b, lens: l, fill: q)
+        guard let out = spare ?? gpu.texture(g.width, g.height) else { return nil }
         // chưa thấy chủ thể thì lấy nét ở giữa ảnh
         var at = point ? g.fromSource(CGFloat(f.bx), CGFloat(f.by)) : CGPoint(x: 0.5, y: 0.5)
         if lens.kind == .band, let o = m, o.foot < 1.5 { at.y = max(0.3, min(0.8, g.fromSource(0.5, CGFloat(o.foot)).y - 0.08)) }
@@ -270,7 +285,7 @@ final class Renderer {
             }
         }
         var fore = white
-        if ahead > 0.02, let a = gpu.texture(max(8, w / 2), max(8, h / 2), mips: true), let b = gpu.texture(max(8, w / 2), max(8, h / 2)), let c = gpu.texture(max(8, w / 2), max(8, h / 2)) {
+        if ahead > 0.02, let a = temp("truoc1", max(8, w / 2), max(8, h / 2), mips: true), let b = temp("truoc2", max(8, w / 2), max(8, h / 2)), let c = temp("truoc3", max(8, w / 2), max(8, h / 2)) {
             go(gpu.frontSrc, a, [raw, t.coc]); if let e = cb.makeBlitCommandEncoder() { e.generateMipmaps(for: a); e.endEncoding() }
             go(gpu.front, b, [a, t.coc, sub.depth ?? white]); go(gpu.frontFill, c, [b]); fore = c
         }
@@ -278,7 +293,7 @@ final class Renderer {
         return out
     }
 
-    func reset() { scratch = [:]; work = nil; bases = []; prot = nil; dust = nil; top = nil; face = nil; faceKey = nil }
+    func reset() { scratch = [:]; bases = []; prot = nil; dust = nil; top = nil; face = nil; faceKey = nil }
 
     private func lutTexture(_ p: Params) -> MTLTexture? {
         let k = p.lutKey
@@ -345,10 +360,14 @@ final class Renderer {
         }
         if p.dust > 0 && !plainFX {
             // đang kéo tay thì vẽ bụi ở cỡ nhỏ cho kịp, thả tay mới vẽ đủ nét. Đã có sẵn bản đủ nét thì dùng luôn.
-            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(Overlay.dustCount(p.dust))|\(p.lk)|\(g.width)x\(g.height)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|"
-            if dust?.key != name + "\(full)" {
-                let k = rough ? min(full, 900 / long) : full, key = name + "\(k)"
-                if dust?.key != key { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, $0) } }
+            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(Overlay.dustCount(p.dust))|\(p.lk)|\(g.width)x\(g.height)|", key = name + "\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|\(full)", low = min(full, 900 / long)
+            func draw(_ k: CGFloat, _ key: String) { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, name, $0) } }
+            if dust?.key != key {
+                if let t = bake.take(key) { dust = (key, name, t) }
+                else if rough || (live && low < full) {
+                    if dust?.name != name { draw(low, low == full ? key : name) }      // nghiêng hay dời khung thì bụi vẫn nằm yên trên tấm phim
+                    if !rough, dust?.key != key { let gpu = gpu; bake.start(key, { Overlay.dust(p, W * full, H * full, pm, gpu) }, baked) }
+                } else { draw(full, key) }
             }
             u.hasDust = dust == nil ? 0 : 1
         }
