@@ -105,10 +105,11 @@ struct SheetPlan {
     func tidy() { saved = nil; base = shots.isEmpty ? nil : plan.draw(pairs, film: film, rings: [], pixels: 3e6).map { UIImage(cgImage: $0) } }
     /// Lên màu lần lượt từng ảnh. Đổi film giữa chừng thì bỏ lượt cũ.
     func develop() {
-        job?.cancel(); var p = Params(); p.use(camera: Catalog.cam(cam) ?? Catalog.cams[0]); p.frame = 0; p.date = false; let q = p
+        job?.cancel(); var p = Params(); p.use(camera: Catalog.cam(cam) ?? Catalog.cams[0]); p.frame = 0; p.date = false; let look = p, first = Int.random(in: 1...99_999)
         job = Task {
             let todo = shots.filter { $0.done == nil }; var last = Date()
-            for s in todo {
+            for (i, s) in todo.enumerated() {
+                var worn = look; worn.lk = first + i; let q = worn      // mỗi tấm một vệt sáng, một lớp bụi riêng
                 while UIApplication.shared.applicationState == .background { try? await Task.sleep(for: .milliseconds(300)); if Task.isCancelled { return } }      // ở nền thì iOS không cho dùng GPU
                 let g = await Task.detached(priority: .userInitiated) { () -> CGImage? in
                     guard let t = try? Photo.texture(CIImage(cgImage: s.raw), maxSide: nil, mips: true, raw: false), let o = Renderer().still(Source(texture: t, headroom: 1), q, maxSide: 900) else { return nil }

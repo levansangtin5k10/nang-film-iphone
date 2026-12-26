@@ -38,7 +38,8 @@ for j in list {
             let key = "\(input.path) \(srgb) \(look)"; var s: Source! = !dump && kept?.key == key ? kept!.s : nil; let had = s != nil; if !had { kept = nil }
             let t0 = try sw.measure { if !had { s = try Photo.open(input) } }
             let t1 = sw.measure { if look && !had { Photo.analyse(s) } }; kept = (key, s)
-            var p = Params(); if let c = j["cam"] as? String { p.use(camera: Catalog.cam(c)!) }; if let c = j["look"] as? String { p.use(look: Catalog.look(c)) }
+            var p = Params(); p.lk = input.lastPathComponent.utf8.reduce(7) { ($0 * 31 + Int($1)) % 99_991 } + 1     // mỗi ảnh thử một vệt sáng riêng, lượt nào cũng như nhau
+            if let c = j["cam"] as? String { p.use(camera: Catalog.cam(c)!) }; if let c = j["look"] as? String { p.use(look: Catalog.look(c)) }
             let t2 = sw.measure { if auto { Auto.light(&p, s.scene); Auto.faces(&p, s, Renderer()); Auto.skin(&p, s, Renderer()) } }
             Matting.dump = (j["out"] as? String).flatMap { o in ["_mo0.png", "_ong1.png"].first { o.hasSuffix($0) }.map { o.replacingOccurrences(of: $0, with: ".vien") } }
             if let n = j["beauty"] as? Int { let t = sw.measure { Auto.beauty(&p, s, Renderer(), turn: n) }; print("  tự động", Auto.mood(s.scene), p.look, t) }
