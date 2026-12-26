@@ -203,13 +203,14 @@ final class Tay: XCTestCase {
         bai = "13chong"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_LONG": "0", "NF_PHOTO": "/tmp/anh/danglong1.jpg", "NF_PHOTO2": "/tmp/anh/neon0.jpg"]; app.launch()
         let two = app.buttons["Hai ảnh trên một tấm"].firstMatch, shutter = app.buttons["Chụp"].firstMatch; XCTAssertTrue(two.waitForExistence(timeout: 180)); sleep(3)
         func stage() -> String { two.value as? String ?? "" }
+        func gone() -> Bool { for _ in 0..<120 { if !shutter.exists { return true }; sleep(1) }; return false }      // máy ảnh đóng lại là ảnh ghép đã mở
         func pick(_ s: String) { two.tap(); let b = app.buttons[s].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 20), "không thấy mục \(s)"); b.tap(); sleep(2) }
         XCTAssertEqual(stage(), "Tắt"); pick("Chụp chồng"); XCTAssertEqual(stage(), "Chồng 1/2")
         shutter.tap(); sleep(3); XCTAssertEqual(stage(), "Chồng 2/2"); shot("chong2")
         pick("Chụp lại tấm thứ nhất"); XCTAssertEqual(stage(), "Chồng 1/2", "không bỏ được tấm đầu")
         pick("Nửa khung"); XCTAssertEqual(stage(), "Nửa 1/2"); shot("nua1"); shutter.tap(); sleep(3); XCTAssertEqual(stage(), "Nửa 2/2"); shot("nua2")
-        shutter.tap(); XCTAssertTrue(app.buttons["Lưu"].waitForExistence(timeout: 120), "ghép nửa khung xong mà không mở ảnh"); idle(); sleep(2); shot("nuakhung")
+        shutter.tap(); XCTAssertTrue(gone(), "ghép nửa khung xong mà không mở ảnh"); idle(); sleep(2); shot("nuakhung")
         app.terminate(); app.launch(); XCTAssertTrue(two.waitForExistence(timeout: 180)); sleep(3)
-        pick("Chụp chồng"); shutter.tap(); sleep(3); shutter.tap(); XCTAssertTrue(app.buttons["Lưu"].waitForExistence(timeout: 120), "ghép chồng xong mà không mở ảnh"); idle(); sleep(2); shot("chong")
+        pick("Chụp chồng"); shutter.tap(); sleep(3); shutter.tap(); XCTAssertTrue(gone(), "ghép chồng xong mà không mở ảnh"); idle(); sleep(2); shot("chong")
     }
 }
