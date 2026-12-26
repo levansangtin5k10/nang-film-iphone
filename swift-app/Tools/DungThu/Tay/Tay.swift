@@ -197,4 +197,32 @@ final class Tay: XCTestCase {
         let x = app.buttons.matching(NSPredicate(format: "label == 'Đóng'")).allElementsBoundByIndex.last; if let x, x.isHittable { x.tap() } else { app.swipeDown(velocity: .fast) }
         sleep(2); XCTAssertFalse(buy.exists, "không đóng được màn hình mua"); XCTAssertTrue(app.buttons["Chụp"].firstMatch.isHittable); shot("donglai")
     }
+
+    /// Chụp chồng: tấm đầu giữ lại, bỏ được để chụp lại, đủ hai tấm thì mở ảnh đã ghép.
+    func test12ChupChong() {
+        bai = "13chong"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_LONG": "0", "NF_PHOTO": "/tmp/anh/danglong1.jpg", "NF_PHOTO2": "/tmp/anh/neon0.jpg"]; app.launch()
+        let two = app.buttons["Hai ảnh trên một tấm"].firstMatch, shutter = app.buttons["Chụp"].firstMatch; XCTAssertTrue(two.waitForExistence(timeout: 180)); sleep(3)
+        func stage() -> String { two.value as? String ?? "" }
+        func gone() -> Bool { for _ in 0..<120 { if !shutter.exists { return true }; sleep(1) }; return false }      // máy ảnh đóng lại là ảnh ghép đã mở
+        func pick(_ s: String) { two.tap(); let b = app.buttons[s].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 20), "không thấy mục \(s)"); b.tap(); sleep(2) }
+        XCTAssertEqual(stage(), "Tắt"); pick("Chụp chồng"); XCTAssertEqual(stage(), "Chồng 1/2")
+        shutter.tap(); sleep(3); XCTAssertEqual(stage(), "Chồng 2/2"); shot("chong2")
+        pick("Chụp lại tấm thứ nhất"); XCTAssertEqual(stage(), "Chồng 1/2", "không bỏ được tấm đầu")
+        pick("Nửa khung"); XCTAssertEqual(stage(), "Nửa 1/2"); shot("nua1"); shutter.tap(); sleep(3); XCTAssertEqual(stage(), "Nửa 2/2"); shot("nua2")
+        shutter.tap(); XCTAssertTrue(gone(), "ghép nửa khung xong mà không mở ảnh"); idle(); sleep(2); shot("nuakhung")
+        app.terminate(); app.launch(); XCTAssertTrue(two.waitForExistence(timeout: 180)); sleep(3)
+        pick("Chụp chồng"); shutter.tap(); sleep(3); shutter.tap(); XCTAssertTrue(gone(), "ghép chồng xong mà không mở ảnh"); idle(); sleep(2); shot("chong")
+    }
+
+    /// Tờ in thử: xếp nhiều ảnh, khoanh, đổi khung, đổi film rồi lưu.
+    func test13ToInThu() {
+        let f = ["danglong1", "pho0", "caphe0", "neon0", "treem0", "dem0", "danglong0", "caphe1", "pho1", "treem1", "neon1", "dem1"].map { "/tmp/anh/\($0).jpg" }.joined(separator: ",")
+        bai = "14to"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_TO": f]; app.launch()
+        let save = app.buttons["luuto"].firstMatch; XCTAssertTrue(save.waitForExistence(timeout: 180))
+        func ready() { for _ in 0..<120 { if save.isEnabled { return }; sleep(1) }; XCTFail("chờ lên màu quá lâu") }
+        ready(); sleep(1); shot("to"); app.buttons["Ảnh 1"].firstMatch.tap(); sleep(1); XCTAssertEqual(app.buttons["Ảnh 1"].firstMatch.value as? String, "Đã khoanh")
+        app.buttons["Khung ngang"].firstMatch.tap(); sleep(1); shot("ngang"); app.buttons["Kỷ Niệm"].firstMatch.tap(); sleep(1); ready(); shot("doimau")
+        save.tap(); let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if ok.waitForExistence(timeout: 12) { ok.tap() }
+        XCTAssertTrue(app.buttons["Chia sẻ"].firstMatch.waitForExistence(timeout: 90), "không lưu được tờ in"); shot("luu")
+    }
 }
