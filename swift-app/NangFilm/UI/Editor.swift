@@ -70,7 +70,7 @@ enum Occasion: String, CaseIterable, Identifiable {
         case .portrait: ["hanoi", "chandung", "mem160", "dienanh50", "nauam", "phimtruong", "denmin"]
         case .street: ["phoco", "buipho400", "bac", "denmin", "pho", "dienanh50", "cangay400"]
         case .cinema: ["dienanh50", "dem800", "phimtruong", "demngoc", "dem", "lamchieu"]
-        case .memory: ["ngay200", "hn88", "xua", "hethan", "hethanluc", "lien", "he98", "ccd"]
+        case .memory: ["ngay200", "hn88", "xua", "hethan", "hethanluc", "dayphim", "trangcheo", "phimnguoc", "lien", "he98", "ccd"]
         }
     }
 }
