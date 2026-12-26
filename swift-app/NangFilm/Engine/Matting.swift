@@ -36,7 +36,7 @@ enum Matting {
         func spine(_ i: Int) -> Bool { inside[i] > thin && inside[i] <= rin && widest[i] <= rin && inside[i] >= 0.75 * widest[i] && mask[i] > 0.9 }
         var x = mask, open = [Bool](repeating: false, count: n), slim = open, box = (x0: w, y0: h, x1: -1, y1: -1)
         for i in 0..<n {
-            if inside[i] > rin || deep[i] > rin * 2.2 { x[i] = 1 } else if spine(i) { x[i] = 1; slim[i] = true } else if outside[i] > rout * (1 + tress[i]) { x[i] = 0 } else {
+            if inside[i] > rin || deep[i] > rin * 2.2 { x[i] = 1 } else if spine(i) { x[i] = 1; slim[i] = true } else if outside[i] > rout { x[i] = 0 } else {
                 open[i] = true; let u = i % w, v = i / w
                 box = (min(box.x0, u), min(box.y0, v), max(box.x1, u), max(box.y1, v))
             }
@@ -53,7 +53,7 @@ enum Matting {
             solve(&x, I, open, cells, w, r, area)
             // càng xa mặt nạ càng khó là chủ thể: khe tối của phông dính vào tóc thì bỏ dần
             for i in 0..<n where open[i] && outside[i] > 0 {
-                let t = max(0, min(1, (outside[i] - 1.5 * k) / (rout * (1 + tress[i]) - 1.5 * k))); x[i] *= 1 - t * t * (3 - 2 * t)
+                let t = max(0, min(1, (outside[i] - 1.5 * k) / (rout - 1.5 * k))); x[i] *= 1 - t * t * (3 - 2 * t)
             }
             attach(&x, open, slim, w, h)
             calm(&x, I, open, tress, w, h, k)
@@ -184,7 +184,7 @@ enum Matting {
         let hair = Near.box(Near.fill(n) { 4 * y[$0] * (1 - y[$0]) }, w, h, wide), soft = Near.box(Near.box(y, w, h, r), w, h, r)
         var out = [Float](repeating: 1, count: n)     // 1 là tóc, 0 là mép liền
         for i in 0..<n where open[i] {
-            let t = max(0, min(1, (hair[i] - 0.34) / 0.14)), keep = max(tress[i], t * t * (3 - 2 * t))
+            let low = 0.34 - 0.2 * tress[i], t = max(0, min(1, (hair[i] - low) / 0.14)), keep = t * t * (3 - 2 * t)
             x[i] = y[i] * keep + max(0, min(1, (soft[i] - 0.5) * 2 + 0.5)) * (1 - keep); out[i] = keep
         }
         return out
