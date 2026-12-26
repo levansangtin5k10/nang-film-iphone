@@ -462,7 +462,9 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
                 float v = depth.sample(lin, aff(q, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; hi = max(hi, v); lo = min(lo, v);
             }
             float on = smoothstep(.07, .17, hi - u.d0 - u.lead) * smoothstep(.12, .25, hi - lo) * step(lo, u.d0);
-            side = on * smoothstep(.3, .6, (d - lo) / max(hi - lo, 1e-3)); k = max(k, on * lensCoc(u.d0, lo, u.lead, u.far, u.calm) * (1. - side));
+            side = on * smoothstep(.3, .6, (d - lo) / max(hi - lo, 1e-3)); 
+            // phần chia về cột phải mờ bằng cột: giữ độ mờ của chính nó thì gần bằng không, thành hạt đen sắc dọc thân cây
+            k = max(k, on * mix(lensCoc(u.d0, lo, u.lead, u.far, u.calm), lensCoc(u.d0, hi, u.lead, u.far, u.calm), side));
         }
     }
     k *= 1. - u.bend * (1. - smoothstep(.12, .85, length((p - .5) * z) / (.5 * length(z))));
