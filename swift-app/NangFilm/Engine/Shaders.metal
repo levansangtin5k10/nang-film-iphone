@@ -433,12 +433,14 @@ static float lensCoc(float d0, float d, float lead, float far, float calm) {
 fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
                       texture2d<float> matte [[texture(1)]], texture2d<float> depth [[texture(2)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv, s = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty); float mn = min(z.x, z.y), m = 0., k, d = u.hasDepth > .5 ? depth.sample(lin, s).r : 0.;
+    // dải nét kéo thêm về phía trước là của mặt đất quanh chân; thân cây, cột ở trên cao không được hưởng, nếu không mép của chúng lốm đốm hạt nét
+    float lead = u.foot < 1.5 ? u.lead * smoothstep(u.foot - .3, u.foot - .08, s.y) : u.lead;
     bool band = u.mode > .5 && u.mode < 1.5;
     if (!band && u.point > .5) {
-        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead, u.far, u.calm);
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, lead, u.far, u.calm);
         else k = smoothstep(.17, .62, length((p - float2(u.fx, u.fy)) * z) / mn);
     } else {
-        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead, u.far, u.calm);
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, lead, u.far, u.calm);
         else if (u.foot < 1.5) k = clamp(abs(s.y - u.foot) / (s.y > u.foot ? .3 : .42), .1, 1.);
         else k = 1.;
         if (band) k = smoothstep(.09, .46, abs(p.y - u.fy));
@@ -454,21 +456,21 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
             float t = float(i) * .5236, r = mn * (i % 3 == 2 ? .02 : i % 3 ? .012 : .006); float2 q = p + float2(cos(t), sin(t)) * r / z;
             float v = depth.sample(lin, aff(q, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; hi = max(hi, v); lo = min(lo, v);
         }
-        if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi, u.lead, u.far, u.calm), lensCoc(u.d0, lo, u.lead, u.far, u.calm)));
+        if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi, lead, u.far, u.calm), lensCoc(u.d0, lo, lead, u.far, u.calm)));
         // cột, song cửa đứng trước mặt nét: dải chuyển ở mép không thuộc chủ thể, chia hẳn về cột hoặc về phông để không sót vụn nét
         if (u.hasMatte > .5) {
             for (int i = 0; i < 12; i++) {        // mép cột rất gần máy trải rộng, phải với xa hơn mới thấy đủ hai bên, nếu không còn sót vụn đen li ti dọc mép
                 float t = float(i) * .5236; float2 q = p + float2(cos(t), sin(t)) * mn * .035 / z;
                 float v = depth.sample(lin, aff(q, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; hi = max(hi, v); lo = min(lo, v);
             }
-            float on = smoothstep(.07, .17, hi - u.d0 - u.lead) * smoothstep(.12, .25, hi - lo) * step(lo, u.d0);
+            float on = smoothstep(.07, .17, hi - u.d0 - lead) * smoothstep(.12, .25, hi - lo) * step(lo, u.d0);
             side = on * smoothstep(.3, .6, (d - lo) / max(hi - lo, 1e-3)); 
             // phần chia về cột phải mờ bằng cột: giữ độ mờ của chính nó thì gần bằng không, thành hạt đen sắc dọc thân cây
-            k = max(k, on * mix(lensCoc(u.d0, lo, u.lead, u.far, u.calm), lensCoc(u.d0, hi, u.lead, u.far, u.calm), side));
+            k = max(k, on * mix(lensCoc(u.d0, lo, lead, u.far, u.calm), lensCoc(u.d0, hi, lead, u.far, u.calm), side));
         }
     }
     k *= 1. - u.bend * (1. - smoothstep(.12, .85, length((p - .5) * z) / (.5 * length(z))));
-    float near = u.hasDepth > .5 ? max(side, smoothstep(.07, .17, d - u.d0 - u.lead - .08 * u.calm)) * (1. - m) : 0.;      // vật đứng trước chủ thể
+    float near = u.hasDepth > .5 ? max(side, smoothstep(.07, .17, d - u.d0 - lead - .08 * u.calm)) * (1. - m) : 0.;      // vật đứng trước chủ thể
     return float4(k, m, near, d);
 }
 
