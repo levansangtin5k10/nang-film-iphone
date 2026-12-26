@@ -41,8 +41,12 @@ nhip)
   for i in $(seq 300); do grep -q "NF_BENCH xong" /tmp/man/nhip.log && break; sleep 1; done; xcrun simctl io $D screenshot /tmp/man/nhip.png > /dev/null 2>&1; grep NF_BENCH /tmp/man/nhip.log || { echo "không có số đo sau $i giây"; pgrep -fl NangFilm.app; sleep 20; HONG=1; } ;;
 toc)
   # đo tốc độ lõi trên máy Mac, không bật máy giả lập nên không bị máy quá tải làm sai số
-  swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/DoThu/main.swift -o /tmp/do 2>&1 | grep error: | sort -u | head -40
-  sleep 20; /tmp/do "$PWD/NangFilm" $(ls /tmp/anh/{danglong1,treem0,pho0,caphe0}.* 2>/dev/null) 2>&1 | grep -E '^DO|rror' | tee /tmp/man/toc.log ;;
+  # bản cũ (GOC) và bản đang có chạy xen kẽ trên cùng một máy
+  git fetch -q --depth 1 origin "$(git ls-remote origin swift-native | cut -f1)"; mkdir -p /tmp/goc && git archive FETCH_HEAD NangFilm | tar x -C /tmp/goc
+  xcrun coremlcompiler compile NangFilm/Resources/XaGan.mlpackage /tmp > /dev/null
+  dich() { swiftc -O -swift-version 5 "$1"/NangFilm/Engine/*.swift Tools/SoNua.swift Tools/DoThu/main.swift -o "$2" 2>&1 | grep error: | sort -u | head -40; }
+  dich /tmp/goc /tmp/do_cu; dich "$PWD" /tmp/do_moi; sleep 20
+  for l in 1 2; do for b in cu moi; do echo "DO == $b $l"; N="$PWD"; [ $b = cu ] && N=/tmp/goc; /tmp/do_$b "$N/NangFilm" $(ls /tmp/anh/{danglong1,treem0,pho0,caphe0}.* 2>/dev/null) 2>&1 | grep -E '^DO|rror'; done; done | tee /tmp/man/toc.log ;;
 phim)
   # video thành ảnh phơi sáng: ghi một video dọc có hai đèn chạy, rồi cho app gộp video đó
   may to iPhone-17-Pro; thu; xcrun simctl spawn $D /tmp/phoi "$PWD/NangFilm" phim /tmp/thu.mov 2>&1 | grep PHIM; sleep 30

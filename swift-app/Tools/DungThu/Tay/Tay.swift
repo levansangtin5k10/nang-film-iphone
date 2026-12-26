@@ -209,8 +209,8 @@ final class Tay: XCTestCase {
         let two = app.buttons["Hai ảnh trên một tấm"].firstMatch, shutter = app.buttons["Chụp"].firstMatch; XCTAssertTrue(two.waitForExistence(timeout: 180)); sleep(3)
         func stage() -> String { two.value as? String ?? "" }
         func gone() -> Bool { for _ in 0..<120 { if !shutter.exists { return true }; sleep(1) }; return false }      // máy ảnh đóng lại là ảnh ghép đã mở
-        func pick(_ s: String) { two.tap(); let b = app.buttons[s].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 20), "không thấy mục \(s)"); b.tap(); sleep(2) }
-        XCTAssertEqual(stage(), "Tắt"); pick("Chụp chồng"); XCTAssertEqual(stage(), "Chồng 1/2")
+        func pick(_ s: String) { two.tap(); let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 20), "không thấy mục \(s)"); b.tap(); sleep(2) }
+        XCTAssertEqual(stage(), "Tắt"); two.tap(); sleep(2); shot("mucchon"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Chụp chồng")).firstMatch.tap(); sleep(2); XCTAssertEqual(stage(), "Chồng 1/2"); shot("chong1")
         shutter.tap(); sleep(3); XCTAssertEqual(stage(), "Chồng 2/2"); shot("chong2")
         pick("Chụp lại tấm thứ nhất"); XCTAssertEqual(stage(), "Chồng 1/2", "không bỏ được tấm đầu")
         pick("Nửa khung"); XCTAssertEqual(stage(), "Nửa 1/2"); shot("nua1"); shutter.tap(); sleep(3); XCTAssertEqual(stage(), "Nửa 2/2"); shot("nua2")

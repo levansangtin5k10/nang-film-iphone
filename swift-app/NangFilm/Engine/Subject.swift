@@ -40,8 +40,14 @@ final class Subject: @unchecked Sendable {
     var hasSubject: Bool { !auto.isEmpty || person != nil }
 
     init(_ s: Source) {
-        source = s.texture; scene = s.scene; face = s.scene.faces.map(\.box).max { $0.height < $1.height }; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side); findBulbs()
-        if let g = guide { sparks = GPU.shared.r8(Subject.findSparks(g.px, g.w, g.h), g.w, g.h) }
+        source = s.texture; scene = s.scene; face = s.scene.faces.map(\.box).max { $0.height < $1.height }; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side)
+        // tìm đèn và đốm sáng chạy trên CPU, làm song song với phần nhận diện của hệ thống vốn chạy trên chip riêng
+        final class Lights { var bulbs: [Bulb] = [], sun: Float = 0, sparks: MTLTexture? }
+        let lights = Lights(), side = DispatchGroup(), small = Photo.pixels(source, maxSide: 800), clear = guide
+        DispatchQueue.global(qos: .userInitiated).async(group: side) {
+            if let g = small { (lights.bulbs, lights.sun) = Subject.findBulbs(g.px, g.w, g.h) }
+            if let g = clear { lights.sparks = GPU.shared.r8(Subject.findSparks(g.px, g.w, g.h), g.w, g.h) }
+        }
         if let cg = Photo.cgImage(s.texture, maxSide: 2048) {
             if depth == nil { guess(cg) }
             let h = VNImageRequestHandler(cgImage: cg, options: [:]), q = VNGenerateForegroundInstanceMaskRequest()
@@ -55,7 +61,7 @@ final class Subject: @unchecked Sendable {
                 auto = choose(o, s.scene, (aq.results ?? []).map { let b = $0.boundingBox; return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height) })
             }
         }
-        dropGaps()
+        side.wait(); bulbs = lights.bulbs; sun = lights.sun; sparks = lights.sparks; dropGaps()
         // đám đông: Vision chỉ tách được vài người lẻ, giữ nét riêng họ trông như cắt dán. Để ống kính lấy nét theo xa gần thì tự nhiên hơn.
         share = seen(s.scene)
         let crowd = s.scene.faces.count >= 3 && !depthPx.isEmpty && (auto.isEmpty || share < 0.5)     // không thấy vật nào nổi rõ cũng là đám đông
@@ -105,19 +111,17 @@ final class Subject: @unchecked Sendable {
         bulbs.removeAll { $0.power < 0.05 }
     }
 
-    private func findBulbs() {
-        guard let g = Photo.pixels(source, maxSide: 800) else { return }
-        let w = g.w, h = g.h, n = w * h, long = max(w, h)
-        var top = [Float](repeating: 0, count: n), lum = top, R = top, G = top, B = top
-        for i in 0..<n {
-            let r = Float(g.px[i * 4]) / 255, v = Float(g.px[i * 4 + 1]) / 255, b = Float(g.px[i * 4 + 2]) / 255
-            top[i] = max(r, v, b); lum[i] = r * 0.3 + v * 0.59 + b * 0.11
-            let k = Subject.ramp(0.62, 0.95, top[i]); R[i] = r * k; G[i] = v * k; B[i] = b * k
-        }
+    /// Đèn và điểm lóe, kèm mức ban ngày của ảnh (0...1).
+    static func findBulbs(_ px: [UInt8], _ w: Int, _ h: Int) -> (bulbs: [Bulb], sun: Float) {
+        let n = w * h, long = max(w, h); var bulbs: [Bulb] = []; if n == 0 { return ([], 0) }
+        let rgb = Near.fill(n) { SIMD3<Float>(Float(px[$0 * 4]) / 255, Float(px[$0 * 4 + 1]) / 255, Float(px[$0 * 4 + 2]) / 255) }
+        let top = Near.fill(n) { max(rgb[$0].x, rgb[$0].y, rgb[$0].z) }, lum = Near.fill(n) { rgb[$0].x * 0.3 + rgb[$0].y * 0.59 + rgb[$0].z * 0.11 }
+        let warm = Near.fill(n) { Subject.ramp(0.62, 0.95, top[$0]) }
+        var R = Near.fill(n) { rgb[$0].x * warm[$0] }, G = Near.fill(n) { rgb[$0].y * warm[$0] }, B = Near.fill(n) { rgb[$0].z * warm[$0] }
         let lumA = Near.box(lum, w, h, max(4, long / 45)), soft = Near.box(top, w, h, 1), rim = long / 34 + 1
         // trời ban ngày: mảng sáng, nhạt màu, rộng và liền tới mép trên ảnh. Mẩu trời ló cạnh mái nhà hay ngọn cây không phải là đèn.
         var sky = [Bool](repeating: false, count: n), seen = sky
-        func pale(_ i: Int) -> Bool { soft[i] > 0.68 && top[i] - min(Float(g.px[i * 4]), Float(g.px[i * 4 + 1]), Float(g.px[i * 4 + 2])) / 255 < 0.35 }
+        func pale(_ i: Int) -> Bool { soft[i] > 0.68 && top[i] - min(Float(px[i * 4]), Float(px[i * 4 + 1]), Float(px[i * 4 + 2])) / 255 < 0.35 }
         for x in 0..<w where !seen[x] && pale(x) {
             var area = [x], k = 0; seen[x] = true
             while k < area.count {
@@ -127,8 +131,8 @@ final class Subject: @unchecked Sendable {
             if area.count > n * 15 / 1000 { for i in area { sky[i] = true } }
         }
         // ảnh ban ngày: chỉ những điểm lóe gần cháy trắng mới nở thành đốm. Khuôn mặt, áo sáng màu trong đám đông thì không.
-        let open = Float(sky.filter { $0 }.count) / Float(n), half = lum.sorted()[n / 2]
-        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.35 * day, hi = 0.95 + 0.045 * day; sun = day
+        let open = Float(sky.filter { $0 }.count) / Float(n), half = Subject.middle(lum)
+        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.35 * day, hi = 0.95 + 0.045 * day
         // đèn thật thì sáng hơn hầu hết các điểm quanh nó; mép áo hay nền cát chỉ sáng hơn một phía
         let rings: [[Int]] = [62, 34].map { (d: Int) -> [Int] in
             let r = Float(long) / Float(d)
@@ -157,15 +161,17 @@ final class Subject: @unchecked Sendable {
             return best
         }
         // màu lấy theo quầng quanh đèn, vì lõi đèn thường cháy trắng
-        let K = Near.box(top.map { Subject.ramp(0.62, 0.95, $0) }, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
+        let K = Near.box(warm, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
         var pick: [(i: Int, p: Float)] = [], rimmed = [Bool](repeating: false, count: n)
-        if w > rim * 3 && h > rim * 3 { for y in rim..<(h - rim) { for x in rim..<(w - rim) {
-            let i = y * w + x; if sky[i] { continue }
+        let blue = sky, wideEnough = w > rim * 3 && h > rim * 3
+        let score = Near.fill(n) { i -> Float in
+            let x = i % w, y = i / w; if !wideEnough || x < rim || y < rim || x >= w - rim || y >= h - rim || blue[i] { return 0 }
             let bright = Subject.ramp(lo, hi, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
-            if bright * dark < 0.05 { continue }
-            var p = bright * dark * pop(i); if p <= 0.05 { continue }
-            p *= (1 - line(i) * (0.6 + 0.4 * day)) * (1 - 0.6 * day); if p > 0.05 + 0.07 * day { pick.append((i, p)) }
-        } } }
+            if bright * dark < 0.05 { return 0 }
+            var p = bright * dark * pop(i); if p <= 0.05 { return 0 }
+            p *= (1 - line(i) * (0.6 + 0.4 * day)) * (1 - 0.6 * day); return p > 0.05 + 0.07 * day ? p : 0
+        }
+        for i in 0..<n where score[i] > 0 { pick.append((i, score[i])) }
         pick.sort { $0.p > $1.p }
         // đám đông xa dưới nắng có hàng trăm chấm lóe li ti sát nhau: càng dày thì càng dịu, để phông mờ ra là một mảng êm
         if day > 0 {
@@ -195,17 +201,26 @@ final class Subject: @unchecked Sendable {
             bulbs.append(Bulb(x: (Float(x) + 0.5) / Float(w), y: (Float(y) + 0.5) / Float(h), color: SIMD3<Float>(powf(c.x, 3.2), powf(c.y, 3.2), powf(c.z, 3.2)), power: q.p))
             if bulbs.count >= 400 { break }
         }
+        return (bulbs, day)
+    }
+    /// Phần tử đứng giữa của mảng, đúng bằng `sorted()[count / 2]` mà không phải xếp cả mảng.
+    private static func middle(_ a: [Float]) -> Float {
+        var count = [Int](repeating: 0, count: 1024); func bin(_ x: Float) -> Int { max(0, min(1023, Int(x * 1023))) }
+        for x in a { count[bin(x)] += 1 }
+        var k = 0, below = 0; while below + count[k] <= a.count / 2 { below += count[k]; k += 1 }
+        return a.filter { bin($0) == k }.sorted()[a.count / 2 - below]
     }
     /// Kẽ lá, giọt nắng, chỗ lóe: những điểm sáng nhỏ có thật trong ảnh. Máy ảnh số ghi chúng tối hơn ngoài đời nhiều lần.
     /// Trả về phần sáng cần bù (0...255) cho từng điểm; bù xong rồi mới làm mờ thì chúng tự nở thành đốm tròn mềm, đúng chỗ và đúng màu ánh sáng.
     static func findSparks(_ px: [UInt8], _ w: Int, _ h: Int) -> [UInt8] {
         let n = w * h, mn = min(w, h)
         var gamma = [Float](repeating: 0, count: 256); for i in 0..<256 { gamma[i] = powf(Float(i) / 255, 2.2) }
-        var y = [Float](repeating: 0, count: n), v = y, lr = y, lg = y, lb = y
-        for i in 0..<n {
+        let y = Near.fill(n) { i -> Float in
             let r: Float = gamma[Int(px[i * 4])] * 0.3, g: Float = gamma[Int(px[i * 4 + 1])] * 0.59, b: Float = gamma[Int(px[i * 4 + 2])] * 0.11
-            y[i] = r + g + b; v[i] = powf(y[i], 1 / 2.2); lr[i] = r / 0.3; lg[i] = g / 0.59; lb[i] = b / 0.11
+            return r + g + b
         }
+        let v = Near.fill(n) { powf(y[$0], 1 / 2.2) }
+        var lr = Near.fill(n) { gamma[Int(px[$0 * 4])] * 0.3 / 0.3 }, lg = Near.fill(n) { gamma[Int(px[$0 * 4 + 1])] * 0.59 / 0.59 }, lb = Near.fill(n) { gamma[Int(px[$0 * 4 + 2])] * 0.11 / 0.11 }
         lr = Near.box(lr, w, h, 1); lg = Near.box(lg, w, h, 1); lb = Near.box(lb, w, h, 1)
         let s = Near.box(v, w, h, 1), r = max(3, Int((Float(mn) * 0.014).rounded()))
         // nền không tính các điểm sáng nhỏ hơn cỡ kẽ lá; mảng sáng rộng như tường, trời thì vẫn là nền nên không bị bù
@@ -216,15 +231,15 @@ final class Subject: @unchecked Sendable {
         var count = [Int](repeating: 0, count: 256); for x in s { count[max(0, min(255, Int(x * 255)))] += 1 }
         var best = 255, above = 0; while best > 1 { above += count[best]; if above * 1000 > n * 7 { break }; best -= 1 }
         let white = Float(best) / 255
-        var top = [Float](repeating: 0, count: n), lit = top, lead = top
-        for i in 0..<n {
-            lead[i] = ramp(0.45, 1, s[i] / white)
-            let up: Float = s[i] - max(open[i], wide[i]); if up <= 0.03 { continue }
+        var lit = [Float](repeating: 0, count: n)
+        let lead = Near.fill(n) { ramp(0.45, 1, s[$0] / white) }, red3 = (lr, lg, lb)
+        let spots = Near.fill(n) { i -> Float in
+            let (lr, lg, lb) = red3, up: Float = s[i] - max(open[i], wide[i]); if up <= 0.03 { return 0 }
             let edge: Float = 1 - 0.9 * ramp(0.6, 0.85, beside[i] / (s[i] + 0.01))
             // cánh hoa, vải hồng tím sáng màu không phải là ánh sáng lọt qua kẽ lá
             let red: Float = (lr[i] + lb[i]) / 2 - lg[i], most: Float = max(lr[i], lg[i], lb[i]) + 0.02, petal: Float = 1 - 0.9 * ramp(0.02, 0.12, red / most)
             let bright: Float = ramp(0.03, 0.22, up) * ramp(0.42, 0.85, s[i]), kind: Float = edge * petal
-            top[i] = bright * kind * powf(lead[i], 1.6)
+            return bright * kind * powf(lead[i], 1.6)
         }
         // ưu tiên phần đỉnh của mỗi điểm sáng: nguồn sáng càng nhỏ thì đĩa nở ra mép càng gọn
         let crest = slide(s, w, h, max(2, Int((Float(max(w, h)) * 0.005).rounded())), true), soft = slide(s, w, h, 1, true)
@@ -232,16 +247,17 @@ final class Subject: @unchecked Sendable {
         var steps: [(Int, Int)] = []
         for k in 0..<8 { for d in [Float(0.011), 0.02, 0.03] { let t = Float(k) * Float.pi / 8, q = Float(mn) * d; steps.append((Int((q * cos(t)).rounded()), Int((q * sin(t)).rounded()))) } }
         func at(_ x: Int, _ y: Int) -> Float { soft[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
-        for i in 0..<n where top[i] > 0 {
-            let peak: Float = 1 - (crest[i] - s[i]) / (top[i] * 0.25 + 0.06); top[i] *= 0.08 + 0.92 * ramp(0.65, 1, peak)
-            if top[i] < 0.0005 { top[i] = 0; continue }
+        var top = Near.fill(n) { i -> Float in
+            var top = spots[i]; if top <= 0 { return top }
+            let peak: Float = 1 - (crest[i] - s[i]) / (top * 0.25 + 0.06); top *= 0.08 + 0.92 * ramp(0.65, 1, peak)
+            if top < 0.0005 { return 0 }
             let x = i % w, z = i / w, up: Float = max(0.03, s[i] - open[i]); var run: Float = 0
             for k in 0..<8 {
                 var low: Float = 9
                 for j in 0..<3 { let o = steps[k * 3 + j]; low = min(low, at(x + o.0, z + o.1), at(x - o.0, z - o.1)) }
                 run = max(run, (low - open[i]) / up)
             }
-            top[i] *= 1 - 0.9 * ramp(0.25, 0.6, run)
+            return top * (1 - 0.9 * ramp(0.25, 0.6, run))
         }
         // chỗ dày đặc thì điểm yếu nhường bớt cho điểm mạnh, nhưng vẫn để đốm chồng lên nhau thành cụm như trên film
         let R = max(3, mn / 20), full = Near.box(Near.box(top, w, h, R), w, h, R), rival = slide(s, w, h, max(2, Int(Float(mn) * 0.016)), true)
@@ -256,13 +272,14 @@ final class Subject: @unchecked Sendable {
         let q = max(2, Int((Float(mn) * 0.0105).rounded())), disc = Near.box(Near.box(lit, w, h, q / 2), w, h, q - q / 2), base = Near.box(Near.box(y, w, h, R), w, h, R), own = slide(lead, w, h, q, true)
         // mặt đường, tường xám: chỗ lóe là sạn, vết sơn chứ không phải nắng lọt qua lá, nên đĩa mờ hơn hẳn
         let cr = Near.box(Near.box(lr, w, h, R), w, h, R), cg = Near.box(Near.box(lg, w, h, R), w, h, R), cb = Near.box(Near.box(lb, w, h, R), w, h, R)
-        return (0..<n).map { (i: Int) -> UInt8 in
-            if top[i] <= 0 { return 0 }
+        let light = top
+        return Near.fill(n) { (i: Int) -> UInt8 in
+            if light[i] <= 0 { return 0 }
             let around: Float = base[i], rank: Float = 0.03 + 0.97 * own[i] * own[i], room: Float = max(0.1, min(1, 1.2 - 1.2 * around))
             let hi: Float = max(cr[i], cg[i], cb[i]), lo: Float = min(cr[i], cg[i], cb[i]), leafy: Float = 0.12 + 0.88 * ramp(0.2, 0.5, (hi - lo) / (hi + 0.02))
             let most: Float = (0.08 + 7 * around) * rank * room, cap: Float = max(0.001, min(1.8, most * leafy)), over: Float = max(0, disc[i]) * 450 / cap
             let k: Float = powf(1 + powf(over, 1.5), -0.6667)
-            return UInt8(max(0, min(255, (top[i] * k).squareRoot() * 255)))      // lưu căn bậc hai để giữ được các mức rất nhỏ
+            return UInt8(max(0, min(255, (light[i] * k).squareRoot() * 255)))      // lưu căn bậc hai để giữ được các mức rất nhỏ
         }
     }
     /// Lớn nhất (hay nhỏ nhất) trong ô vuông bán kính r, số phép tính không phụ thuộc r. Chia cho các nhân của máy, mỗi lượt một dải để máy đọc bộ nhớ liền mạch.
