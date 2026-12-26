@@ -121,7 +121,7 @@ final class Tay: XCTestCase {
         for t in ["Ánh sáng", "Da", "Màu", "Hiệu ứng", "Điểm sáng", "Cắt", "Khung"] {
             if t == "Ánh sáng" || t == "Màu" { press("Chỉnh màu"); sleep(1) }; if t == "Cắt" { press("Cắt, khung"); sleep(1) }
             press(t); sleep(1); if t == "Ánh sáng" || t == "Hiệu ứng" || t == "Màu" { swipe(110, 0) }
-            if t == "Điểm sáng" { mid.tap(); swipe(90, 0) }
+            if t == "Điểm sáng" { shot("diemsang0"); mid.tap(); swipe(90, 0) }
             if t == "Cắt" {
                 press("Tự do"); sleep(1); shot("cattudo0")
                 // kéo góc trên trái vào trong: ảnh đứng hay ngang thì góc ở chỗ khác nhau, nên kéo thử từ mép trái giữa ảnh trước
