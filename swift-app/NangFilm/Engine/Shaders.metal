@@ -101,7 +101,7 @@ struct ColorU {
     float rr, rcx, rcy, rex, rwm, rsat, rinv, headroom;
     float hasMask, hasFace, flash, leakN, hasDust, hasProt, seed, outScale;
     float lk[24];                                         // 3 vệt sáng: cx, cy, r, a, màu rgb, trống
-    float hx, hy, hw, hh, cool, h5, h6, h7;               // chỗ của lớp xóa mụn trên ảnh gốc; cool: gỡ ám tím của màu Lam Chiều
+    float hx, hy, hw, hh, cool, lop, near0, haze;         // chỗ của lớp xóa mụn trên ảnh gốc; cool: gỡ ám tím của màu Lam Chiều
 };
 
 static float skin(float3 q) {
@@ -130,7 +130,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
                         texture2d<float> bg [[texture(2)]], texture2d<float> gT [[texture(3)]],
                         texture2d<float> gW [[texture(4)]], texture2d<float> mask [[texture(5)]],
                         texture2d<float> face [[texture(6)]], texture2d<float> dust [[texture(7)]],
-                        texture2d<float> prot [[texture(8)]], texture2d<float> healT [[texture(9)]]) {
+                        texture2d<float> prot [[texture(8)]], texture2d<float> healT [[texture(9)]],
+                        texture2d<float> xa [[texture(10)]], texture2d<float> own [[texture(11)]]) {
     float2 z = float2(u.zx, u.zy), p0 = in.uv, p = p0;
     float mn = min(z.x, z.y), fm = 1., amt = u.amt;
     if (u.fe > 0.) {
@@ -209,6 +210,13 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         q *= mix(1., min(1., (la0 * 1.06 + .03) / max(ly, 1e-3)), sm * .7 * smoothstep(.6, .88, ly));
     }
     q = max(q, 0.);
+    if (u.lop > 0.) {      // chủ thể sáng nhất, cảnh xa lùi vào tối và nhạt màu dần, vật sát máy cũng trầm xuống: mắt thấy ảnh có nhiều lớp
+        float d = xa.sample(lin, sp).r, me = own.sample(lin, sp).r, y = dot(min(q, 1.), L);
+        float far = smoothstep(.15, .8, (u.near0 - d) / max(u.near0, .15)) * (1. - me), fore = smoothstep(.25, .6, d - u.near0) * (1. - me);
+        float ev = 1.2 * (.13 * (1. - far) * (1. - fore) - .42 * far * (1. - smoothstep(.55, .95, y)) - .2 * fore);
+        float3 l = pow(q, float3(2.2)) * exp2(u.lop * ev); l = mix(l, float3(dot(l, L)), u.lop * .24 * far);
+        q = pow(max(mix(l, float3(.42, .5, .6), u.lop * .12 * u.haze * far), 0.), float3(1. / 2.2));
+    }
     q = mix(q, pow(q, float3(1. / (1. + .45 * u.bright))), k);
     q = mix(q, q * float3(1. + .05 * u.rosy, 1. - .025 * u.rosy, 1. + .015 * u.rosy), k);
     if (u.even > 0.) {

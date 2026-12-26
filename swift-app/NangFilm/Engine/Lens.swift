@@ -24,9 +24,9 @@ struct Lens: Identifiable {
     var line: Float = 0.03       // bề dày viền sáng, so với bán kính đốm
 
     static let all: [Lens] = [
-        Lens(id: 0, name: "Tròn mềm", shape: .disc, eye: 0.5, glow: 0.6, bulb: 0.55, core: 0.6, edging: 0.12),
+        Lens(id: 0, name: "Tròn mềm", shape: .disc, eye: 0.5, glow: 0.6, bulb: 0.55, core: 0.55, edging: 0.14, foam: 0.4, line: 0.05),
         Lens(id: 7, name: "Kem mịn", shape: .disc, rim: -0.6, eye: 0.45, glow: 0.35, size: 1.4, haze: 0.12, bulb: 0.5, core: 0.62, edging: 0),
-        Lens(id: 8, name: "Mơ màng", shape: .disc, rim: 0.15, eye: 1.2, glow: 0.6, size: 1.55, haze: 0.6, fall: 1.9, bend: 0.15, bulb: 0.7, core: 0.5, edging: 0.2),
+        Lens(id: 8, name: "Mơ màng", shape: .disc, rim: 0.15, eye: 1.2, glow: 0.6, size: 1.55, haze: 0.6, fall: 1.9, bend: 0.15, bulb: 0.7, core: 0.5, edging: 0.2, foam: 0.3, line: 0.05),
         Lens(id: 1, name: "Bong bóng", shape: .disc, rim: 1.2, eye: 0.35, glow: 0.12, size: 1.1, bulb: 1, core: 0.36, edging: 0.42, foam: 0.52, line: 0.055),
         Lens(id: 2, name: "Xoáy", shape: .disc, rim: 0.6, eye: 2, glow: 0.3, size: 1.5, fall: 1.4, bend: 0.4, bulb: 0.85, core: 0.42, edging: 0.35, foam: 0.22, line: 0.045),
         Lens(id: 3, name: "Điện ảnh", shape: .disc, wide: 0.56, rim: 0.3, eye: 0, glow: 0.4, size: 1.3, bulb: 0.85, core: 0.5, edging: 0.3),

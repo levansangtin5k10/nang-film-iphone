@@ -23,6 +23,7 @@ struct Params: Codable, Equatable {
     // xóa phông: độ mờ, đốm sáng, vật được chọn, điểm nét theo ảnh gốc (-1 = theo chủ thể)
     var bo: Float = 0, boh: Float = 0.5, bs: [Int] = [], bx: Float = -1, by: Float = -1
     var bl = 0                   // ống kính, xem Lens
+    var lop: Float = 0           // tách lớp gần, giữa, xa bằng sáng tối và màu
     // cắt
     var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
     var fr: Float = 0            // tỉ lệ ngang trên cao khi cắt tự do, chỉ dùng khi ratio là Ratio.free

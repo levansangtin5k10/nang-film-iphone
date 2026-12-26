@@ -86,6 +86,10 @@ if os.environ.get('NHANH'):     # bộ rút gọn cho máy Intel
 if os.environ.get('ONG'):     # soi đủ 11 ống kính, và phông chuẩn của mọi ảnh để dò lỗi mới
     have = lambda n: os.path.exists(f'{a}/{n}.jpg')
     J = [j for j in J if j['out'].endswith('_mo0.png')]
+    LX = [f'{n}{i}' for n in ('laxanh', 'duoitan', 'congvien') for i in (0, 1)]
+    J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1000, 'scene': True, **k} for n in LX if have(n) for t, k in (
+        ('0goc', dict(look='goc', p=goc)), ('ong0', dict(look='goc', p=dict(goc, bo=.4))), ('ong1', dict(look='goc', p=dict(goc, bo=.4, bl=1))), ('ongmax1', dict(look='goc', p=dict(goc, bo=.7, bl=1))), ('ong2', dict(look='goc', p=dict(goc, bo=.6, bl=2))))]
+    J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_motd.png', 'side': 1000, 'scene': True, 'beauty': 0, 'p': {'date': False, 'bo': .4}} for n in LX + ['caphe0', 'caphe1', 'chandung20', 'cuoi0', 'cuoi1', 'treem0', 'xe1', 'pho0', 'ngoi0', 'ngoi1', 'choden0', 'danglong0', 'xedap0', 'xedap1', 'selfie0', 'tocxoan0'] if have(n)]
     J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ong{i}.png', 'look': 'goc', 'scene': True, 'side': 1000, 'p': dict(goc, bo=.8, bl=i)} for n in ('pho0', 'caphe1', 'xe1', 'treem0', 'danglong1', 'choden0') if have(n) for i in (0, 7, 8, 1, 2, 3, 4, 5, 6, 9, 10)]
     J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ongmax{i}.png', 'look': 'goc', 'scene': True, 'side': 1000, 'p': dict(goc, bo=1, bl=i)} for n in ('caphe1', 'ngoi0', 'ngoi1', 'choden1', 'cuoi1', 'chandung21') if have(n) for i in (0, 1)]
 json.dump(J, sys.stdout)
