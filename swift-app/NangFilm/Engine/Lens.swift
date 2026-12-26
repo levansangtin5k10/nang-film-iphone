@@ -21,14 +21,15 @@ struct Lens: Identifiable {
     var bulb: Float = 0.8, core: Float = 0.5, edging: Float = 0.3
 
     var foam: Float = 0          // kẽ lá, giọt nắng, chỗ lóe trong phông cũng nở thành đốm mềm, không chỉ đèn
+    var warm: Float = 0          // viền đốm ngả vàng như ống kính cổ
     var line: Float = 0.03       // bề dày viền sáng, so với bán kính đốm
 
     static let all: [Lens] = [
-        Lens(id: 0, name: "Tròn mềm", shape: .disc, eye: 0.5, glow: 0.6, bulb: 0.55, core: 0.55, edging: 0.1, foam: 0.5, line: 0.1),
+        Lens(id: 0, name: "Tròn mềm", shape: .disc, eye: 0.5, glow: 0.6, bulb: 0.55, core: 0.55, edging: 0.1, foam: 0.35, warm: 0.3, line: 0.1),
         Lens(id: 7, name: "Kem mịn", shape: .disc, rim: -0.6, eye: 0.45, glow: 0.35, size: 1.4, haze: 0.12, bulb: 0.5, core: 0.62, edging: 0),
-        Lens(id: 8, name: "Mơ màng", shape: .disc, rim: 0.15, eye: 1.2, glow: 0.6, size: 1.55, haze: 0.6, fall: 1.9, bend: 0.15, bulb: 0.7, core: 0.5, edging: 0.14, foam: 0.4, line: 0.1),
-        Lens(id: 1, name: "Bong bóng", shape: .disc, rim: 0.45, eye: 0.35, glow: 0.2, size: 1.35, bulb: 1, core: 0.5, edging: 0.26, foam: 0.8, line: 0.09),
-        Lens(id: 2, name: "Xoáy", shape: .disc, rim: 0.6, eye: 2, glow: 0.3, size: 1.5, fall: 1.4, bend: 0.4, bulb: 0.85, core: 0.42, edging: 0.35, foam: 0.35, line: 0.07),
+        Lens(id: 8, name: "Mơ màng", shape: .disc, rim: 0.15, eye: 1.2, glow: 0.6, size: 1.55, haze: 0.6, fall: 1.9, bend: 0.15, bulb: 0.7, core: 0.5, edging: 0.14, foam: 0.4, warm: 0.3, line: 0.1),
+        Lens(id: 1, name: "Bong bóng", shape: .disc, rim: 0.6, eye: 0.6, glow: 0.2, size: 1.35, bulb: 1, core: 0.5, edging: 0.26, foam: 0.8, warm: 0.5, line: 0.09),
+        Lens(id: 2, name: "Xoáy", shape: .disc, rim: 0.6, eye: 2, glow: 0.3, size: 1.5, fall: 1.4, bend: 0.4, bulb: 0.85, core: 0.42, edging: 0.35, foam: 0.5, warm: 0.4, line: 0.07),
         Lens(id: 3, name: "Điện ảnh", shape: .disc, wide: 0.56, rim: 0.3, eye: 0, glow: 0.4, size: 1.3, bulb: 0.85, core: 0.5, edging: 0.3),
         Lens(id: 4, name: "Lục giác", shape: .hexagon, rim: 0.4, eye: 0, glow: 0.3, size: 1.15, bulb: 0.85, core: 0.45, edging: 0.35),
         Lens(id: 5, name: "Trái tim", shape: .heart, eye: 0, glow: 0.4, size: 1.25, bulb: 1, core: 0.7, edging: 0.2),
@@ -70,7 +71,7 @@ struct Lens: Identifiable {
         return (0..<n).map { (i: Int) -> SIMD4<Float> in
             let f = Float(i) + 0.5, t = (f * 2.39996).truncatingRemainder(dividingBy: 2 * .pi), r = sqrt(f / Float(n)), e = edge(t), p = point(t) * r
             let ring: Float = max(0, min(1, (r - 0.72) / 0.2)), k: Float = e * e * (rim < 0 ? 1 + rim * r * r : 1 + rim * ring)
-            return SIMD4<Float>(-p.x, -p.y, k, 0)
+            return SIMD4<Float>(-p.x, -p.y, k, warm * ring)
         }
     }
 }

@@ -123,12 +123,29 @@ final class Subject: @unchecked Sendable {
             let up: Float = s[i] - max(open[i], wide[i])
             if up > 0.03 { top[i] = ramp(0.03, 0.22, up) * ramp(0.35, 0.8, s[i]); lit[i] = top[i] * y[i] }
         }
+        // chỉ giữ phần đỉnh của mỗi điểm sáng: nguồn sáng càng nhỏ thì đĩa nở ra mép càng gọn, đúng như kẽ lá trong ảnh film
+        let crest = slide(s, w, h, max(2, Int((Float(max(w, h)) * 0.005).rounded())), true), soft = slide(s, w, h, 1, true)
+        // nẹp cửa, mép bàn, gọng kính sáng kéo dài hai phía: nở ra sẽ thành chuỗi hạt giả nên bỏ
+        var steps: [(Int, Int)] = []
+        for k in 0..<8 { for d in [Float(0.011), 0.02, 0.03] { let t = Float(k) * Float.pi / 8, q = Float(mn) * d; steps.append((Int((q * cos(t)).rounded()), Int((q * sin(t)).rounded()))) } }
+        func at(_ x: Int, _ y: Int) -> Float { soft[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
+        for i in 0..<n where top[i] > 0 {
+            let peak: Float = 1 - (crest[i] - s[i]) / (top[i] * 0.25 + 0.06); top[i] *= ramp(0.5, 1, peak)
+            if top[i] < 0.004 { top[i] = 0; lit[i] = 0; continue }
+            let x = i % w, z = i / w, up: Float = max(0.03, s[i] - open[i]); var run: Float = 0
+            for k in 0..<8 {
+                var low: Float = 9
+                for j in 0..<3 { let o = steps[k * 3 + j]; low = min(low, at(x + o.0, z + o.1), at(x - o.0, z - o.1)) }
+                run = max(run, (low - open[i]) / up)
+            }
+            top[i] *= 1 - 0.9 * ramp(0.25, 0.6, run); lit[i] = top[i] * y[i]
+        }
         // chỗ nào đốm dày đặc (bụi cây nắng, bãi cỏ) thì mỗi đốm bù ít đi, vùng đó không bị cháy trắng
         let R = max(3, mn / 20), dense = Near.box(Near.box(lit, w, h, R), w, h, R), base = Near.box(Near.box(y, w, h, R), w, h, R)
         return (0..<n).map { (i: Int) -> UInt8 in
             if top[i] <= 0 { return 0 }
-            let share: Float = dense[i] / (base[i] + 0.02), k: Float = min(1, 0.45 / (16 * share + 1e-4))
-            return UInt8(max(0, min(255, top[i] * k * 255)))
+            let share: Float = dense[i] / (base[i] + 0.02), k: Float = min(1, 0.55 / (120 * share + 1e-4))
+            return UInt8(max(0, min(255, (top[i] * k).squareRoot() * 255)))      // lưu căn bậc hai để giữ được các mức rất nhỏ
         }
     }
     /// Giá trị lớn nhất hoặc nhỏ nhất trong ô vuông bán kính `r`.
