@@ -500,7 +500,7 @@ struct CameraScreen: View {
     }
     private func tellDial(_ i: Int) { note = i == 0 ? tr("Tốc độ tự động") : i > 6 ? tr("Phơi sáng %ld giây, giữ chắc tay", [3, 8, 20][i - 7]) : tr("1/%@ giây", SpeedDial.marks[i]) }
     private func plate(_ i: String, _ l: String, on: Bool = false, _ f: @escaping () -> Void) -> some View {
-        Button { Clack.tick(); f() } label: { Image(systemName: i).font(.system(size: 16, weight: .medium)).frame(width: 42, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(on ? Theme.sun : Theme.ink).accessibilityLabel(tr(l)).accessibilityValue(tr(on ? "Bật" : "Tắt"))
+        Button { Clack.tick(); f() } label: { Image(systemName: i).font(.system(size: 16, weight: .medium)).frame(width: 42, height: 44).contentShape(Rectangle()) }.buttonStyle(KeyPress()).foregroundStyle(on ? Theme.sun : Theme.ink).accessibilityLabel(tr(l)).accessibilityValue(tr(on ? "Bật" : "Tắt"))
     }
     private var filmTop: some View {
         ZStack {
@@ -529,7 +529,7 @@ struct CameraScreen: View {
             if canDepth { Toggle(isOn: Binding(get: { portrait && long == 0 }, set: { portrait = $0; if $0 && long > 0 { setDial(0) }; shooter.setPortrait($0) })) { Label("Chân dung", systemImage: "person.and.background.dotted") } }
             Toggle(isOn: Binding(get: { sound }, set: { sound = $0; Clack.on = $0 })) { Label("Tiếng máy", systemImage: "speaker.wave.2") }
             Button { sound = true; Clack.on = true; note = Clack.report(); fade(5) } label: { Label("Thử tiếng máy", systemImage: "waveform") }
-        } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 42, height: 44).contentShape(Rectangle()) }.foregroundStyle(Theme.ink).accessibilityLabel("Tùy chọn khác")
+        } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 42, height: 44).background { KeyCap() }.contentShape(Rectangle()) }.foregroundStyle(Theme.ink).accessibilityLabel("Tùy chọn khác")
     }
     private func menuName(_ c: Camera) -> String { ProTag.shows(c.p != 0) ? c.title + "  PRO" : c.title }
     private static let biases = stride(from: -2.0, through: 2.0, by: 0.5).map { Float($0) }
@@ -550,7 +550,7 @@ struct CameraScreen: View {
                     if m.lastShot != nil || m.rolling > 0 { lastButton.scaleEffect(0.8).position(x: g.size.width * 0.465, y: 113) }
                 }
                 Button { autoWind.toggle(); Clack.tick(); if autoWind && !wound && !busy { windNow() } } label: {
-                    HStack(spacing: 7) { Text("Tự lên phim").font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize(); Capsule().fill(Color(white: 0.05)).strokeBorder(Color(white: 0.38), lineWidth: 1).frame(width: 32, height: 19).overlay(alignment: autoWind ? .trailing : .leading) { Circle().fill(autoWind ? Theme.sun : Color(white: 0.8)).frame(width: 13, height: 13).padding(3) }.animation(.snappy(duration: 0.16), value: autoWind) }.frame(height: 44).contentShape(Rectangle())
+                    HStack(spacing: 7) { Text("Tự lên phim").font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize(); Capsule().fill(Color(white: 0.05)).strokeBorder(Color(white: 0.38), lineWidth: 1).frame(width: 32, height: 19).overlay(alignment: autoWind ? .trailing : .leading) { Circle().fill(autoWind ? AnyShapeStyle(Theme.sun) : AnyShapeStyle(Chrome.shine)).frame(width: 13, height: 13).shadow(color: .black, radius: 1, y: 1).padding(3) }.animation(.snappy(duration: 0.16), value: autoWind) }.frame(height: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).foregroundStyle(Theme.ink).offset(x: 14, y: 95).accessibilityValue(tr(autoWind ? "Bật" : "Tắt"))
             }.frame(height: 136).frame(maxWidth: .infinity)
         }

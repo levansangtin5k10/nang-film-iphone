@@ -9,6 +9,8 @@ enum Chrome {
     static let ink = Color(white: 0.115), red = Color(red: 0.77, green: 0.25, blue: 0.06), glow = Color(red: 1, green: 0.81, blue: 0.61)
     static let steel = LinearGradient(stops: [.init(color: Color(white: 0.86), location: 0), .init(color: Color(white: 0.68), location: 0.45), .init(color: Color(white: 0.5), location: 1)], startPoint: .top, endPoint: .bottom)
     static let shine = LinearGradient(colors: [Color(white: 0.98), Color(white: 0.64)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    /// Viền sáng ở mép trên, tối ở mép dưới: nhìn ra phím nổi lên khỏi thân máy.
+    static let bevel = LinearGradient(stops: [.init(color: .white.opacity(0.75), location: 0), .init(color: .white.opacity(0.06), location: 0.5), .init(color: .black.opacity(0.5), location: 1)], startPoint: .top, endPoint: .bottom)
     static func digits(_ s: CGFloat) -> Font { .system(size: s, weight: .semibold).width(.condensed) }
 }
 
@@ -39,6 +41,20 @@ struct FilmCard: View {
     }
 }
 
+/// Mặt phím vuông nhỏ, nổi nhẹ.
+struct KeyCap: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8).fill(LinearGradient(colors: [Color(white: 0.24), Color(white: 0.12)], startPoint: .top, endPoint: .bottom)).overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Chrome.bevel, lineWidth: 1) }
+            .frame(width: 34, height: 32).background { RoundedRectangle(cornerRadius: 8).fill(.black).offset(y: 1.5) }.shadow(color: .black.opacity(0.7), radius: 2.5, y: 2.5)
+    }
+}
+/// Phím nhỏ trên thân máy: ấn thì lún xuống.
+struct KeyPress: ButtonStyle {
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.background { KeyCap() }.offset(y: c.isPressed ? 1.5 : 0).brightness(c.isPressed ? -0.06 : 0).animation(.easeOut(duration: 0.06), value: c.isPressed)
+    }
+}
+
 /// Vòng khía nằm ngang: kéo để vặn từng nấc, chạm bên nào thì nhích về bên đó.
 struct Knurl: View {
     let name: String, marks: [String], at: Int
@@ -57,6 +73,8 @@ struct Knurl: View {
                     while k < z.width { let tall = n % 8 == 0; c.fill(Path(CGRect(x: k - 0.6, y: z.height - (tall ? 15 : 10), width: 1.2, height: tall ? 15 : 10)), with: .color(Chrome.ink.opacity(tall ? 0.85 : 0.6))); k += gap; n += 1 }
                 }
                 LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .clear, location: 0.2), .init(color: .clear, location: 0.8), .init(color: .black.opacity(0.6), location: 1)], startPoint: .leading, endPoint: .trailing)
+                Color.white.opacity(0.85).frame(height: 1.5)
+                Color.black.opacity(0.42).frame(height: 3.5).frame(maxHeight: .infinity, alignment: .bottom)
                 Rectangle().fill(Chrome.red).frame(width: 2.5, height: 19).offset(x: g.size.width / 2 - 1.25, y: 19)
             }.contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { d in
@@ -68,7 +86,7 @@ struct Knurl: View {
                 if abs(d.translation.width) < 5 { let k = Int(((d.location.x - g.size.width / 2) / Self.step).rounded()), want = min(marks.count - 1, max(0, at + k)); if want != at { Clack.tick(); turn(want) } }
                 i0 = nil; withAnimation(.snappy(duration: 0.16)) { slip = 0 }
             })
-        }.frame(height: 38).clipShape(RoundedRectangle(cornerRadius: 8)).shadow(color: .black.opacity(0.6), radius: 3, y: 2)
+        }.frame(height: 38).clipShape(RoundedRectangle(cornerRadius: 8)).shadow(color: .black.opacity(0.8), radius: 3.5, y: 4)
             .accessibilityElement().accessibilityLabel(tr(name)).accessibilityValue(marks.indices.contains(at) ? marks[at] : "")
             .accessibilityAdjustableAction { d in let w = at + (d == .increment ? 1 : -1); if marks.indices.contains(w) { turn(w) } }
     }
@@ -88,13 +106,15 @@ struct SpeedDial: View {
     var body: some View {
         let a = angle ?? rest
         ZStack {
-            Circle().fill(Color(white: 0.05)).overlay { Circle().strokeBorder(Chrome.shine, lineWidth: 2) }.shadow(color: .black.opacity(0.6), radius: 5, y: 4)
+            Circle().fill(Color(white: 0.04)).overlay { Circle().strokeBorder(Color(white: 0.23), lineWidth: 1) }.offset(y: 4.5).shadow(color: .black.opacity(0.8), radius: 4, y: 4)      // thành núm
+            Circle().fill(Color(white: 0.05)).overlay { Circle().strokeBorder(Chrome.shine, lineWidth: 2) }
             Canvas { c, z in
                 let m = CGPoint(x: z.width / 2, y: z.height / 2), R = z.width / 2
                 for i in 0..<90 { let t = Double(i) * .pi / 45; var p = Path(); p.move(to: CGPoint(x: m.x + cos(t) * (R - 7), y: m.y + sin(t) * (R - 7))); p.addLine(to: CGPoint(x: m.x + cos(t) * (R - 2.5), y: m.y + sin(t) * (R - 2.5))); c.stroke(p, with: .color(Color(white: 0.32)), lineWidth: 1.6) }
             }.rotationEffect(.degrees(a))
-            Circle().fill(Color(white: 0.14)).padding(6)
+            Circle().fill(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.1)], startPoint: .top, endPoint: .bottom)).overlay { Circle().strokeBorder(Chrome.bevel, lineWidth: 1) }.padding(6)
             ForEach(Self.marks.indices, id: \.self) { i in Text(Self.marks[i]).font(Chrome.digits([15, 15, 15, 13.5, 11.5][min(4, Self.marks[i].count)])).foregroundStyle(i > 6 ? Theme.sun : Theme.ink).fixedSize().offset(y: -38).rotationEffect(.degrees(Double(i) * bit + a)) }
+            Circle().fill(.black.opacity(0.7)).frame(width: 44, height: 44).offset(y: 3)
             Circle().fill(AngularGradient(colors: [Color(white: 0.92), Color(white: 0.5), Color(white: 0.88), Color(white: 0.45), Color(white: 0.92)], center: .center)).overlay { Circle().stroke(.black, lineWidth: 1) }.frame(width: 42, height: 42)
         }.frame(width: side, height: side).contentShape(Circle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { d in
@@ -138,9 +158,12 @@ struct WindLever: View {
         let a = Self.home - turn, mid = UnitPoint(x: Self.hub.x / Self.size.width, y: Self.hub.y / Self.size.height)
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                Arm().fill(Chrome.shine); Arm().stroke(Color(white: 0.42), lineWidth: 0.8)
+                Arm().fill(Color(white: 0.36)); RoundedRectangle(cornerRadius: 11).fill(Color(white: 0.02)).frame(width: 44, height: 30).offset(x: Self.hub.x + 70, y: Self.hub.y - 15)
+            }.frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading).rotationEffect(.degrees(a), anchor: mid).offset(y: 4).shadow(color: .black.opacity(0.75), radius: 4, y: 4)      // thành cần
+            ZStack(alignment: .topLeading) {
+                Arm().fill(Chrome.shine); Arm().stroke(.white.opacity(0.55), lineWidth: 1)
                 RoundedRectangle(cornerRadius: 11).fill(Color(white: 0.17)).strokeBorder(Color(white: 0.42), lineWidth: 1).frame(width: 44, height: 30).overlay { HStack(spacing: 6) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(slack ? Color(white: 0.4) : Theme.sun).frame(width: 2, height: 15) } } }.offset(x: Self.hub.x + 70, y: Self.hub.y - 15)
-            }.frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading).rotationEffect(.degrees(a), anchor: mid).shadow(color: .black.opacity(0.4), radius: 4, y: 4)
+            }.frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading).rotationEffect(.degrees(a), anchor: mid)
             VStack(spacing: 0) { Text("\(left)").font(Chrome.digits(27)).monospacedDigit().foregroundStyle(Theme.ink).contentTransition(.numericText(countsDown: true)).animation(.snappy, value: left) }
                 .frame(width: 54, height: 54).background(Color(white: 0.05), in: Circle()).overlay { Circle().strokeBorder(Color(white: 0.9), lineWidth: 2.5) }.offset(x: Self.hub.x - 27, y: Self.hub.y - 27).allowsHitTesting(false)
         }.frame(width: Self.size.width, height: Self.size.height)
@@ -179,7 +202,8 @@ struct ReleaseButton: View {
     @GestureState private var down = false
     var body: some View {
         ZStack {
-            Circle().fill(Color(white: 0.93)).shadow(color: .black.opacity(0.45), radius: 5, y: 4)
+            Circle().fill(Color(white: 0.43)).offset(y: 4).shadow(color: .black.opacity(0.8), radius: 4, y: 4)      // thành nút
+            Circle().fill(Color(white: 0.93))
             Canvas { c, z in
                 let m = z.width / 2
                 for i in 0..<60 { let t = Double(i) * .pi / 30; var p = Path(); p.move(to: CGPoint(x: m + cos(t) * (m - 7), y: m + sin(t) * (m - 7))); p.addLine(to: CGPoint(x: m + cos(t) * m, y: m + sin(t) * m)); c.stroke(p, with: .color(Color(white: 0.47)), lineWidth: 1.8) }
@@ -187,7 +211,7 @@ struct ReleaseButton: View {
             Circle().fill(Chrome.shine).padding(7)
             if let exposed { Circle().trim(from: 0, to: exposed).stroke(Theme.sun, lineWidth: 7).rotationEffect(.degrees(-90)).padding(3.5) }
         }.frame(width: 86, height: 86).contentShape(Circle())
-        .overlay { Circle().fill(RadialGradient(colors: [Color(white: 1), Color(white: 0.83), Color(white: 0.56)], center: .init(x: 0.6, y: 0.68), startRadius: 0, endRadius: 40)).frame(width: 56, height: 56).shadow(color: .black.opacity(down ? 0.15 : 0.45), radius: down ? 1 : 3, y: down ? 0 : 2).scaleEffect(down ? 0.93 : 1).animation(.easeOut(duration: 0.06), value: down).allowsHitTesting(false) }
+        .overlay { Circle().fill(RadialGradient(colors: [Color(white: 1), Color(white: 0.83), Color(white: 0.56)], center: .init(x: 0.6, y: 0.68), startRadius: 0, endRadius: 40)).overlay { Circle().strokeBorder(Chrome.bevel, lineWidth: 1.2) }.frame(width: 56, height: 56).shadow(color: .black.opacity(down ? 0.15 : 0.45), radius: down ? 1 : 3, y: down ? 0 : 2).scaleEffect(down ? 0.93 : 1).animation(.easeOut(duration: 0.06), value: down).allowsHitTesting(false) }
         .gesture(DragGesture(minimumDistance: 0).updating($down) { _, s, _ in s = true })
         .onChange(of: down) { _, d in if d { press() } else { Clack.letGo() } }
         .accessibilityElement().accessibilityAddTraits(.isButton).accessibilityAction { press() }
