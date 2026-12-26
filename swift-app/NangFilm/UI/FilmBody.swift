@@ -228,7 +228,7 @@ struct Curtain: View {
 }
 
 /// Tiếng và rung của máy cơ. Tiếng cắt từ bản thu một máy ảnh cơ thật (Tools/tieng_may.py), rung đặt đúng các nhịp gõ trong bản thu.
-/// Theo nút gạt im lặng của iPhone và không ngắt nhạc đang phát.
+/// Kêu cả khi iPhone đang để im lặng, vì đây là tiếng người dùng tự chọn: muốn im thì tắt "Tiếng máy" trong máy ảnh. Không ngắt nhạc đang phát.
 @MainActor enum Clack {
     private static let engine = AVAudioEngine(), nodes = (0..<5).map { _ in AVAudioPlayerNode() }
     private static var next = 0, wired = false, turn = 0, haptic: CHHapticEngine?, beats: [String: CHHapticPatternPlayer] = [:]
@@ -281,7 +281,7 @@ struct Curtain: View {
         "drop": [(0, 1, 0.4), (0.05, 1, 0.35), (0.11, 0.8, 0.4)],
         "shut": [(0.02, 1, 0.4), (0.07, 1, 0.4)], "dead": [(0, 0.8, 0.3)], "up": [(0, 0.5, 0.6)]]
     static func start() {
-        let a = AVAudioSession.sharedInstance(); try? a.setCategory(.ambient, options: .mixWithOthers); try? a.setPreferredIOBufferDuration(0.005); try? a.setActive(true)
+        let a = AVAudioSession.sharedInstance(); try? a.setCategory(.playback, options: .mixWithOthers); try? a.setPreferredIOBufferDuration(0.005); try? a.setActive(true)
         if haptic == nil, CHHapticEngine.capabilitiesForHardware().supportsHaptics, let h = try? CHHapticEngine() {
             h.playsHapticsOnly = true; h.isAutoShutdownEnabled = true; h.resetHandler = { Task { @MainActor in haptic = nil; beats = [:]; if engine.isRunning { start() } } }; haptic = h
             beats = knocks.compactMapValues { k in

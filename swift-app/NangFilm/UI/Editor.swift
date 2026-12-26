@@ -30,7 +30,7 @@ enum Tab: String, CaseIterable, Identifiable {
                       Tool(id: "pop", name: "Nổi chủ thể", icon: "person.and.background.dotted", key: \.pop), Tool(id: "dh", name: "Khử mờ", icon: "cloud.fog", key: \.dh, lo: -1), Tool(id: "nr", name: "Giảm nhiễu", icon: "wand.and.rays", key: \.nr)]
         case .skin: [Tool(id: "heal", name: "Xóa mụn", icon: "bandage", key: \.heal), Tool(id: "smooth", name: "Mịn da", icon: "face.smiling", key: \.smooth), Tool(id: "bright", name: "Sáng da", icon: "sun.min", key: \.bright), Tool(id: "rosy", name: "Hồng hào", icon: "heart", key: \.rosy), Tool(id: "even", name: "Đều màu da", icon: "circle.grid.cross", key: \.even)]
         case .blur: [Tool(id: "bo", name: "Độ xóa", icon: "camera.aperture", key: \.bo), Tool(id: "boh", name: "Đốm sáng", icon: "sparkles", key: \.boh)]
-        case .fx: [Tool(id: "shp", name: "Độ nét", icon: "triangle.lefthalf.filled", key: \.shp), Tool(id: "depth", name: "Chiều sâu", icon: "square.3.layers.3d", key: \.depth), Tool(id: "grain", name: "Hạt film", icon: "circle.dotted", key: \.grain),
+        case .fx: [Tool(id: "shp", name: "Độ nét", icon: "triangle.lefthalf.filled", key: \.shp), Tool(id: "depth", name: "Chiều sâu", icon: "square.3.layers.3d", key: \.depth), Tool(id: "lop", name: "Lớp gần xa", icon: "square.3.layers.3d.down.right", key: \.lop), Tool(id: "grain", name: "Hạt film", icon: "circle.dotted", key: \.grain),
                    Tool(id: "gz", name: "Cỡ hạt", icon: "circle.hexagongrid", key: \.gz), Tool(id: "hal", name: "Quầng sáng đỏ", icon: "light.max", key: \.hal), Tool(id: "bm", name: "Tỏa sáng", icon: "sparkles", key: \.bm),
                    Tool(id: "vig", name: "Tối góc", icon: "circle.dashed", key: \.vig), Tool(id: "fd", name: "Phai màu", icon: "drop.halffull", key: \.fd), Tool(id: "deep", name: "Màu sâu", icon: "drop.fill", key: \.deep),
                    Tool(id: "push", name: "Đẩy, kéo film", icon: "arrow.up.arrow.down", key: \.push, lo: -1), Tool(id: "leak", name: "Lọt sáng", icon: "sun.horizon", key: \.leak)]
@@ -70,7 +70,7 @@ enum Occasion: String, CaseIterable, Identifiable {
         case .portrait: ["hanoi", "chandung", "mem160", "dienanh50", "nauam", "phimtruong", "denmin"]
         case .street: ["phoco", "buipho400", "bac", "denmin", "pho", "dienanh50", "cangay400"]
         case .cinema: ["dienanh50", "dem800", "phimtruong", "demngoc", "dem", "lamchieu"]
-        case .memory: ["ngay200", "hn88", "xua", "lien", "he98", "ccd"]
+        case .memory: ["ngay200", "hn88", "xua", "hethan", "hethanluc", "dayphim", "trangcheo", "phimnguoc", "lien", "he98", "ccd"]
         }
     }
 }
@@ -472,7 +472,7 @@ final class Editor {
                 // chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người và ảnh đã xóa phông thì để nguyên.
                 if n == 0, old.bo < 0.005, s.scene.faces.count <= 3 {
                     let k = s.focusSubject(), portrait = s.scene.hasPerson && big > 0.1 && k.hasSubject; found = k
-                    if portrait || k.isCloseUp { r.bo = 0.66; _ = k.matte([]) }
+                    if portrait || k.isCloseUp || k.hasSubject { r.bo = 0.4; _ = k.matte([]) }      // Sang chọn mức vừa: nền mờ rõ mà vẫn nhận ra khung cảnh
                 }
                 Auto.beauty(&r, s, Renderer(), turn: n); return (r, found)
             }.value

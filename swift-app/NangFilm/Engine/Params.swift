@@ -23,6 +23,7 @@ struct Params: Codable, Equatable {
     // xóa phông: độ mờ, đốm sáng, vật được chọn, điểm nét theo ảnh gốc (-1 = theo chủ thể)
     var bo: Float = 0, boh: Float = 0.5, bs: [Int] = [], bx: Float = -1, by: Float = -1
     var bl = 0                   // ống kính, xem Lens
+    var lop: Float = 0           // tách lớp gần, giữa, xa bằng sáng tối và màu
     // cắt
     var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
     var fr: Float = 0            // tỉ lệ ngang trên cao khi cắt tự do, chỉ dùng khi ratio là Ratio.free
@@ -81,6 +82,7 @@ struct Look: Decodable, Identifiable {
     let bn: Float
     let bt: [Float]?
     let skp: Float
+    let gz: Float?     // cỡ hạt riêng của film
     let nt: Float?     // gỡ sắc ám ở chỗ xám trắng
 }
 
@@ -128,6 +130,7 @@ extension Params {
     /// Bỏ những thứ chỉ nút Tự động mới đặt, để máy ảnh hay film khác ra đúng màu của nó.
     private mutating func clearAuto() { pw = 0; sa = 0; ha2 = 0; if qs[1] == -0.1 && qs[2] == -0.3 { qs[1] = 0; qs[2] = 0 }; if qk[6] == -0.5 && qs[6] == -0.45 { qk[6] = 0; qs[6] = 0 }; if qk[5] == -0.3 && qs[5] == -0.2 { qk[5] = 0; qs[5] = 0 }; if bk == 0.15 { bk = 0 } }
     mutating func use(look f: Look) {
+        if let g = f.gz { gz = g } else if Catalog.look(look).gz != nil { gz = Params().gz }     // rời film hạt to thì trả lại cỡ hạt thường
         look = f.id; grain = f.gr; vig = f.v; hal = f.ha; depth = f.dp; clearAuto()
     }
 }

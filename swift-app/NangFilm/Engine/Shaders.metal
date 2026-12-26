@@ -101,7 +101,7 @@ struct ColorU {
     float rr, rcx, rcy, rex, rwm, rsat, rinv, headroom;
     float hasMask, hasFace, flash, leakN, hasDust, hasProt, seed, outScale;
     float lk[24];                                         // 3 vệt sáng: cx, cy, r, a, màu rgb, trống
-    float hx, hy, hw, hh, cool, h5, h6, h7;               // chỗ của lớp xóa mụn trên ảnh gốc; cool: gỡ ám tím của màu Lam Chiều
+    float hx, hy, hw, hh, cool, lop, near0, haze;         // chỗ của lớp xóa mụn trên ảnh gốc; cool: gỡ ám tím của màu Lam Chiều
 };
 
 static float skin(float3 q) {
@@ -130,7 +130,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
                         texture2d<float> bg [[texture(2)]], texture2d<float> gT [[texture(3)]],
                         texture2d<float> gW [[texture(4)]], texture2d<float> mask [[texture(5)]],
                         texture2d<float> face [[texture(6)]], texture2d<float> dust [[texture(7)]],
-                        texture2d<float> prot [[texture(8)]], texture2d<float> healT [[texture(9)]]) {
+                        texture2d<float> prot [[texture(8)]], texture2d<float> healT [[texture(9)]],
+                        texture2d<float> xa [[texture(10)]], texture2d<float> own [[texture(11)]]) {
     float2 z = float2(u.zx, u.zy), p0 = in.uv, p = p0;
     float mn = min(z.x, z.y), fm = 1., amt = u.amt;
     if (u.fe > 0.) {
@@ -209,6 +210,13 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         q *= mix(1., min(1., (la0 * 1.06 + .03) / max(ly, 1e-3)), sm * .7 * smoothstep(.6, .88, ly));
     }
     q = max(q, 0.);
+    if (u.lop > 0.) {      // chủ thể sáng nhất, cảnh xa lùi vào tối và nhạt màu dần, vật sát máy cũng trầm xuống: mắt thấy ảnh có nhiều lớp
+        float d = xa.sample(lin, sp).r, me = own.sample(lin, sp).r, y = dot(min(q, 1.), L);
+        float far = smoothstep(.15, .8, (u.near0 - d) / max(u.near0, .15)) * (1. - me), fore = smoothstep(.25, .6, d - u.near0) * (1. - me);
+        float ev = 1.2 * (.13 * (1. - far) * (1. - fore) - .42 * far * (1. - smoothstep(.55, .95, y)) - .2 * fore);
+        float3 l = pow(q, float3(2.2)) * exp2(u.lop * ev); l = mix(l, float3(dot(l, L)), u.lop * .24 * far);
+        q = pow(max(mix(l, float3(.42, .5, .6), u.lop * .12 * u.haze * far), 0.), float3(1. / 2.2));
+    }
     q = mix(q, pow(q, float3(1. / (1. + .45 * u.bright))), k);
     q = mix(q, q * float3(1. + .05 * u.rosy, 1. - .025 * u.rosy, 1. + .015 * u.rosy), k);
     if (u.even > 0.) {
@@ -402,13 +410,17 @@ struct FocusU {
     float mode, gap;                     // 1 = chừa một dải ngang nét, 2 = lia máy; khoảng cách giữa các điểm lấy mẫu
     float far;                           // độ gần lệch chừng này sau chủ thể thì mờ hết cỡ
     float night;                         // ảnh đêm tới mức nào, 0...1
+    float foam, pad;                     // kẽ lá, giọt nắng được trả lại độ sáng gấp mấy lần
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
 /// Vòng mờ của ống kính tỉ lệ thẳng với độ lệch độ gần. Phông xa nhất luôn mờ đủ, dù chủ thể đứng gần hay xa.
 static float lensCoc(float d0, float d, float lead, float far) {
-    float e = d0 - d, k = e > 0. ? (e - min(.035, far * .18)) / far : (-e - .06 - lead) / .75;
-    return clamp(k, 0., 1.);
+    float e = d0 - d;
+    if (e <= 0.) return clamp((-e - .06 - lead) / .5, 0., 1.);
+    // sau chủ thể: lớp giữa mờ vừa, lớp xa nhất mới mờ hết cỡ, nên phông còn thấy nhiều lớp chứ không bệt thành một mảng
+    float x = (e - min(.035, far * .18)) / far, most = max(1., d0 / far - .18);
+    return x < .6 ? max(x, 0.) : min(1., .6 + .4 * pow((x - .6) / (most - .6), .6));
 }
 /// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, tính từ màu theo hệ số của Matting
 fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
@@ -449,7 +461,7 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
 
 /// Chỉ giữ lại phông, ở ánh sáng tuyến tính. Đèn nhỏ được trả lại độ chói thật để nở thành đốm tròn.
 fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
-                       texture2d<float> coc [[texture(1)]], texture2d<float> thumb [[texture(2)]]) {
+                       texture2d<float> coc [[texture(1)]], texture2d<float> thumb [[texture(2)]], texture2d<float> sparks [[texture(3)]]) {
     float2 z = float2(u.zx, u.zy); float mn = min(z.x, z.y), m = coc.sample(lin, in.uv).g;
     for (int i = 0; i < 8; i++) { float f = float(i) * .7854; m = max(m, coc.sample(lin, in.uv + float2(cos(f), sin(f)) * max(1., mn * .0035) / z).g); }
     float3 o = max(t.sample(lin, in.uv).rgb, 0.); float w = (1. - smoothstep(.03, .35, m)) * (1. - .98 * coc.sample(lin, in.uv).b), hi = smoothstep(.7, .98, mix(mix(max(o.r, max(o.g, o.b)), dot(o, L), .5), max(o.r, max(o.g, o.b)), saturate(u.night)));      // ban ngày, cánh hoa đỏ hay vải màu rực không phải là đèn: không được chói lên
@@ -458,6 +470,10 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     float by = 0.; if (hi > 0. && u.hasMatte > .5) { for (int i = 0; i < 8; i++) { float f = float(i) * .7854; by = max(by, coc.sample(lin, in.uv + float2(cos(f), sin(f)) * mn * .016 / z).g); } }
     hi *= 1. - .85 * smoothstep(.2, .8, by) * (1. - saturate(u.night));
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around)));
+    if (u.foam > 0.) {      // kẽ lá, giọt nắng: lòng đốm ngả kem như trên film
+        float g = sparks.sample(lin, aff(in.uv, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; float3 c = pow(o, float3(2.2));
+        l += u.foam * g * g * mix(c, dot(c, L) * float3(1.14, 1., .66), .75 * (1. - saturate(u.night)));
+    }
     // Ảnh đêm: đèn cháy trắng thật ra sáng gấp nhiều lần mức máy ghi được. Trả lại phần đó thì đốm to vẫn trong và sáng, không xỉn thành xám.
     float clip = smoothstep(.9, 1., max(o.r, max(o.g, o.b)));
     if (clip * u.night > 0.) {      // độ sáng quanh đèn đo ở một vòng rộng hơn bóng đèn, để đèn đường to vẫn được tính là đèn
@@ -473,13 +489,16 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
     if (R < .5) { float4 s = back.sample(linM, p, level(0.)); return s.a > 1e-3 ? float4(s.rgb / s.a, 1.) : float4(0.); }
     float lod = max(0., log2(R * u.gap) - .2);
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
-    float4 s = float4(0.);
+    float4 s = float4(0.); float3 tone = float3(1e-5);
     for (int i = 0; i < int(u.count); i++) {
         float2 o = O[i].xy;
         if (u.eye > 0. && length(o + eye) > 1.08) continue;
         float2 q = p + o * R / z; float r = length(o) * R;
-        s += back.sample(linM, q, level(lod)) * O[i].z * smoothstep(-1.5, 1.5, coc.sample(lin, q).r * u.R - r * .92 + 1.);
+        float4 c = back.sample(linM, q, level(lod)) * O[i].z * smoothstep(-1.5, 1.5, coc.sample(lin, q).r * u.R - r * .92 + 1.);
+        float3 e = 1. + O[i].w * float3(.3, .3, -1.);      // viền đốm ngả vàng nhẹ
+        s += float4(c.rgb * e, c.a); tone += c.a * e;
     }
+    s.rgb *= max(s.a, 1e-5) / tone;      // chia lại cho đều: mảng phông phẳng giữ nguyên màu, chỉ mép đốm có viền
     if (s.a < 1.) { float4 far = back.sample(linM, p, level(lod + 3.)); s += far * (1. - s.a); }
     return s.a > 1e-4 ? float4(s.rgb / s.a, 1.) : float4(0.);
 }
@@ -521,7 +540,7 @@ fragment float4 frontFillFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)
 }
 
 // Vẽ từng ngọn đèn theo hình của ống kính
-struct BulbOut { float4 pos [[position]]; float2 uv, at, eye; float3 c; float edge, rim, core, k; };
+struct BulbOut { float4 pos [[position]]; float2 uv, at, eye; float3 c; float edge, rim, core, k, line; };
 vertex BulbOut bulbVS(uint v [[vertex_id]], uint n [[instance_id]], constant FocusU &u [[buffer(0)]], constant float2 *O [[buffer(1)]], constant float4 *B [[buffer(2)]], texture2d<float> coc [[texture(0)]]) {
     float2 z = float2(u.zx, u.zy), at = B[n * 2].xy; float4 q = coc.sample(lin, at, level(0.)); float R = q.r * u.R;
     float show = smoothstep(3., 9., R) * (1. - smoothstep(.1, .4, q.g)) * step(-.1, min(at.x, at.y)) * step(max(at.x, at.y), 1.1);
@@ -529,13 +548,13 @@ vertex BulbOut bulbVS(uint v [[vertex_id]], uint n [[instance_id]], constant Foc
     float2 p = c == 0 ? float2(0.) : O[(i + c - 1) % 90] * 1.04;
     o.at = p; o.eye = (at - .5) * z / length(z) * u.eye * 1.6; o.eye *= min(1., 1.05 / max(length(o.eye), 1e-3));
     o.uv = at + p * R * (show > 0. ? 1. : 0.) / z; o.pos = float4(o.uv.x * 2. - 1., 1. - o.uv.y * 2., 0., 1.);
-    o.c = B[n * 2 + 1].rgb * show; o.rim = B[n * 2].z; o.core = B[n * 2].w; o.k = q.r; return o;
+    o.c = B[n * 2 + 1].rgb * show; o.rim = B[n * 2].z; o.core = B[n * 2].w; o.k = q.r; o.line = B[n * 2 + 1].w; return o;
 }
 fragment float4 bulbFS(BulbOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> coc [[texture(0)]]) {
     float e = in.edge * 1.04; if (u.eye > .01) e = max(e, length(in.at + in.eye) / 1.08);      // ra góc ảnh đốm bị ống kính cắt thành mắt mèo
-    float w = max(fwidth(in.edge), 1e-4), g = max(.03, w * .7);
-    float3 x = e * float3(1.012, 1., .988), y = (x - .955) / g;                                  // viền ngả màu rất nhẹ như thấu kính thật
-    float3 a = (in.core * (.8 + .35 * e * e) + in.rim * exp(-y * y)) * (1. - smoothstep(float3(1. - w), float3(1. + w), x));
+    float w = max(fwidth(in.edge), 1e-4), g = max(in.line, w * .7);
+    float3 x = e * float3(1.012, 1., .988), y = (x - 1. + 1.5 * g) / g;                                  // viền ngả màu rất nhẹ như thấu kính thật
+    float3 a = (in.core * (.8 + .35 * e * e) + in.rim * exp(-y * y) * float3(1.05, 1., .8)) * (1. - smoothstep(float3(1. - w - in.line), float3(1. + w), x));      // mép đốm tan dần, viền ngả vàng nhẹ như ảnh film
     return float4(in.c * a * smoothstep(.1, .6, coc.sample(lin, in.uv).r / max(in.k, 1e-3)), 0.);
 }
 
