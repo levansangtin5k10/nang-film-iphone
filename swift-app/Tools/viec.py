@@ -78,7 +78,7 @@ if os.environ.get('LA'):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .4}})
     if os.environ.get('PHONG'):     # căn phòng, bàn ghế, không có người: vùng nét phải đủ dày, đồ trắng không được thành bong bóng
-        P = [f'{n}{i}' for n in ('giuong', 'phongngu', 'bepnha', 'banlam', 'sofa', 'banan', 'dandan', 'trasua', 'meoden', 'caycanh') for i in (0, 1)]
+        P = [f'{n}{i}' for n in ('giuong', 'phongngu', 'bepnha', 'banlam', 'sofa', 'banan', 'banhmi', 'dandan', 'trasua', 'meoden', 'caycanh') for i in (0, 1)]
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, 'look': 'goc', **k} for n in P if os.path.exists(f'{a}/{n}.jpg') for t, k in (
             ('0goc', dict(p=goc)), ('ong0', dict(p=dict(goc, bo=.42))), ('ong1', dict(p=dict(goc, bo=.42, bl=1))), ('ongcham', dict(p=dict(goc, bo=.42, bl=1, bx=.5, by=.75))))]
     elif os.environ.get('ONG'):     # soi bong bóng trên ảnh ngoài trời nhiều lá (các ảnh này đã dùng để chỉnh, không còn là ảnh lạ)
