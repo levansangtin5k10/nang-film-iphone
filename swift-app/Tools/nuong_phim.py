@@ -1,0 +1,57 @@
+# Nướng bảng màu cho từng màu film từ số liệu công bố của hãng phim (spectral-film-lut 0.20.1, MIT, Jan Lohse).
+# pip install spectral-film-lut==0.20.1 ; python nuong_phim.py NangFilm/Resources
+import numpy as np,sys
+import spectral_film_lut as S
+from spectral_film_lut.film_spectral import FilmSpectral as F
+from spectral_film_lut.core.utils import film_conversion
+n=33;g=np.linspace(0,1,n);r=np.stack(np.meshgrid(g,g,g,indexing='ij'),-1).reshape(-1,1,3)
+LW=np.array([.2126,.7152,.0722]);M=np.array([[.4124564,.3575761,.1804375],[.2126729,.7151522,.0721750],[.0193339,.1191920,.9503041]])
+lin=np.where(r<=.04045,r/12.92,((r+.055)/1.055)**2.4)
+P,C,V=S.KODAK_PORTRA_ENDURA,S.FUJI_CA_MAXIMA,S.KODAK_2383
+# id: âm bản, giấy, tương phản, phơi sáng, nhiệt màu cảnh, đèn in đỏ/lục/lam, độ rực, trắng giấy, đen nhấc
+T=dict(
+ hanoi=(S.FUJI_C200,C,.70,.38,6600,(0,0,0),.92,.985,.010),
+ phoco=(S.KODAK_GOLD_200,P,.74,.32,6900,(0,0,0),.95,.98,.0),
+ vang200=(S.KODAK_GOLD_200,P,.80,.36,7600,(.0,0,0),1.0,.98,.0),
+ cangay400=(S.KODAK_ULTRAMAX_400,P,.90,.15,6700,(0,0,0),1.02,.985,.0),
+ mem160=(S.KODAK_PORTRA_160,P,.66,.42,6500,(0,0,0),.86,.985,.012),
+ chandung=(S.KODAK_PORTRA_400,P,.72,.34,6800,(0,0,0),.92,.985,.0),
+ dem800=(S.KODAK_PORTRA_800,P,.80,.30,6500,(0,0,0),.95,.98,.0),
+ amban=(S.KODAK_VERICOLOR_III,P,.80,.20,6800,(0,0,0),.95,.975,.0),
+ thiennhien=(S.KODAK_EKTAR_100,P,.82,.18,6500,(0,0,0),1.0,.985,.0),
+ xanh400=(S.FUJI_SUPERIA_XTRA_400,C,.86,.18,6100,(0,0,0),1.0,.985,.0),
+ xanh200=(S.FUJI_SUPERIA_REALA,C,.78,.26,6200,(0,0,0),.95,.985,.0),
+ pho=(S.AGFA_VISTA_100,P,.82,.12,6700,(0,0,0),.88,.97,.012),
+ nauam=(S.KODAK_5207,V,.86,.35,7800,(0,0,0),.92,.95,.022),
+ lamchieu=(S.KODAK_5219,V,.84,.30,5000,(0,0,0),.92,.96,.022),
+ demngoc=(S.KODAK_5219,V,.78,.35,6000,(0,0,0),1.0,.97,.012),
+ phimtruong=(S.KODAK_5213,V,.72,.35,6300,(0,0,0),.80,.95,.025),
+ dienanh50=(S.KODAK_5203,V,.84,.30,6700,(0,0,0),1.0,.97,.012),
+ chieu=(S.KODAK_ULTRAMAX_400,P,.80,.24,8600,(0,0,0),.95,.975,.0),
+)
+XL=dict(hanoi=16,xanh200=16,lamchieu=12,mem160=10,phoco=10,vang200=5,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
+def la(o,d):
+    # sắc lá theo ảnh film thật (góc Lab 120 đến 140); lam và đỏ rất rực thì bớt, như lớp nhuộm chặn lại
+    f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);W=M.sum(1)
+    li=np.where(o<=.04045,o/12.92,((o+.055)/1.055)**2.4);X=f((li@M.T)/W);L=116*X[...,1]-16;a=500*(X[...,0]-X[...,1]);b=200*(X[...,1]-X[...,2])
+    h=np.degrees(np.arctan2(b,a))%360;C=np.hypot(a,b);dd=lambda c,w:np.exp(-(((h-c+180)%360-180)/w)**2)
+    h2=np.radians(h+d*dd(118,22)-14*dd(292,20));C=C*(1-.18*dd(32,22)*np.clip((C-25)/30,0,1))*(1-.28*dd(285,32)*np.clip((C-14)/22,0,1));a,b=C*np.cos(h2),C*np.sin(h2)
+    y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787);q=np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*W@np.linalg.inv(M).T;q=np.clip(q,0,1)
+    return np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)
+def mot(k):
+    ne,pr,ga,ex,K,li,ps,wh,bk=T[k];mx=lin.max(-1,keepdims=True);l2=lin/(1-.55*mx**1.5)*2**ex;y=np.maximum(l2@LW,1e-5)[...,None];l2=l2*(y/.18)**(ga-1)
+    o=film_conversion((l2@M.T).astype(np.float32),F(ne),F(pr),gamma_func='sRGB',exp_kelvin=6500,red_light=li[0],green_light=li[1],blue_light=li[2])
+    # sắc ấm lạnh của cảnh: lệch nhiệt màu trước khi vào phim
+    if K!=6500:
+        from spectral_film_lut.core.color_processing import CCT_to_XYZ
+        w=np.linalg.inv(M)@(CCT_to_XYZ(6500*6500/K,1.)/CCT_to_XYZ(6500,1.)*M.sum(1));w=w/(w@LW)
+        o=film_conversion(((l2*w)@M.T).astype(np.float32),F(ne),F(pr),gamma_func='sRGB',exp_kelvin=6500)
+    o=np.clip(np.asarray(o,float),0,1);v=(o@LW)[...,None];o=v+(o-v)*ps;o=la(o,XL.get(k,8));w=o[-1,0];wy=w@LW
+    y=np.clip((o@LW)[...,None]/wy,0,1);ch=(o.max(-1)-o.min(-1))[...,None];pl=1-np.clip(ch/.3,0,1)
+    o=o-(w-wy)*.8*y**3*pl;o=o*(1+(wh/wy-1)*y**1.5);d=o[0,0]@LW;o=np.maximum(o,0)
+    o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
+if __name__=='__main__':
+    # ghi phim.bin (lam, lục, đỏ; đỏ chạy nhanh nhất) theo số thứ tự "ph" trong looks.json
+    import json,os
+    R=sys.argv[1];L=sorted((x for x in json.load(open(R+'/looks.json')) if 'ph' in x),key=lambda x:x['ph'])
+    open(R+'/phim.bin','wb').write(b''.join((mot(x['id']).transpose(2,1,0,3)*255+.5).astype(np.uint8).tobytes() for x in L))

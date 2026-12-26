@@ -84,6 +84,7 @@ struct Look: Decodable, Identifiable {
     let skp: Float
     let gz: Float?     // cỡ hạt riêng của film
     let nt: Float?     // gỡ sắc ám ở chỗ xám trắng
+    let ph: Int?       // số thứ tự bảng màu dựng từ số liệu film thật, trong phim.bin
 }
 
 struct Camera: Decodable, Identifiable {
@@ -108,6 +109,13 @@ enum Catalog {
         let url = folder?.appendingPathComponent(name + ".json") ?? Bundle.main.url(forResource: name, withExtension: "json")!
         return try! JSONDecoder().decode([T].self, from: Data(contentsOf: url))
     }
+    /// Bảng màu dựng từ số liệu các hãng phim công bố (độ nhạy từng lớp, đường cong, thuốc nhuộm, giấy in).
+    /// Mỗi màu film một bảng 33 x 33 x 33, ba byte một điểm, đỏ chạy nhanh nhất.
+    static let film: [UInt8] = {
+        guard let url = folder?.appendingPathComponent("phim.bin") ?? Bundle.main.url(forResource: "phim", withExtension: "bin"),
+              let d = try? Data(contentsOf: url) else { return [] }
+        return [UInt8](d)
+    }()
     static func look(_ id: String) -> Look { looks.first { $0.id == id } ?? looks[0] }
     static func cam(_ id: String) -> Camera? { cams.first { $0.id == id } }
 }
