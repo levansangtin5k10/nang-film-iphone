@@ -12,7 +12,7 @@ P,C,V=S.KODAK_PORTRA_ENDURA,S.FUJI_CA_MAXIMA,S.KODAK_2383
 T=dict(
  hanoi=(S.FUJI_C200,C,.68,.48,7000,(0,0,0),.92,.998,.010),
  phoco=(S.KODAK_GOLD_200,P,.72,.40,6900,(0,0,0),.95,.98,.0),
- vang200=(S.KODAK_GOLD_200,P,.82,.34,8400,(0,0,0),1.05,.98,.0),
+ vang200=(S.KODAK_GOLD_200,P,.82,.34,8400,(0,2,0),1.05,.98,.0),
  cangay400=(S.KODAK_ULTRAMAX_400,P,.90,.15,6700,(0,0,0),1.02,.998,.0),
  mem160=(S.KODAK_PORTRA_160,P,.56,1.0,6700,(0,0,0),.84,.998,.012),
  chandung=(S.KODAK_PORTRA_400,P,.72,.34,6800,(0,0,0),.92,.998,.0),
@@ -82,7 +82,7 @@ def mot(k):
     y=np.clip((o@LW)[...,None]/wy,0,1);ch=(o.max(-1)-o.min(-1))[...,None];pl=1-np.clip(ch/.3,0,1)
     # vùng sáng của giấy in rạp và giấy ảnh hơi ngả vàng: máy scan cân lại, nên gỡ sắc ám của trục xám ở nửa sáng
     tx=o.reshape(n,n,n,3)[range(n),range(n),range(n)];ly=tx@LW;cx=tx-ly[:,None];y0=o@LW;cs=np.stack([np.interp(y0,ly,cx[:,i]) for i in range(3)],-1);z=np.clip((y-.5)/.35,0,1);z=z*z*(3-2*z)
-    o=o-cs*z*pl*(.35 if K>=8000 and k!='nauam' else .8);w=o[-1,0];wy=w@LW
+    o=o-cs*z*pl*(.6 if k=='vang200' else .35 if K>=8000 and k!='nauam' else .8);w=o[-1,0];wy=w@LW
     o=o-(w-wy)*.95*y**2.2*pl;o=o*(1+(wh/wy-1)*y**1.5);o=np.maximum(o,0)
     o=giu(np.clip(o,0,1),K);o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
 if __name__=='__main__':
