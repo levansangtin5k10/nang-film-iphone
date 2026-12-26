@@ -23,9 +23,12 @@ enum Matting {
         #endif
         let n = w * h, r = 2, area: Float = 25, k = Float(max(w, h)) / Float(side)
         // chắc chắn là chủ thể, chắc chắn là phông, còn lại là dải viền phải giải
-        let inside = distance(w, h) { mask[$0] <= 0.6 }, outside = distance(w, h) { mask[$0] > 0.3 }
+        var three = [[Float]](repeating: [], count: 3)
+        three.withUnsafeMutableBufferPointer { p in let q = Grade.UnsafeSendable(p.baseAddress!)
+            DispatchQueue.concurrentPerform(iterations: 3) { j in (q.p + j).pointee = j == 0 ? distance(w, h) { mask[$0] <= 0.6 } : j == 1 ? distance(w, h) { mask[$0] > 0.3 } : distance(w, h) { mask[$0] <= 0.35 } } }
+        let inside = three[0], outside = three[1]
         // vùng mặt nạ lưỡng lự nhưng nằm sâu trong lòng chủ thể (cánh hoa lốm đốm, áo hoa văn) vẫn là chủ thể
-        let deep = distance(w, h) { mask[$0] <= 0.35 }
+        let deep = three[2]
         let rin = max(3, 8 * k), rout = max(2, 4 * k)
         // chân, tay, cành mảnh hơn dải viền: giữ đường giữa làm chỗ chắc chắn, kẻo cả chân bị giải nhầm thành phông khi hai bên cùng tối
         let widest = peak(inside, w, h, Int(rin)), thin = 3 * k
@@ -37,10 +40,9 @@ enum Matting {
                 box = (min(box.x0, u), min(box.y0, v), max(box.x1, u), max(box.y1, v))
             }
         }
-        var out = Result(coef: [Float16](repeating: 0, count: n * 4), alpha: [UInt8](repeating: 0, count: n))
+        var out = Result(coef: [Float16](repeating: 0, count: n * 4), alpha: [])
         if box.x1 >= 0 && w > 8 && h > 8 {
-            var I = [SIMD3<Float>](repeating: .zero, count: n)
-            for i in 0..<n { I[i] = SIMD3(Float(px[i * 4]), Float(px[i * 4 + 1]), Float(px[i * 4 + 2])) / 255 }
+            let I = Near.fill(n) { i in SIMD3(Float(px[i * 4]), Float(px[i * 4 + 1]), Float(px[i * 4 + 2])) / 255 }
             // các ô có chạm dải viền
             var near = [Bool](repeating: false, count: n)
             for v in box.y0...box.y1 { for u in box.x0...box.x1 where open[v * w + u] {
@@ -71,7 +73,7 @@ enum Matting {
             }
         }
         for i in 0..<n where out.coef[i * 4 + 3] == 0 && !open[i] && out.coef[i * 4] == 0 { out.coef[i * 4 + 3] = Float16(x[i]) }
-        for i in 0..<n { out.alpha[i] = UInt8(max(0, min(1, x[i])) * 255) }
+        out.alpha = Near.fill(n) { UInt8(max(0, min(1, x[$0])) * 255) }
         return out
     }
 
@@ -113,16 +115,17 @@ enum Matting {
         var y = [Float](repeating: 0, count: n), R = y, D = y
         I.withUnsafeBufferPointer { I in
             let C = cells(I, at, w, r, area, 1e-5), bands = strips(at, w)
+            let one = Near.fill(n) { SIMD4(I[$0], 1) }      // màu kèm số 1: cộng dồn màu và tổng trong cùng một phép
             func apply(_ s: [Float]) {     // y = L·s
-                s.withUnsafeBufferPointer { s in y.withUnsafeMutableBufferPointer { y in
+                one.withUnsafeBufferPointer { one in s.withUnsafeBufferPointer { s in y.withUnsafeMutableBufferPointer { y in
                     y.update(repeating: 0)
                     for side in bands { DispatchQueue.concurrentPerform(iterations: side.count) { j in for i in side[j] {
-                        let c = at[i], k = C[i]; var t: Float = 0, v = SIMD3<Float>.zero
-                        for b in -r...r { let q = c + b * w; for a in -r...r { let p = s[q + a]; t += p; v += I[q + a] * p } }
-                        t /= area; let g = k.V * (v / area - k.m * t), e = t - dot(g, k.m)
+                        let c = at[i], k = C[i]; var u = SIMD4<Float>.zero
+                        for b in -r...r { let q = c + b * w; for a in -r...r { u += one[q + a] * s[q + a] } }
+                        let t = u.w / area, v = SIMD3(u.x, u.y, u.z), g = k.V * (v / area - k.m * t), e = t - dot(g, k.m)
                         for b in -r...r { let q = c + b * w; for a in -r...r { y[q + a] += (s[q + a] - dot(g, I[q + a]) - e) / area } }
                     } } }
-                } }
+                } } }
             }
             apply(x)
             var rr: Float = 0
@@ -149,7 +152,7 @@ enum Matting {
         let a = Near.box(y, w, h, r), soft = Near.box(Near.box(y, w, h, far), w, h, far)
         var F = [[Float]](), B = F
         for c in 0..<3 {
-            F.append(Near.box((0..<n).map { I[$0][c] * y[$0] }, w, h, r)); B.append(Near.box((0..<n).map { I[$0][c] * (1 - y[$0]) }, w, h, r))
+            F.append(Near.box(Near.fill(n) { I[$0][c] * y[$0] }, w, h, r)); B.append(Near.box(Near.fill(n) { I[$0][c] * (1 - y[$0]) }, w, h, r))
         }
         for i in 0..<n where open[i] && a[i] > 0.02 && a[i] < 0.98 {
             var gap: Float = 0; for c in 0..<3 { let d = F[c][i] / a[i] - B[c][i] / (1 - a[i]); gap += d * d }
@@ -162,7 +165,7 @@ enum Matting {
     /// Tóc và lông có nhiều điểm nửa trong nửa đục quanh nhau, nên nhận ra được và để yên.
     private static func trim(_ x: inout [Float], _ open: [Bool], _ w: Int, _ h: Int, _ k: Float) -> [Float] {
         let n = x.count, y = x, r = max(1, Int((2 * k).rounded())), wide = max(3, Int(7 * k))
-        let hair = Near.box((0..<n).map { 4 * y[$0] * (1 - y[$0]) }, w, h, wide), soft = Near.box(Near.box(y, w, h, r), w, h, r)
+        let hair = Near.box(Near.fill(n) { 4 * y[$0] * (1 - y[$0]) }, w, h, wide), soft = Near.box(Near.box(y, w, h, r), w, h, r)
         var out = [Float](repeating: 1, count: n)     // 1 là tóc, 0 là mép liền
         for i in 0..<n where open[i] {
             let t = max(0, min(1, (hair[i] - 0.34) / 0.14)), keep = t * t * (3 - 2 * t)
@@ -189,12 +192,24 @@ enum Matting {
         var sum = [SIMD4<Float>](repeating: .zero, count: x.count), hit = [Float](repeating: 0, count: x.count)
         I.withUnsafeBufferPointer { I in
             let C = cells(I, at, w, r, area, 6e-4)
-            for (i, c) in at.enumerated() {
-                let k = C[i]; var t: Float = 0, v = SIMD3<Float>.zero
+            let S = Near.fill(at.count) { i -> SIMD4<Float> in
+                let c = at[i], k = C[i]; var t: Float = 0, v = SIMD3<Float>.zero
                 for b in -r...r { let q = c + b * w; for a in -r...r { let p = x[q + a]; t += p; v += I[q + a] * p } }
-                t /= area; let g = k.V * (v / area - k.m * t), s = SIMD4(g, t - dot(g, k.m))
-                for b in -r...r { let q = c + b * w; for a in -r...r { sum[q + a] += s; hit[q + a] += 1 } }
+                t /= area; let g = k.V * (v / area - k.m * t); return SIMD4(g, t - dot(g, k.m))
             }
+            // mỗi dải hàng tự cộng phần rơi vào mình, theo đúng thứ tự các ô, nên kết quả không đổi khi chia cho nhiều nhân
+            let h = x.count / w, band = 32
+            func first(_ row: Int) -> Int { var a = 0, b = at.count; while a < b { let m = (a + b) / 2; if at[m] < row * w { a = m + 1 } else { b = m } }; return a }
+            sum.withUnsafeMutableBufferPointer { sum in hit.withUnsafeMutableBufferPointer { hit in
+                let sum = Grade.UnsafeSendable(sum.baseAddress!), hit = Grade.UnsafeSendable(hit.baseAddress!)
+                DispatchQueue.concurrentPerform(iterations: (h + band - 1) / band) { j in
+                    let y0 = j * band, y1 = min(h, y0 + band)
+                    for i in first(max(0, y0 - r))..<first(min(h, y1 + r)) {
+                        let c = at[i], v = c / w, s = S[i]
+                        for b in max(-r, y0 - v)...min(r, y1 - 1 - v) { let q = c + b * w; for a in -r...r { sum.p[q + a] += s; hit.p[q + a] += 1 } }
+                    }
+                }
+            } }
         }
         for i in x.indices where hit[i] > 0 {
             var s = sum[i]; s.w += (area - min(area, hit[i])) * x[i]; s /= max(area, hit[i])
@@ -232,10 +247,10 @@ enum Matting {
             let u = max(0, min(Float(w - 1), x)), v = max(0, min(Float(h - 1), y)), i = Int(u), j = Int(v), p = min(w - 1, i + 1), q = min(h - 1, j + 1), f = u - Float(i), g = v - Float(j)
             return (a[j * w + i] * (1 - f) + a[j * w + p] * f) * (1 - g) + (a[q * w + i] * (1 - f) + a[q * w + p] * f) * g
         }
-        for y in 0..<H { for x in 0..<W {
+        o.withUnsafeMutableBufferPointer { b in let o = Grade.UnsafeSendable(b.baseAddress!); DispatchQueue.concurrentPerform(iterations: H) { y in for x in 0..<W {
             let u = (Float(x) + 0.5) * kx - 0.5, v = (Float(y) + 0.5) * ky - 0.5
-            o[y * W + x] = (at(u - kx / 4, v - ky / 4) + at(u + kx / 4, v - ky / 4) + at(u - kx / 4, v + ky / 4) + at(u + kx / 4, v + ky / 4)) / 4
-        } }
+            o.p[y * W + x] = (at(u - kx / 4, v - ky / 4) + at(u + kx / 4, v - ky / 4) + at(u - kx / 4, v + ky / 4) + at(u + kx / 4, v + ky / 4)) / 4
+        } } }
         return o
     }
 }
