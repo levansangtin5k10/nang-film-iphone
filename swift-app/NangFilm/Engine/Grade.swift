@@ -197,6 +197,16 @@ enum Grade {
 
     /// RGBA16Float, đỏ chạy nhanh nhất. Chia đều cho các nhân CPU, khoảng 1 đến 3 ms trên iPhone.
     static func table(_ p: Params) -> [Float16] {
+        lock.lock(); let ready = warmed.first { $0.key == p.lutKey }?.px; lock.unlock()
+        return ready ?? build(p)
+    }
+    /// Tính trước bảng màu của hai màu nằm cạnh, để vuốt sang là có ngay.
+    nonisolated(unsafe) private static var warmed: [(key: Params.LutKey, px: [Float16])] = []
+    static func warm(_ p: Params) {
+        let k = p.lutKey; lock.lock(); let had = warmed.contains { $0.key == k }; lock.unlock(); if had { return }
+        let t = build(p); lock.lock(); warmed.append((k, t)); if warmed.count > 6 { warmed.removeFirst() }; lock.unlock()
+    }
+    private static func build(_ p: Params) -> [Float16] {
         let G = after(p), N = N, F = film(p.look)
         var out = [Float16](repeating: 1, count: N * N * N * 4)
         out.withUnsafeMutableBufferPointer { buf in
@@ -212,11 +222,13 @@ enum Grade {
     }
     struct UnsafeSendable<T>: @unchecked Sendable { let p: UnsafeMutablePointer<T>; init(_ p: UnsafeMutablePointer<T>) { self.p = p } }
 
-    /// Màu film gốc chỉ phụ thuộc loại film, lại là phần tính nặng nhất. Giữ vài film gần đây để kéo độ đậm hay từng màu khỏi tính lại mỗi khung hình.
+    /// Màu film gốc chỉ phụ thuộc loại film, lại là phần tính nặng nhất. Giữ lại mọi film đã tính (mỗi film 0,6 MB), nếu không
+    /// thì lúc dựng dải ô màu các film khác đẩy mất film đang dùng và tay kéo bị khựng. Máy thiếu bộ nhớ thì `forget`.
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var films: [(id: String, px: [SIMD3<Float>])] = []
+    nonisolated(unsafe) private static var films: [String: [SIMD3<Float>]] = [:]
+    static func forget() { lock.lock(); films = [:]; warmed = []; lock.unlock() }
     private static func film(_ id: String) -> [SIMD3<Float>] {
-        lock.lock(); let kept = films.first { $0.id == id }?.px; lock.unlock()
+        lock.lock(); let kept = films[id]; lock.unlock()
         if let kept { return kept }
         let f = Catalog.look(id), fh = Hue(hs: f.hs, hk: f.hk, hl: f.hl), N = N
         var px = [SIMD3<Float>](repeating: .zero, count: N * N * N)
@@ -226,7 +238,7 @@ enum Grade {
                 for g in 0..<N { for r in 0..<N { q.p[(b * N + g) * N + r] = js(SIMD3(Float(r), Float(g), Float(b)) / 32, f, fh) } }
             }
         }
-        lock.lock(); if !films.contains(where: { $0.id == id }) { films.append((id, px)); if films.count > 4 { films.removeFirst() } }; lock.unlock()
+        lock.lock(); films[id] = px; lock.unlock()
         return px
     }
 }

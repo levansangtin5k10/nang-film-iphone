@@ -92,7 +92,7 @@ final class Editor {
     private(set) var rev = 0                          // tăng khi một chỉnh sửa đã chốt
     private(set) var canUndo = false
     private(set) var canRedo = false
-    var tab: Tab = .cam { didSet { if tab != oldValue { visited[shelf] = tab; toolID[.cam] = nil; toolID[.film] = nil; stage?.tabChanged(); if tab == .blur { findSubject() } } } }
+    var tab: Tab = .cam { didSet { if tab != oldValue { visited[shelf] = tab; toolID[.cam] = nil; toolID[.film] = nil; stage?.tabChanged(); warm(); if tab == .blur { findSubject() } } } }
     var shelf: Shelf { Shelf.of(tab) }
     @ObservationIgnored private var visited: [Shelf: Tab] = [:]      // phần xem gần nhất trong mỗi mục
     func open(shelf s: Shelf) { if s != shelf { go(visited[s] ?? s.tabs[0]) } }
@@ -172,12 +172,20 @@ final class Editor {
         Task {
             let v = await Task.detached(priority: .userInitiated) { () -> Float in var r = q; Auto.skin(&r, s, Renderer()); return r.sk }.value
             guard s === source, p.look == q.look, p.cam == q.cam, abs(p.sk - v) > 0.02 else { return }
-            let still = p == last; p.sk = v; if still { last = p; persist() }; stage?.refresh()
+            let still = p == last; p.sk = v; if still { last = p; persist() }; stage?.refresh(); warm()
         }
     }
     private func publish() {
         if cam != p.cam { cam = p.cam }; if look != p.look { look = p.look }
-        if canUndo == past.isEmpty { canUndo.toggle() }; if canRedo == ahead.isEmpty { canRedo.toggle() }; rev += 1; syncLive()
+        if canUndo == past.isEmpty { canUndo.toggle() }; if canRedo == ahead.isEmpty { canRedo.toggle() }; rev += 1; syncLive(); warm()
+    }
+    @ObservationIgnored private var warming: Task<Void, Never>?
+    /// Đang ở dải máy ảnh hay film: tính sẵn bảng màu của hai màu hai bên.
+    private func warm() {
+        warming?.cancel(); guard hasPhoto, tab == .cam || tab == .film else { return }
+        let L = strip, i = stripIndex; guard L.count > 1 else { return }
+        let q = [1, L.count - 1].map { params(for: L[(i + $0) % L.count]) }
+        warming = Task.detached(priority: .utility) { try? await Task.sleep(for: .milliseconds(150)); for p in q where !Task.isCancelled { Grade.warm(p) } }
     }
     func undo() {
         guard let q = past.popLast() else { return }
@@ -500,8 +508,8 @@ final class Editor {
     nonisolated private func draw(_ jobs: [(String, Params)], _ s: Source, _ id: Int) async {
         let r = Renderer(); r.plainFX = true; var batch: [String: UIImage] = [:]
         for (i, j) in jobs.enumerated() {
-            // người dùng vừa bấm Tự động hay Lưu thì nhường máy, xong việc đó mới vẽ ô tiếp
-            while await MainActor.run(body: { id == self.loadID && self.busy != nil }) { try? await Task.sleep(for: .milliseconds(120)) }
+            // người dùng vừa bấm Tự động hay Lưu, hoặc tay đang kéo trên ảnh, thì nhường máy, xong việc đó mới vẽ ô tiếp
+            while await MainActor.run(body: { id == self.loadID && (self.busy != nil || self.stage?.handling == true) }) { try? await Task.sleep(for: .milliseconds(120)) }
             var q = j.1; q.ratio = 1; q.turn = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.dust = 0; q.bo = 0     // ô nhỏ không cần xóa phông, khỏi phải chờ tách chủ thể
             autoreleasepool { if let t = r.still(s, q, maxSide: 180, flat: true), let g = Photo.cgImage(t) { batch[j.0] = UIImage(cgImage: g) } }
             if i % 3 == 2 || i == jobs.count - 1 {

@@ -30,7 +30,7 @@ import QuartzCore
             if let cb = GPU.shared.queue.makeCommandBuffer() { _ = a.encode(cb, s, base, maxSide: 1500, into: nil, keepBases: 3); cb.commit(); cb.waitUntilCompleted() }
             for _ in 0..<2 { for c in Catalog.cams {
                 var q = base; q.use(camera: c); guard let cb = GPU.shared.queue.makeCommandBuffer() else { return }
-                let x = CACurrentMediaTime(); b.rough = true; b.borrow(a); _ = b.encode(cb, s, q, maxSide: 1500, into: nil); t.append((CACurrentMediaTime() - x) * 1000); cb.commit(); cb.waitUntilCompleted()
+                let x = CACurrentMediaTime(); b.rough = true; b.borrow(a); Grade.warm(q); let y = CACurrentMediaTime(); _ = b.encode(cb, s, q, maxSide: 1500, into: nil); let v = (CACurrentMediaTime() - y) * 1000; t.append(v); print("NF_BENCH  may", c.id, String(format: "bang mau %.1f  con lai %.1f ms", (y - x) * 1000, v)); cb.commit(); cb.waitUntilCompleted()
             } }
             t.sort(); print("NF_BENCH", n, String(format: "giua %.1f  cham nhat %.1f ms", t[t.count / 2], t.last!))
         }
