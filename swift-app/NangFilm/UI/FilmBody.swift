@@ -275,26 +275,19 @@ struct Curtain: View {
     private static var next = 0, wired = false, turn = 0, haptic: CHHapticEngine?, beats: [String: CHHapticPatternPlayer] = [:]
     static var on = true                          // tắt tiếng thì vẫn rung
     static let cogs = 12                          // số nấc bánh cóc trong một lần gạt cần
-    /// Vị trí từng tiếng trong tieng_may.wav, Tools/tieng_may.py in ra.
-    private static let cuts: [String: (Int, Int)] = [
-        "tick0": (0, 2690), "tick1": (2690, 2690), "tick2": (5380, 2690), "tick3": (8070, 2690), "tick4": (10760, 2690), "cog0": (13450, 1111), "cog1": (14561, 1111), "cog2": (15672, 1111),
-        "cog3": (16783, 1111), "cog4": (17894, 1111), "cog5": (19005, 1112), "cog6": (20117, 1112), "cog7": (21229, 1112), "cog8": (22341, 1112), "cog9": (23453, 1111), "cog10": (24564, 1111),
-        "cog11": (25675, 1111), "lock": (26786, 2779), "stroke": (29565, 27122), "back": (56687, 8379), "fire": (65066, 14288), "open": (79354, 6130), "shut": (85484, 6703)
-    ]
-    private static let tape: AVAudioPCMBuffer? = {
-        guard let u = Bundle.main.url(forResource: "tieng_may", withExtension: "wav"), let f = try? AVAudioFile(forReading: u), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { return nil }
-        return b
-    }()
-    /// Tiếng để sẵn hai kênh trái phải như nhau, để bộ trộn khỏi tự hạ mức khi chia một kênh ra hai loa.
-    private static let wide = tape.flatMap { AVAudioFormat(standardFormatWithSampleRate: $0.format.sampleRate, channels: 2) }
+    /// Mỗi tiếng một file riêng: may_tick (núm và phím), may_cog, may_lock, may_stroke, may_back (cần gạt), may_fire, may_open, may_shut (màn trập). Tools/tieng_may.py cắt ra.
+    private static let names = (0..<5).map { "tick\($0)" } + (0..<cogs).map { "cog\($0)" } + ["lock", "stroke", "back", "fire", "open", "shut"]
+    private static func file(_ s: String) -> URL? { Bundle.main.url(forResource: "may_" + s, withExtension: "wav") }
+    /// Hai kênh trái phải như nhau, để bộ trộn khỏi tự hạ mức khi chia một kênh ra hai loa.
+    private static let wide = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)
     private static let sounds: [String: AVAudioPCMBuffer] = {
-        guard let tape, let wide, let s = tape.floatChannelData?[0] else { return [:] }
-        // tiếng bánh cóc trong bản thu nhỏ hơn hẳn các phím khác: nâng cho đều
-        return Dictionary(uniqueKeysWithValues: cuts.compactMap { name, cut -> (String, AVAudioPCMBuffer)? in
-            let (at, n) = cut, up: Float = name.hasPrefix("cog") ? 1.5 : 1
-            guard at + n <= Int(tape.frameLength), let b = AVAudioPCMBuffer(pcmFormat: wide, frameCapacity: AVAudioFrameCount(n)), let o = b.floatChannelData else { return nil }
-            b.frameLength = AVAudioFrameCount(n); for c in 0..<2 { for i in 0..<n { o[c][i] = s[at + i] * up } }; return (name, b)
-        })
+        guard let wide else { return [:] }; var all: [String: AVAudioPCMBuffer] = [:]
+        for s in names {
+            guard let u = file(s), let f = try? AVAudioFile(forReading: u), let a = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: a)) != nil,
+                  let b = AVAudioPCMBuffer(pcmFormat: wide, frameCapacity: a.frameLength), let i = a.floatChannelData, let o = b.floatChannelData else { continue }
+            b.frameLength = a.frameLength; for c in 0..<2 { o[c].update(from: i[0], count: Int(a.frameLength)) }; all[s] = b
+        }
+        return all
     }()
     /// Âm lượng iPhone đang nhỏ. Ở kiểu Máy phim nút âm lượng là nút chụp, nên người dùng khó tự nhận ra.
     static var faint: Bool { on && AVAudioSession.sharedInstance().outputVolume < 0.45 }
@@ -367,19 +360,13 @@ struct Curtain: View {
     }
     private static func play(_ s: String) {
         guard on else { return }; if !engine.isRunning { start() }      // cuộc gọi hay tai nghe có thể đã dừng tiếng
-        if !engine.isRunning || deaf || AVAudioSession.sharedInstance().outputVolume < 0.1 { ring(s); return }
-        guard let b = sounds[s] else { return }
+        guard let b = sounds[s], engine.isRunning, !deaf, AVAudioSession.sharedInstance().outputVolume >= 0.1 else { ring(s); return }
         let n = nodes[next]; next = (next + 1) % nodes.count; if !n.isPlaying { n.play() }
         n.scheduleBuffer(b, at: nil, options: .interrupts)
     }
     /// Phát bằng tiếng hệ thống: to nhỏ theo âm lượng chuông, giống tiếng chụp của iPhone.
     private static func ring(_ s: String) {
-        if rings[s] == nil, let b = sounds[s] {
-            let u = FileManager.default.temporaryDirectory.appendingPathComponent("may-\(s).wav"); try? FileManager.default.removeItem(at: u)
-            let k: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: b.format.sampleRate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false]
-            do { let f = try AVAudioFile(forWriting: u, settings: k, commonFormat: .pcmFormatFloat32, interleaved: false); try f.write(from: b) } catch { return }
-            var id: SystemSoundID = 0; if AudioServicesCreateSystemSoundID(u as CFURL, &id) == noErr { rings[s] = id }
-        }
+        if rings[s] == nil, let u = file(s) { var id: SystemSoundID = 0; if AudioServicesCreateSystemSoundID(u as CFURL, &id) == noErr { rings[s] = id } }
         if let id = rings[s] { AudioServicesPlaySystemSound(id) }
     }
     private static func knock(_ s: String, or plain: () -> Void = {}) {
