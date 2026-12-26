@@ -218,8 +218,8 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         rim *= 1. - smoothstep(.35, .55, max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b)));      // cánh hoa, áo màu đậm giữ nguyên màu tới tận mép, chỉ màu tường nhạt lẫn trong tóc mới phai
         float far = away * (1. - me), fore = smoothstep(.25, .6, d - u.near0) * (1. - me);
         float ev = 1.2 * (.13 * (1. - far) * (1. - fore) - .42 * (far + .4 * rim) * (1. - smoothstep(.55, .95, y)) - .2 * fore);
-        float3 l = pow(q, float3(2.2)) * exp2(u.lop * ev); l = mix(l, float3(dot(l, L)), u.lop * .24 * (far + 1.4 * rim));
-        q = pow(max(mix(l, float3(.42, .5, .6), u.lop * .12 * u.haze * far), 0.), float3(1. / 2.2));
+        float3 l = pow(q, float3(2.2)) * exp2(u.lop * ev); l = mix(l, float3(dot(l, L)), u.lop * .14 * (far + 1.4 * rim));
+        q = pow(max(mix(l, float3(.42, .5, .6), u.lop * .045 * u.haze * far), 0.), float3(1. / 2.2));
     }
     q = mix(q, pow(q, float3(1. / (1. + .45 * u.bright))), k);
     q = mix(q, q * float3(1. + .05 * u.rosy, 1. - .025 * u.rosy, 1. + .015 * u.rosy), k);
