@@ -439,7 +439,7 @@ final class Renderer {
     func still(_ s: Source, _ p: Params, maxSide: CGFloat, flat: Bool = false) -> MTLTexture? {
         let g = Geometry(p, source: s.size, maxSide: maxSide), bands = g.width * g.height > 9_000_000 ? (g.width * g.height + 3_999_999) / 4_000_000 : 1
         guard var cb = gpu.queue.makeCommandBuffer(), let l = encode(cb, s, p, maxSide: maxSide, into: nil, keepBases: 1, bands: bands) else { return nil }
-        if bands > 1 { if cb.error != nil { return nil }; guard let c = gpu.queue.makeCommandBuffer() else { return nil }; cb = c }
+        if bands > 1 { if cb.error != nil { return nil }; guard let c = gpu.queue.makeCommandBuffer() else { return nil }; cb = c; bases = []; scratch = [:] }      // ảnh lớn đã lên màu xong: trả ngay các lớp nền trước khi in khung và ngày
         // số ngày cần biết nền phía sau: dựng ảnh, đo, rồi in
         if p.date && !flat {
             cb.commit(); cb.waitUntilCompleted(); if cb.error != nil { return nil }
