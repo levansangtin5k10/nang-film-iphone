@@ -239,17 +239,17 @@ final class Renderer {
         if lens.kind == .band, let o = m, o.foot < 1.5 { at.y = max(0.3, min(0.8, g.fromSource(0.5, CGFloat(o.foot)).y - 0.08)) }
         let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? sub.middle
         if spots.isEmpty || spotsOf != f.bl { spots = lens.samples(); spotsOf = f.bl }
-        let lead: Float = m?.lead ?? 0, flat = lens.kind == .band || (lens.kind == .pan && m != nil), ahead: Float = flat ? 0 : sub.front(d0 + lead)
+        let lead: Float = m?.lead ?? 0, flat = lens.kind == .band || (lens.kind == .pan && m != nil), calm: Float = m == nil && !flat ? 1 : 0, ahead: Float = flat ? 0 : sub.front(d0 + lead, calm)
         // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
         let zoom = Double(max(1, min(3, 1 / max(g.span.width, g.span.height))))
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
         let far: Float = min(m?.far ?? 1, max(0.2, d0 * 0.82))
-        let R: Float = Float(Double(min(w, h)) * 0.095 * zoom) * f.bo * f.bo * lens.size * (lens.kind == .lens ? m?.open ?? 1 : 1), hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil || flat ? 0 : 1, foot: Float = lens.kind == .pan ? 2 : m?.foot ?? 2
-        u += [Float(w), Float(h), R, f.boh * lens.glow, hasM, hasD, d0, foot]
+        let R: Float = Float(Double(min(w, h)) * 0.095 * zoom) * f.bo * f.bo * lens.size * (lens.kind == .lens ? m?.open ?? sub.open : 1), hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil || flat ? 0 : 1, foot: Float = lens.kind == .pan ? 2 : m?.foot ?? 2
+        u += [Float(w), Float(h), R, f.boh * lens.glow * (1 - 0.6 * sub.room), hasM, hasD, d0, foot]
         u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, (!sub.bulbs.isEmpty || lens.foam > 0) && f.boh > 0.01 ? 1 : 0, min(0.7, 0.42 * lens.fall * f.bo * f.bo), lead]
         // ảnh đêm đã có từng ngọn đèn vẽ riêng nên bù ít hơn
-        let foam: Float = sub.sparks == nil ? 0 : lens.foam * f.boh * 1300 * (0.3 + 0.7 * sub.sun)
-        u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count), far, 1 - sub.sun, foam, 0]
+        let still: Float = 1 - sub.room, foam: Float = sub.sparks == nil ? 0 : lens.foam * f.boh * 1300 * (0.3 + 0.7 * sub.sun) * still
+        u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count), far, 1 - sub.sun, foam, calm]
         func go(_ p: MTLRenderPipelineState, _ to: MTLTexture, _ T: [MTLTexture]) {
             gpu.pass(cb, p, to: to) { e in
                 e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentBytes(spots, length: spots.count * 16, index: 1); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }

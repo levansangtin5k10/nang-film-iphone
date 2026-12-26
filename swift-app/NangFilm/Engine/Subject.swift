@@ -61,7 +61,7 @@ final class Subject: @unchecked Sendable {
                 auto = choose(o, s.scene, (aq.results ?? []).map { let b = $0.boundingBox; return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height) })
             }
         }
-        side.wait(); bulbs = lights.bulbs; sun = lights.sun; sparks = lights.sparks; dropGaps()
+        side.wait(); bulbs = lights.bulbs; sun = lights.sun; sparks = lights.sparks; settle(); dropGaps()
         // đám đông: Vision chỉ tách được vài người lẻ, giữ nét riêng họ trông như cắt dán. Để ống kính lấy nét theo xa gần thì tự nhiên hơn.
         share = seen(s.scene)
         let crowd = s.scene.faces.count >= 3 && !depthPx.isEmpty && (auto.isEmpty || share < 0.5)     // không thấy vật nào nổi rõ cũng là đám đông
@@ -69,6 +69,30 @@ final class Subject: @unchecked Sendable {
         // không có chủ thể để tách thì ảnh nét mờ hoàn toàn theo độ gần, nên ngọn cây và mái nhà phải thật gọn
         if auto.isEmpty && person == nil && !shot.isEmpty { depthPx = Near.crisp(depthPx, shot, dw, dh, upTo: { min($0 * 1.6 + 0.1, $0 + 0.2) }(findMiddle())); depth = GPU.shared.r8(depthPx.map { UInt8($0 * 255) }, dw, dh) }
         shot = []; airy = haze(); middle = findMiddle(); isCloseUp = checkCloseUp()
+    }
+
+    /// Ảnh sáng sủa chụp trong phòng, 0...1. Chăn gối, giấy, tường trắng ở đây không phải là đèn, không được nở thành bong bóng.
+    private(set) var room: Float = 0
+    /// Khẩu độ khi cả ảnh không có người và không tách được chủ thể: xóa nhẹ hơn chân dung, vì mọi thứ trong ảnh đều đáng xem.
+    var open: Float { scene.hasPerson || face != nil ? 1 : 1 - 0.25 * sun }
+    private func settle() {
+        let inside = scene.has("interior_room", "interior_shop", "bedroom", "bed", "bedding", "pillow", "blanket", "living_room", "kitchen", "bathroom", "office", "furniture", "sofa", "couch", "desk", "restaurant")
+        let outside = scene.has("outdoor", "sky", "tree", "foliage", "grass")
+        // máy không gọi được tên cảnh: không thấy trời, cũng không có mấy lá cây thì coi như đang ở trong phòng
+        let bare = (1 - Subject.ramp(0.1, 0.4, outside)) * (1 - Subject.ramp(0.008, 0.03, green()))
+        room = sun * max(Subject.ramp(0.15, 0.45, inside - outside * 0.8), 0.9 * bare)
+        for k in bulbs.indices { bulbs[k].power *= 1 - 0.85 * room }
+        bulbs.removeAll { $0.power < 0.05 }
+    }
+    /// Phần ảnh có màu lá cây, 0...1.
+    private func green() -> Float {
+        guard let g = guide else { return 0 }
+        var hit = 0, all = 0
+        for i in stride(from: 0, to: g.w * g.h, by: 37) {
+            let r = Float(g.px[i * 4]), v = Float(g.px[i * 4 + 1]), b = Float(g.px[i * 4 + 2]), top = max(r, v, b), low = min(r, v, b)
+            all += 1; if v >= r * 0.97 && v > b * 1.12 && top > 26 && top - low > top * 0.15 { hit += 1 }
+        }
+        return Float(hit) / Float(max(1, all))
     }
 
     /// Vùng xa nhất sáng như trời thì có lớp không khí phủ lên cảnh xa, 0...1.
@@ -514,10 +538,10 @@ final class Subject: @unchecked Sendable {
         depthPx = d; dw = g.w; dh = g.h; shot = g.px; depth = GPU.shared.r8(d.map { UInt8($0 * 255) }, dw, dh)
     }
     /// Vật gần nhất phía trước điểm nét mờ tới đâu (0...1), 0 là không có gì đứng trước.
-    func front(_ d0: Float) -> Float {
+    func front(_ d0: Float, _ calm: Float = 0) -> Float {
         if depthPx.isEmpty { return 0 }
         var v: [Float] = []; for i in stride(from: 0, to: depthPx.count, by: 37) { v.append(depthPx[i]) }
-        v.sort(); return max(0, min(1, (v[v.count * 995 / 1000] - d0 - 0.06) / 0.5))
+        v.sort(); return max(0, min(1, (v[v.count * 995 / 1000] - d0 - 0.06 - 0.08 * calm) / (0.5 + 0.3 * calm)))
     }
     /// Vật đứng nổi lên khỏi những gì ở hai bên nó: hàng cây, ngôi chùa, người đi trên phố.
     /// So theo chiều ngang nên mặt đất, vốn chỉ gần dần xuống dưới, không bị nhầm là vật. nil = không có gì nổi.
@@ -549,8 +573,39 @@ final class Subject: @unchecked Sendable {
             for y in stride(from: 0.3, to: 0.7, by: 0.05) { for x in stride(from: 0.3, to: 0.7, by: 0.05) { v.append(depth(at: CGPoint(x: f.minX + f.width * x, y: f.minY + f.height * y))) } }
             v.sort(); return min(1, v[v.count / 2] + 0.03)      // nhích về phía trước để vai và tay cũng nét
         }
-        let s = standout() ?? center()
+        let s = standout() ?? notice() ?? center()
         return already(s) ?? s
+    }
+    /// Món đồ bắt mắt nhất quãng giữa ảnh hơi chếch xuống: màu khác hẳn phần còn lại và nhiều chi tiết. Trả về độ gần của nó; nil = không món nào trội.
+    private func notice() -> Float? {
+        guard let g = guide, dw > 32, dh > 32, depthPx.count == dw * dh, g.w > 96, g.h > 96 else { return nil }
+        let k = 96 / Float(max(g.w, g.h)), w = max(8, Int(Float(g.w) * k)), h = max(8, Int(Float(g.h) * k)), n = w * h
+        var red = [Float](repeating: 0, count: n), blue = red, edge = red, near = red, count = red
+        func gray(_ i: Int) -> Float { Float(g.px[i * 4]) * 0.3 + Float(g.px[i * 4 + 1]) * 0.59 + Float(g.px[i * 4 + 2]) * 0.11 }
+        for y in stride(from: 1, to: g.h, by: 2) { for x in stride(from: 1, to: g.w, by: 2) {
+            let i = y * g.w + x, c = min(h - 1, y * h / g.h) * w + min(w - 1, x * w / g.w)
+            let r = Float(g.px[i * 4]) / 255, v = Float(g.px[i * 4 + 1]) / 255, b = Float(g.px[i * 4 + 2]) / 255, l = gray(i)
+            red[c] += r - v; blue[c] += (r + v) / 2 - b; count[c] += 1
+            edge[c] += abs(l - gray(i - 1)) + abs(l - gray(i - g.w))
+            near[c] += depthPx[min(dh - 1, y * dh / g.h) * dw + min(dw - 1, x * dw / g.w)]
+        } }
+        for i in 0..<n { let m = max(1, count[i]); red[i] /= m; blue[i] /= m; edge[i] /= m; near[i] /= m }
+        let r0 = red.sorted()[n / 2], b0 = blue.sorted()[n / 2]
+        var odd = Near.fill(n) { i -> Float in let a = red[i] - r0, b = blue[i] - b0; return (a * a + b * b).squareRoot() }
+        func level(_ a: [Float]) -> Float { a.sorted()[n * 97 / 100] + 0.001 }
+        let o1 = level(odd), e1 = level(edge)
+        for i in 0..<n { odd[i] = min(1, odd[i] / o1) * (0.25 + min(1, edge[i] / e1)) }
+        odd = Near.box(odd, w, h, 2)
+        let bins = 40; var hist = [Float](repeating: 0, count: bins), sum = hist, total: Float = 0
+        for y in 0..<h { for x in 0..<w {
+            let i = y * w + x, u = ((Float(x) + 0.5) / Float(w) - 0.5) / 0.3, v = ((Float(y) + 0.5) / Float(h) - 0.58) / 0.27
+            let s = odd[i] * exp(-u * u - v * v), m = s * s, b = min(bins - 1, Int(near[i] * Float(bins)))
+            hist[b] += m; sum[b] += m * near[i]; total += m
+        } }
+        func span(_ a: [Float], _ b: Int, _ w: [Float]) -> Float { var s: Float = 0; for (j, k) in w.enumerated() { let i = b + j - w.count / 2; if i >= 0 && i < bins { s += a[i] * k } }; return s }
+        let top = (0..<bins).max { span(hist, $0, [1, 2, 3, 2, 1]) < span(hist, $1, [1, 2, 3, 2, 1]) } ?? 0
+        let flat = [Float](repeating: 1, count: 7), got = span(hist, top, flat)
+        return got > total * 0.3 && got > 0 ? span(sum, top, flat) / got : nil
     }
     private func center() -> Float {
         var v: [Float] = []
