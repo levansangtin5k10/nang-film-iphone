@@ -502,11 +502,15 @@ final class Subject: @unchecked Sendable {
     private func loose(_ d: [Float], _ m: [Float], _ d0: Float, _ far: Float, _ foot: Float, _ lead: Float) -> [Float] {
         if still && green() < 0.05 { return d }      // khay đồ ăn, bàn làm việc: ly tách đặt ngang chủ thể phải nét như chủ thể
         let away = Matting.distance(dw, dh) { m[$0] > 0.5 }, long = Float(max(dw, dh)), low = min(foot, 1.5); var o = d
+        // hỏi trên độ gần đã san phẳng: thân cây sần sùi mà hỏi từng điểm thì hạt đẩy ra sau, hạt để yên, thành đốm đen lấm tấm dọc mép
+        let calm = Near.box(d, dw, dh, max(2, Int(long / 110)))
         for y in 0..<dh {
-            let air = 1 - Subject.ramp(low - 0.14, low - 0.04, Float(y) / Float(dh)); if air <= 0 { break }
+            let v = Float(y) / Float(dh), air = 1 - Subject.ramp(low - 0.14, low - 0.04, v); if air <= 0 { break }
+            let step: Float = lead * Subject.ramp(low - 0.3, low - 0.08, v)      // như `lead` trong cocFS
             for x in 0..<dw {
-                let i = y * dw + x, off = Subject.ramp(0.03, 0.14, away[i] / long), fore = Subject.ramp(0.05, 0.12, d[i] - d0 - lead)
-                let k: Float = 0.42 * air * off * (1 - fore); if k <= 0.01 { continue }
+                let i = y * dw + x, off = Subject.ramp(0.03, 0.14, away[i] / long)
+                if calm[i] - d0 - step > 0.085 { continue }      // vật đứng hẳn phía trước
+                let k: Float = 0.42 * air * off; if k <= 0.01 { continue }
                 let to: Float = d0 - k * far - min(0.035, far * 0.18); if d[i] <= to { continue }
                 if scene.hasPerson && scene.maskAt((CGFloat(x) + 0.5) / CGFloat(dw), (CGFloat(y) + 0.5) / CGFloat(dh)) > 0.5 { continue }
                 o[i] = max(0, to)
