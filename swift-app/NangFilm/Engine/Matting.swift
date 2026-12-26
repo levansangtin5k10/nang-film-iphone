@@ -12,8 +12,8 @@ enum Matting {
     #endif
     struct Result { var coef: [Float16]; var alpha: [UInt8] }     // độ phủ = coef.rgb · màu + coef.a
 
-    /// `px`: ảnh RGBA8, `mask`: mặt nạ thô 0...1 cùng cỡ.
-    static func refine(_ px: [UInt8], _ mask: [Float], _ w: Int, _ h: Int) -> Result {
+    /// `px`: ảnh RGBA8, `mask`: mặt nạ thô 0...1 cùng cỡ, `faces`: khung các khuôn mặt (0...1, gốc ở góc trên bên trái).
+    static func refine(_ px: [UInt8], _ mask: [Float], _ w: Int, _ h: Int, faces: [CGRect] = []) -> Result {
         #if os(macOS)
         if let d = dump {
             var b = Data("\(w) \(h)\n".utf8); b.reserveCapacity(w * h * 4 + 16)
@@ -28,11 +28,12 @@ enum Matting {
         let deep = distance(w, h) { mask[$0] <= 0.35 }
         let rin = max(3, 8 * k), rout = max(2, 4 * k)
         // chân, tay, cành mảnh hơn dải viền: giữ đường giữa làm chỗ chắc chắn, kẻo cả chân bị giải nhầm thành phông khi hai bên cùng tối
+        let tress = crown(faces, w, h)
         let widest = peak(inside, w, h, Int(rin)), thin = 3 * k
         func spine(_ i: Int) -> Bool { inside[i] > thin && inside[i] <= rin && widest[i] <= rin && inside[i] >= 0.75 * widest[i] && mask[i] > 0.9 }
         var x = mask, open = [Bool](repeating: false, count: n), slim = open, box = (x0: w, y0: h, x1: -1, y1: -1)
         for i in 0..<n {
-            if inside[i] > rin || deep[i] > rin * 2.2 { x[i] = 1 } else if spine(i) { x[i] = 1; slim[i] = true } else if outside[i] > rout { x[i] = 0 } else {
+            if inside[i] > rin || deep[i] > rin * 2.2 { x[i] = 1 } else if spine(i) { x[i] = 1; slim[i] = true } else if outside[i] > rout * (1 + tress[i]) { x[i] = 0 } else {
                 open[i] = true; let u = i % w, v = i / w
                 box = (min(box.x0, u), min(box.y0, v), max(box.x1, u), max(box.y1, v))
             }
@@ -50,11 +51,11 @@ enum Matting {
             solve(&x, I, open, cells, w, r, area)
             // càng xa mặt nạ càng khó là chủ thể: khe tối của phông dính vào tóc thì bỏ dần
             for i in 0..<n where open[i] && outside[i] > 0 {
-                let t = max(0, min(1, (outside[i] - 1.5 * k) / (rout - 1.5 * k))); x[i] *= 1 - t * t * (3 - 2 * t)
+                let t = max(0, min(1, (outside[i] - 1.5 * k) / (rout * (1 + tress[i]) - 1.5 * k))); x[i] *= 1 - t * t * (3 - 2 * t)
             }
             attach(&x, open, slim, w, h)
-            calm(&x, I, open, w, h, k)
-            let hair = trim(&x, open, w, h, k)
+            calm(&x, I, open, tress, w, h, k)
+            let hair = trim(&x, open, tress, w, h, k)
             fit(x, I, cells, w, r, area, &out)
             // mép liền thì bám theo đường vừa gọt, không bám theo màu: phông có vệt cùng màu da sẽ không mọc thành răng cưa
             for i in 0..<n where open[i] && hair[i] < 1 {
@@ -143,7 +144,7 @@ enum Matting {
 
     /// Quần đen trên mặt đường xám: hai bên gần như cùng màu thì màu không chỉ được mép ở đâu, đường cắt sẽ lởm chởm.
     /// Chỗ đó lấy đường cong êm chạy theo mặt nạ. Tóc trên nền sáng thì khác màu rõ nên giữ nguyên từng sợi.
-    private static func calm(_ x: inout [Float], _ I: [SIMD3<Float>], _ open: [Bool], _ w: Int, _ h: Int, _ k: Float) {
+    private static func calm(_ x: inout [Float], _ I: [SIMD3<Float>], _ open: [Bool], _ tress: [Float], _ w: Int, _ h: Int, _ k: Float) {
         let n = x.count, r = max(3, Int(7 * k)), far = max(2, Int(5 * k)), y = x
         // màu trung bình của phía chủ thể và phía phông ở quanh mỗi điểm
         let a = Near.box(y, w, h, r), soft = Near.box(Near.box(y, w, h, far), w, h, far)
@@ -153,19 +154,34 @@ enum Matting {
         }
         for i in 0..<n where open[i] && a[i] > 0.02 && a[i] < 0.98 {
             var gap: Float = 0; for c in 0..<3 { let d = F[c][i] / a[i] - B[c][i] / (1 - a[i]); gap += d * d }
-            let t = max(0, min(1, (gap.squareRoot() - 0.28) / 0.35)), keep = t * t * (3 - 2 * t)
+            let t = max(0, min(1, (gap.squareRoot() - 0.28) / 0.35)), keep = max(tress[i], t * t * (3 - 2 * t))
             let even = max(0, min(1, (soft[i] - 0.5) * 2.2 + 0.5)); x[i] = y[i] * keep + even * (1 - keep)
         }
     }
 
+    /// Vùng tóc quanh mỗi khuôn mặt: ở đó giữ nguyên từng sợi, không gọt thành đường cong liền.
+    private static func crown(_ faces: [CGRect], _ w: Int, _ h: Int) -> [Float] {
+        var z = [Float](repeating: 0, count: w * h)
+        for f in faces where f.height * CGFloat(h) > 40 {
+            let fw = Float(f.width) * Float(w), fh = Float(f.height) * Float(h), cx = Float(f.midX) * Float(w), cy = Float(f.midY) * Float(h) - 0.2 * fh, rx = 1.45 * fw, ry = 1.45 * fh
+            for y in max(0, Int(cy - ry))..<max(0, min(h, Int(cy + ry))) { for x in max(0, Int(cx - rx))..<max(0, min(w, Int(cx + rx))) {
+                let u = (Float(x) - cx) / rx, v = (Float(y) - cy) / ry, t = max(0, min(1, (1 - u * u - v * v) / 0.4))
+                // má và cằm là mép da liền, chỉ hai bên mới có tóc xõa
+                let low = max(0, min(1, (v - 0.14) / 0.2)), side = max(0, min(1, (abs(u) - 0.3) / 0.12)), keep = 1 - low * (1 - side)
+                z[y * w + x] = max(z[y * w + x], t * t * (3 - 2 * t) * keep)
+            } }
+        }
+        return z
+    }
+
     /// Mép da, mép áo là một đường liền: răng cưa cỡ một hai điểm ở đó là lỗi, gọt cho êm.
     /// Tóc và lông có nhiều điểm nửa trong nửa đục quanh nhau, nên nhận ra được và để yên.
-    private static func trim(_ x: inout [Float], _ open: [Bool], _ w: Int, _ h: Int, _ k: Float) -> [Float] {
+    private static func trim(_ x: inout [Float], _ open: [Bool], _ tress: [Float], _ w: Int, _ h: Int, _ k: Float) -> [Float] {
         let n = x.count, y = x, r = max(1, Int((2 * k).rounded())), wide = max(3, Int(7 * k))
         let hair = Near.box((0..<n).map { 4 * y[$0] * (1 - y[$0]) }, w, h, wide), soft = Near.box(Near.box(y, w, h, r), w, h, r)
         var out = [Float](repeating: 1, count: n)     // 1 là tóc, 0 là mép liền
         for i in 0..<n where open[i] {
-            let t = max(0, min(1, (hair[i] - 0.34) / 0.14)), keep = t * t * (3 - 2 * t)
+            let t = max(0, min(1, (hair[i] - 0.34) / 0.14)), keep = max(tress[i], t * t * (3 - 2 * t))
             x[i] = y[i] * keep + max(0, min(1, (soft[i] - 0.5) * 2 + 0.5)) * (1 - keep); out[i] = keep
         }
         return out

@@ -411,7 +411,7 @@ final class Subject: @unchecked Sendable {
         // giải viền và gỡ độ gần của phông không phụ thuộc nhau, làm cùng lúc cho nhanh
         var r = Matting.Result(coef: [], alpha: []), rear: [UInt8] = [], far: Float = 1
         DispatchQueue.concurrentPerform(iterations: 2) { k in
-            if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h) }
+            if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h, faces: scene.faces.map(\.box)) }
             else if !depthPx.isEmpty { let q = mask(dw, dh), d = Near.behind(depthPx, q, dw, dh); far = reach(d, q, depth); rear = loose(d, q, depth, far, foot, lean).map { UInt8($0 * 255) } }
         }
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
