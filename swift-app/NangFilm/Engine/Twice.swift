@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import Metal
 
-/// Chụp chồng hai ảnh lên một tấm. Khung ngắm và ảnh cuối dùng chung một công thức nên thấy sao chụp vậy.
+/// Hai lần chụp trên một tấm phim: chồng lên nhau, hoặc mỗi lần một nửa khung. Khung ngắm và ảnh cuối dùng chung một công thức nên thấy sao chụp vậy.
 final class Twice {
     /// Một lần phơi: file ảnh đã thẳng đứng, và lúc chụp máy đang xoay bao nhiêu độ so với cầm dọc.
     struct Shot { let url: URL, turn: Int }
@@ -45,9 +45,27 @@ final class Twice {
         guard let (i, _) = try? Photo.image(b.url, maxSide: side), let first = Twice(a, side: side), let top = try? Photo.texture(i.oriented(way(-b.turn)), maxSide: side, mips: false, raw: false),
               let out = GPU.shared.texture(top.width, top.height, usage: [.shaderRead, .shaderWrite]), let cb = GPU.shared.queue.makeCommandBuffer(), run(cb, first.under, top, out) else { return nil }
         cb.commit(); cb.waitUntilCompleted()
-        guard cb.error == nil, var o = Photo.ciImage(out)?.oriented(way(b.turn)) else { return nil }
+        guard cb.error == nil, let o = Photo.ciImage(out)?.oriented(way(b.turn)) else { return nil }
+        return write(o, as: i)
+    }
+    /// Nửa khung: hai ảnh dọc cạnh nhau, giữa là khe tối của phim. Cầm ngang thì cả tấm xoay theo, thành hai ảnh ngang xếp trên dưới.
+    static func half(_ a: Shot, _ b: Shot) -> URL? {
+        let h: CGFloat = 2700, w = h * 0.75, gap = (h * 0.024).rounded()
+        guard let (i, _) = try? Photo.image(a.url, maxSide: h), let (j, _) = try? Photo.image(b.url, maxSide: h) else { return nil }
+        func fit(_ c: CIImage, _ s: Shot, _ x: CGFloat) -> CIImage {
+            let o = c.oriented(way(-s.turn)), k = max(w / o.extent.width, h / o.extent.height)
+            let z = abs(k - 1) < 0.001 ? o : o.clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: ["inputScale": k, "inputAspectRatio": 1])
+            let W = o.extent.width * k, H = o.extent.height * k
+            return z.transformed(by: CGAffineTransform(translationX: -o.extent.minX * k - (W - w) / 2, y: -o.extent.minY * k - (H - h) / 2)).cropped(to: CGRect(x: 0, y: 0, width: w, height: h)).transformed(by: CGAffineTransform(translationX: x, y: 0))
+        }
+        // xoay cả tấm xong thì tấm chụp trước vẫn phải ở bên trái hay bên trên
+        let back = [180, 270].contains(((b.turn % 360) + 360) % 360), far = w + gap
+        let all = fit(i, a, back ? far : 0).composited(over: fit(j, b, back ? 0 : far)).composited(over: CIImage(color: CIColor(red: 0.03, green: 0.025, blue: 0.022))).cropped(to: CGRect(x: 0, y: 0, width: far + w, height: h))
+        return write(all.oriented(way(b.turn)), as: j)
+    }
+    private static func write(_ i0: CIImage, as i: CIImage) -> URL? {
         var p: [String: Any] = [:]; for k in [kCGImagePropertyExifDictionary, kCGImagePropertyGPSDictionary] { if let v = i.properties[k as String] { p[k as String] = v } }
-        o = o.settingProperties(p)
+        let o = i0.settingProperties(p)
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("chong.heic"), q = [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.95]
         do { try Photo.ci.writeHEIF10Representation(of: o, to: u, colorSpace: Photo.p3, options: q) } catch {
             guard (try? Photo.ci.writeHEIFRepresentation(of: o, to: u, format: .RGBA8, colorSpace: Photo.p3, options: q)) != nil else { return nil }
