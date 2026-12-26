@@ -384,7 +384,8 @@ final class Subject: @unchecked Sendable {
     func spots(_ pick: [Int]) -> [(id: Int, at: CGPoint)] {
         let ids = pick.isEmpty ? auto : pick
         quick.lock(); let had = marks[ids]; quick.unlock(); if let had { return had }
-        var out: [(id: Int, at: CGPoint)] = []; let head = face.map { CGPoint(x: $0.midX, y: $0.midY) }
+        var out: [(id: Int, at: CGPoint)] = []; // mặt nhỏ xíu ở xa không phải chỗ lấy nét (xem findMiddle), khung mặt bị mép ảnh cắt thì có khi nằm ngoài ảnh
+        let head = face.flatMap { f -> CGPoint? in let q = CGPoint(x: f.midX, y: f.midY); return f.height > 0.06 && CGRect(x: 0.02, y: 0.02, width: 0.96, height: 0.96).contains(q) ? q : nil }
         for i in ids {
             if let head, instance(at: head) == i { out.append((i, head)); continue }
             let l = i > Subject.human ? people : things, n = i > Subject.human ? i - Subject.human : i

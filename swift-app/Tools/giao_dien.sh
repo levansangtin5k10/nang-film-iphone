@@ -14,7 +14,7 @@ xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sd
 [[ "$PHAN" == *CaPhe* || "$PHAN" == *PhoDem* || "$GITHUB_REF_NAME" == giao-dien* ]] || swiftc -typecheck -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift > /tmp/man/mac.log 2>&1 || { echo "LOI: Engine không dịch được cho macOS"; grep error: /tmp/man/mac.log | sort -u | head -40; exit 1; }
 echo "dịch xong sau $SECONDS giây"
 APP=/tmp/ds/Build/Products/Debug-iphonesimulator/NangFilm.app
-may() { D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; }
+may() { D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; echo "bật máy xong ở giây $SECONDS"; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; }
 E=SIMCTL_CHILD_NF; NN=vi
 # Chụp khi app báo màn hình đã yên (NF_SAN), hoặc sau đúng CHO giây nếu có đặt.
 shot() {
@@ -81,7 +81,7 @@ cat)
 *)
   may to iPhone-17-Pro; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
   # máy giả lập vừa tạo còn bận sắp xếp dữ liệu, thử ngay thì chậm gấp mấy lần hoặc không mở nổi bài thử
-  for i in $(seq 10); do sleep 15; L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $i -gt 2 ] && [ $L -lt $(($(sysctl -n hw.ncpu) + 2)) ] && break; done; echo "chờ $((i * 15)) giây, tải $L"
+  for i in $(seq 10); do sleep 15; L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $i -gt 2 ] && [ $L -lt $(($(sysctl -n hw.ncpu) + 2)) ] && break; done; echo "chờ $((i * 15)) giây, tải $L"; ps -Aro %cpu,comm | head -14 | sed 's|/.*/||'      # việc nào đang chiếm máy
   # ghi lại app đang làm gì mỗi 100 giây, để khi bài thử chờ quá lâu còn biết là chậm hay kẹt
   ( n=0; while sleep 100; do P=$(pgrep -f 'NangFilm.app/NangFilm' | head -1); [ -z "$P" ] || { n=$((n + 1)); sample $P 2 -file /tmp/tay/app_$n.txt > /dev/null 2>&1; }; done ) & CANH=$!
   for t in $PHAN; do
