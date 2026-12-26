@@ -96,6 +96,8 @@ enum Grade {
         let paper: Float = p.pw > 0 ? p.pw : ["hn88", "xua", "lien"].contains(f.id) ? 0.95 : 0.985
         let lift = max(0, paper / white - 1), full = min(1, p.amt * 1.2), old = f.bw == 0 ? full : 0
         let airy = full * cl((1 - white) / 0.06)      // film vốn đã trắng tinh thì không đẩy sáng thêm kẻo cháy
+        // film nhạt màu thì hoa vàng cũng nhạt theo một phần, không để riêng màu vàng nổi lên
+        let gold = f.hk.count > 3 ? old * cl((f.s * (f.hk[2] + f.hk[3]) / 2 - 0.15) / 0.5) : old
         return { c, l in
             var o = G(c, l)
             if old > 0 {
@@ -111,7 +113,7 @@ enum Grade {
             if lift > 0 { o *= 1 + lift * pow(y, 1.2) }
             // vùng gần trắng của ảnh scan film thật sáng hẳn lên, không xám đục
             let y5 = y * y * y * y * y; o *= 1 + airy * y5 * (1 - y)
-            return old > 0 ? inkBlue(plainGrey(c, keepGold(c, o, old), (f.nt ?? 0) * old), old) : o
+            return old > 0 ? inkBlue(plainGrey(c, keepGold(c, o, gold), (f.nt ?? 0) * old), old) : o
         }
     }
 
@@ -134,7 +136,7 @@ enum Grade {
         if t != c.x && t != c.y || t < 0.5 || d < 0.3 * t { return o }
         let s = d / t, h = t == c.x ? 60 * (c.y - c.z) / d : 120 + 60 * (c.z - c.x) / d
         // da người không rực tới mức này: đồ thật rực thì không nhường cho da nữa
-        let w = ramp(0.3, 0.5, s) * ramp(0.5, 0.75, t) * ramp(12, 25, h) * (1 - ramp(64, 76, h)) * (1 - 0.7 * skin(c) * (1 - ramp(0.6, 0.8, s))) * a
+        let w = ramp(0.3, 0.5, s) * ramp(0.5, 0.75, t) * ramp(12, 25, h) * (1 - ramp(60, 90, h)) * (1 - 0.7 * skin(c) * (1 - ramp(0.6, 0.8, s))) * a
         // hoa vàng, hoa cam rất rực: film đẩy sáng quá thì hết chỗ cho màu, hoa nhạt thành kem. Giữ độ sáng và sắc của ảnh gốc.
         let yc = max(lum(c), 1e-4), y1 = min(lum(o), yc * 1.06), k0 = 0.95 * y1 / yc
         let b = o + (SIMD3<Float>(repeating: y1) + (c - SIMD3<Float>(repeating: yc)) * k0 - o) * (0.8 * w * ramp(0.45, 0.75, s))
