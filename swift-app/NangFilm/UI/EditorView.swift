@@ -252,6 +252,7 @@ struct ShareSheet: UIViewControllerRepresentable {
 /// Cho máy giả lập: NF_TAB, NF_CAM, NF_PHOTO đặt sẵn màn hình cần chụp.
 @MainActor enum Demo {
     static var source: Source?
+    static let second: Source? = ProcessInfo.processInfo.environment["NF_PHOTO2"].flatMap { try? Photo.open(URL(fileURLWithPath: $0)) }
     /// Chờ ảnh mở xong hẳn. Máy thử chậm nhanh rất khác nhau nên không đặt giờ cứng.
     static func settle(_ m: Editor) async {
         for _ in 0..<360 where m.busy != nil || !m.hasPhoto { try? await Task.sleep(for: .milliseconds(250)) }

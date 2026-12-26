@@ -197,4 +197,15 @@ final class Tay: XCTestCase {
         let x = app.buttons.matching(NSPredicate(format: "label == 'Đóng'")).allElementsBoundByIndex.last; if let x, x.isHittable { x.tap() } else { app.swipeDown(velocity: .fast) }
         sleep(2); XCTAssertFalse(buy.exists, "không đóng được màn hình mua"); XCTAssertTrue(app.buttons["Chụp"].firstMatch.isHittable); shot("donglai")
     }
+
+    /// Chụp chồng: tấm đầu giữ lại, bỏ được để chụp lại, đủ hai tấm thì mở ảnh đã ghép.
+    func test12ChupChong() {
+        bai = "13chong"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_LONG": "0", "NF_PHOTO": "/tmp/anh/danglong1.jpg", "NF_PHOTO2": "/tmp/anh/neon0.jpg"]; app.launch()
+        let twice = app.buttons["Chụp chồng 2 ảnh"].firstMatch, shutter = app.buttons["Chụp"].firstMatch; XCTAssertTrue(twice.waitForExistence(timeout: 180)); sleep(3)
+        func stage() -> String { twice.value as? String ?? "" }
+        XCTAssertEqual(stage(), "Tắt"); twice.tap(); sleep(1); XCTAssertEqual(stage(), "Tấm 1/2"); shot("bat")
+        shutter.tap(); sleep(3); XCTAssertEqual(stage(), "Tấm 2/2"); shot("tam2")
+        twice.tap(); sleep(2); XCTAssertEqual(stage(), "Tấm 1/2", "không bỏ được tấm đầu"); shutter.tap(); sleep(3); XCTAssertEqual(stage(), "Tấm 2/2")
+        shutter.tap(); XCTAssertTrue(app.buttons["Lưu"].waitForExistence(timeout: 120), "ghép xong mà không mở ảnh"); idle(); sleep(2); shot("ghep")
+    }
 }

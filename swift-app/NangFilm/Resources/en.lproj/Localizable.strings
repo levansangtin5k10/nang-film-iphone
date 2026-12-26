@@ -327,3 +327,12 @@
 "Hủy trong Cài đặt > Apple ID > Đăng ký, chậm nhất 24 giờ trước kỳ gia hạn." = "Cancel in Settings > Apple ID > Subscriptions at least 24 hours before renewal.";
 "Đã tự lưu ảnh gốc vừa chụp vào Ảnh." = "Your original shot was saved to Photos.";
 "Âm lượng iPhone đang nhỏ, vuốt mở Trung tâm điều khiển để tăng" = "iPhone volume is low. Open Control Center to turn it up.";
+"Chụp chồng 2 ảnh" = "Double exposure";
+"Chụp chồng" = "Double";
+"Tấm %ld/2" = "Shot %ld/2";
+"Chụp tấm thứ nhất" = "Take the first shot";
+"Tắt chụp chồng" = "Double exposure off";
+"Đã bỏ tấm thứ nhất, chụp lại" = "First shot discarded, take it again";
+"Giờ chụp tấm thứ hai đè lên" = "Now take the second shot on top";
+"Đang ghép hai tấm…" = "Combining both shots…";
+"Chưa ghép được, chụp lại tấm thứ hai nhé" = "Couldn't combine them. Take the second shot again.";
