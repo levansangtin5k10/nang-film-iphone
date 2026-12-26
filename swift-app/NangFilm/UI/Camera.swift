@@ -486,7 +486,7 @@ struct CameraScreen: View {
                 plate("timer", "Hẹn giờ", on: delay > 0) { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0; note = delay == 0 ? tr("Tắt hẹn giờ") : tr("Hẹn giờ %ld giây", delay); fade() }
                 plate(flash ? "bolt.fill" : "bolt.slash", "Đèn flash", on: flash) { flash.toggle(); note = tr(flash ? "Bật đèn flash" : "Tắt đèn flash"); fade() }
                 Spacer()
-                plate("light.max", "Phơi sáng dài", on: long > 0) { let i = dial < 7 ? 7 : dial == 9 ? 0 : dial + 1; if setDial(i) { tellDial(i); fade() } }.disabled(busy)
+                plate("sun.max", "Phơi sáng dài", on: long > 0) { let i = dial < 7 ? 7 : dial == 9 ? 0 : dial + 1; if setDial(i) { tellDial(i); fade() } }.disabled(busy)
                 filmMenu
             }.padding(.horizontal, 4)
             Menu {

@@ -135,7 +135,7 @@ struct WindLever: View {
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 Arm().fill(Chrome.shine); Arm().stroke(Color(white: 0.42), lineWidth: 0.8)
-                RoundedRectangle(cornerRadius: 9).fill(Color(white: 0.085)).frame(width: 36, height: 23).overlay { HStack(spacing: 5) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(Color(white: 0.4)).frame(width: 1.5, height: 12) } } }.offset(x: Self.hub.x + 74, y: Self.hub.y - 11.5)
+                RoundedRectangle(cornerRadius: 9).fill(Color(white: 0.17)).strokeBorder(Color(white: 0.42), lineWidth: 1).frame(width: 36, height: 23).overlay { HStack(spacing: 5) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(Color(white: 0.4)).frame(width: 1.5, height: 12) } } }.offset(x: Self.hub.x + 74, y: Self.hub.y - 11.5)
             }.frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading).rotationEffect(.degrees(a), anchor: mid).shadow(color: .black.opacity(0.4), radius: 4, y: 4)
             VStack(spacing: 0) { Text("\(left)").font(Chrome.digits(27)).monospacedDigit().foregroundStyle(Theme.ink).contentTransition(.numericText(countsDown: true)).animation(.snappy, value: left) }
                 .frame(width: 54, height: 54).background(Color(white: 0.05), in: Circle()).overlay { Circle().strokeBorder(Color(white: 0.9), lineWidth: 2.5) }.offset(x: Self.hub.x - 27, y: Self.hub.y - 27).allowsHitTesting(false)
