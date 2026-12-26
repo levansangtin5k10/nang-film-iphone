@@ -350,7 +350,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             float3 c3 = float3(vn(xoay(P, .35) * 1.1 + 101.), vn(xoay(P, .92) * 1.25 + 203.), vn(xoay(P, 1.31) * .9 + 307.)) - .5;
             if (old > 0.) c3 = mix(c3, c3 * .8 + (float3(vn(xoay(P, .7) * .55 + 151.), vn(xoay(P, .15) * .5 + 251.), vn(xoay(P, 1.1) * .6 + 351.)) - .5) * .55, old);
             c3 -= dot(c3, float3(.3333));
-            float3 no = float3(gq) + c3 * (u.skp < 0. ? 0. : mix(.42, .74, old)) * (1. - v * mix(.6, .4, old)) * (1. - .5 * k * old);     // trên da bớt hạt màu, má không loang
+            float3 no = float3(gq) + c3 * (u.skp < 0. ? 0. : mix(.42, .82, old)) * (1. - v * mix(.6, .4, old)) * (1. - .5 * k * old);     // trên da bớt hạt màu, má không loang
             float dark = .22 * (1. - .8 * smoothstep(.28, .42, ga)) * smoothstep(0., .1, v) * (1. - smoothstep(.2, .5, v)) * old;
             float amp = mix(1., mix(1.38, .84, smoothstep(.22, .58, ga)) * (1. - .55 * smoothstep(.6, .9, v)), old);     // máy vốn đã nhiều hạt thì không tăng nữa
             // Đo trên ảnh film chụp bằng máy cơ: vùng tối chỉ có chừng nửa lượng hạt của vùng giữa, bóng đổ nhờ vậy sạch và êm.

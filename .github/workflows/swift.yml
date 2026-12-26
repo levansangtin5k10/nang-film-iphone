@@ -121,7 +121,7 @@ jobs:
         run: bash Tools/gui.sh $([ -n "$LA" ] && echo mo-moi || echo mo) /tmp/mo
   anh_mau:
     name: Ảnh màu ${{ matrix.bo }}
-    if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[giao dien]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[giao dien]') && !contains(github.event.head_commit.message, '[mau cu]') }}      # [mau cu]: màu giữ nguyên như bản đã duyệt, khỏi dựng lại
     runs-on: macos-15-intel
     timeout-minutes: 75
     strategy:      # [mau] = ảnh quen, [mau][moi] = ảnh lạ, [mau][hai bo] = cả hai
