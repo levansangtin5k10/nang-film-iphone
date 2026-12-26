@@ -50,6 +50,24 @@ def la(o,d,va):
     G=lambda x,u,v:(lambda z:z*z*(3-2*z))(np.clip((x-u)/(v-u),0,1));w=G(L,50,68)*G(C,5,10)*(1-G(C,30,42))*G(h,25,40)*(1-G(h,88,104));h2=h2+np.radians((57-h)*.6*w);a,b=C*np.cos(h2),C*np.sin(h2)
     y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787);q=np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*W@np.linalg.inv(M).T;q=np.clip(q,0,1)
     return np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)
+def sang_lab(l):
+    f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);X=f((l@M.T)/M.sum(1))
+    return 116*X[...,1]-16,500*(X[...,0]-X[...,1]),200*(X[...,1]-X[...,2])
+def giu(o,K):
+    # khóa sắc theo màu thật của vật: hoa vàng vẫn vàng, áo đỏ vẫn đỏ, lá vẫn lục; độ sáng và độ mềm vẫn của phim
+    G=lambda x,u,v:(lambda z:z*z*(3-2*z))(np.clip((x-u)/(v-u),0,1));dg=lambda x,y:(x-y+180)%360-180
+    Li,a,b=sang_lab(lin);hi=np.degrees(np.arctan2(b,a))%360;Ci=np.hypot(a,b)
+    li=np.where(o<=.04045,o/12.92,((o+.055)/1.055)**2.4);L,a,b=sang_lab(li);h=np.degrees(np.arctan2(b,a))%360;C=np.hypot(a,b)
+    dd=lambda c,w:np.exp(-(dg(hi,c)/w)**2);am=.65 if K>=8000 else 1.
+    wv=dd(90,22)*G(Ci,32,54)*am;wd=dd(32,24)*G(Ci,36,58)*am;wl=dd(130,26)*G(Ci,10,26)*am
+    L=L-wv*.8*np.maximum(L-Li-1,0)-wd*.4*np.maximum(L-Li-4,0)      # chỗ rực mà sáng quá thì hết chỗ cho màu
+    h=h+wv*.9*dg(hi-1,h);C=C+wv*np.maximum(.88*Ci*np.clip((106-L)/30,.4,1)-C,0)
+    h=h+wd*.8*np.minimum(dg(hi+4,h),0);h=h+wl*.75*np.maximum(dg(123,h),0)*(C>4)
+    a,b=C*np.cos(np.radians(h)),C*np.sin(np.radians(h));y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787)
+    q=np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*M.sum(1)@np.linalg.inv(M).T
+    # màu vượt khung thì bớt rực, giữ nguyên độ sáng
+    Y=(q@LW)[...,None];d=q-Y;r=np.where(d>1e-9,(1-Y)/np.maximum(d,1e-9),np.where(d<-1e-9,Y/np.maximum(-d,1e-9),9.)).min(-1,keepdims=True);q=np.clip(Y+d*np.clip(r,0,1),0,1)
+    return np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)
 def mot(k):
     ne,pr,ga,ex,K,li,ps,wh,bk=T[k];mx=.3*lin.max(-1,keepdims=True)+.7*(lin@LW)[...,None];l2=lin/(1-.55*mx**1.5)*2**ex;y=np.maximum(l2@LW,1e-5)[...,None];l2=l2*(y/.18)**(ga-1)
     # đồ vật càng rực thì ăn sáng càng ít: hoa đỏ, hoa vàng giữ đậm chứ không nhạt thành kem
@@ -63,7 +81,7 @@ def mot(k):
     o=np.clip(np.asarray(o,float),0,1);v=(o@LW)[...,None];o=v+(o-v)*ps;o=la(o,XL.get(k,8),0 if K>=8000 else 10);d0=o[0,0]@LW;o=np.maximum(o-d0*.72*(1-o)**5,0);w=o[-1,0];wy=w@LW
     y=np.clip((o@LW)[...,None]/wy,0,1);ch=(o.max(-1)-o.min(-1))[...,None];pl=1-np.clip(ch/.3,0,1)
     o=o-(w-wy)*.95*y**2.2*pl;o=o*(1+(wh/wy-1)*y**1.5);o=np.maximum(o,0)
-    o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
+    o=giu(np.clip(o,0,1),K);o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
 if __name__=='__main__':
     # ghi phim.bin (lam, lục, đỏ; đỏ chạy nhanh nhất) theo số thứ tự "ph" trong looks.json
     import json,os
