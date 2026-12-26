@@ -46,6 +46,12 @@ import QuartzCore
         }
         release("tha tay bui") { $0.dust = 0.2 + $1 * 0.8 }
         release("tha tay xoa phong") { $0.bo = 0.3 + $1 * 0.6 }
+        // mở và lưu: từng chặng, có và không xóa phông
+        for (n, bo) in [("thuong", Float(0)), ("xoa phong", 0.4)] {
+            guard let u = s.url else { break }; var q = base; q.bo = bo; q.date = true; var t = [CACurrentMediaTime()]; func mark() { t.append(CACurrentMediaTime()) }
+            _ = try? Photo.open(u); mark(); _ = try? Photo.full(of: s, crop: false); mark(); _ = try? Photo.export(s, q, .heic); mark(); _ = try? Photo.export(s, q, .jpeg); mark()
+            let d = zip(t.dropFirst(), t).map { ($0 - $1) * 1000 }; print("NF_BENCH luu", n, String(format: "mo %.0f  doc du net %.0f  ca luot heic %.0f  ca luot jpeg %.0f ms", d[0], d[1], d[2], d[3]))
+        }
         print("NF_BENCH xong")
     }
 }
