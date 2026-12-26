@@ -288,7 +288,10 @@
 "Lên phim" = "Lên phim";
 "Còn %ld tấm" = "Còn %ld tấm";
 "Hết cuộn, đã lắp cuộn mới" = "Hết cuộn, đã lắp cuộn mới";
-"Gạt cần để lên phim" = "Gạt cần để lên phim";
+"Gạt hoặc chạm cần để lên phim" = "Gạt hoặc chạm cần để lên phim";
+"Thử tiếng máy" = "Thử tiếng máy";
+"Đang phát tiếng máy. Âm lượng %ld%%, ra %@" = "Đang phát tiếng máy. Âm lượng %ld%%, ra %@";
+"Bộ phát tiếng lỗi, đang dùng tiếng hệ thống. Âm lượng %ld%%, ra %@" = "Bộ phát tiếng lỗi, đang dùng tiếng hệ thống. Âm lượng %ld%%, ra %@";
 "Theo năm" = "Theo năm";
 "Theo tháng" = "Theo tháng";
 "Mua một lần" = "Mua một lần";

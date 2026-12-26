@@ -346,7 +346,7 @@ final class Editor {
                 if restore == nil { p = r; last = r; past = []; ahead = [] }; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); suits = sample ? [] : Auto.suits(s.scene); busy = nil
                 publish(); if hold { stage?.swapIn(s) } else { stage?.ready() }; Pace.open = Date().timeIntervalSince(began); persist(); makeThumbs(s, r, id)
                 // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
-                Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { early = Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) } } }
+                Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { early = Task.detached(priority: .medium) { _ = s.focusSubject().matte([]) } } }
             } catch {
                 if id == loadID { busy = nil; if peeked, let old = source { stage?.load(old); stage?.ready() }; refill(id); flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
             }
@@ -479,11 +479,11 @@ final class Editor {
         guard let s = source, busy == nil else { return }
         beautyTurn += 1; let n = beautyTurn, old = p, began = Date(); busy = "Đang chỉnh cho đẹp…"; Haptic.tap()
         Task {
-            if n == 0 { await early?.value }
-            let made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
+            let sooner = early, made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
                 var r = old, found: Subject?; let big = s.scene.faces.map { Double($0.box.height) }.max() ?? 0
                 // chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người và ảnh đã xóa phông thì để nguyên.
                 if n == 0, old.bo < 0.005, s.scene.faces.count <= 3 {
+                    await sooner?.value
                     let k = s.focusSubject(), portrait = s.scene.hasPerson && big > 0.1 && k.hasSubject; found = k
                     if portrait || k.isCloseUp || k.hasSubject { r.bo = 0.4; _ = k.matte([]) }      // Sang chọn mức vừa: nền mờ rõ mà vẫn nhận ra khung cảnh
                 }

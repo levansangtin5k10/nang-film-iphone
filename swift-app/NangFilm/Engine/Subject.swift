@@ -136,7 +136,11 @@ final class Subject: @unchecked Sendable {
         }
         func pop(_ i: Int) -> Float {
             var best: Float = 0
-            for o in rings { let v = o.map { soft[i + $0] }.sorted(); best = max(best, Subject.ramp(0.1, 0.34, soft[i] - v[9])) }
+            for o in rings {
+                var a: Float = -1, b: Float = -1, c: Float = -1      // ba điểm sáng nhất trên vòng, lấy điểm thứ ba
+                for k in o { let v = soft[i + k]; if v > a { c = b; b = a; a = v } else if v > b { c = b; b = v } else if v > c { c = v } }
+                best = max(best, Subject.ramp(0.1, 0.34, soft[i] - c))
+            }
             return best
         }
         // nẹp mái xe, gờ tường, vạch sơn: sáng kéo dài một chiều nên không phải đèn. Ban ngày thì mép của mảng sáng cũng bị loại.
