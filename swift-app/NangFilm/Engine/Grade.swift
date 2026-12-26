@@ -136,11 +136,20 @@ enum Grade {
         if t != c.x && t != c.y || t < 0.5 || d < 0.3 * t { return o }
         let s = d / t, h = t == c.x ? 60 * (c.y - c.z) / d : 120 + 60 * (c.z - c.x) / d
         // da người không rực tới mức này: đồ thật rực thì không nhường cho da nữa
-        let w = ramp(0.3, 0.5, s) * ramp(0.5, 0.75, t) * ramp(12, 25, h) * (1 - ramp(60, 90, h)) * (1 - 0.7 * skin(c) * (1 - ramp(0.6, 0.8, s))) * a
+        let ease: Float = 1 - 0.7 * skin(c) * (1 - ramp(0.6, 0.8, s))
+        let band: Float = ramp(12, 25, h) * (1 - ramp(60, 90, h))
+        let w: Float = ramp(0.3, 0.5, s) * ramp(0.5, 0.75, t) * band * ease * a
         // hoa vàng, hoa cam rất rực: film đẩy sáng quá thì hết chỗ cho màu, hoa nhạt thành kem. Giữ độ sáng và sắc của ảnh gốc.
-        let yc = max(lum(c), 1e-4), y1 = min(lum(o), yc * 1.06), k0 = 0.95 * y1 / yc
-        let b = o + (SIMD3<Float>(repeating: y1) + (c - SIMD3<Float>(repeating: yc)) * k0 - o) * (0.8 * w * max(ramp(0.45, 0.75, s), ramp(0.25, 0.5, s) * ramp(40, 52, h) * ramp(0.8, 0.95, t)))
-        let m = max(b.max(), 1e-4), k = 1 + w * (min(1.6, max(1, 0.95 * s * m / max(m - b.min(), 1e-4))) - 1)
+        let yc: Float = max(lum(c), 1e-4), y1: Float = min(lum(o), yc * 1.06), k0: Float = 0.95 * y1 / yc
+        let rich: Float = ramp(0.45, 0.75, s)
+        let lemon: Float = ramp(0.25, 0.5, s) * ramp(40, 52, h) * ramp(0.8, 0.95, t)
+        let mix: Float = 0.8 * w * max(rich, lemon)
+        let hue: SIMD3<Float> = (c - SIMD3<Float>(repeating: yc)) * k0
+        let goal: SIMD3<Float> = SIMD3<Float>(repeating: y1) + hue
+        let b: SIMD3<Float> = o + (goal - o) * mix
+        let m: Float = max(b.max(), 1e-4), room: Float = max(m - b.min(), 1e-4)
+        let gain: Float = min(1.6, max(1, 0.95 * s * m / room))
+        let k: Float = 1 + w * (gain - 1)
         let v = SIMD3<Float>(repeating: lum(b)), q = v + (b - v) * k
         return q - max(0, q.max() - 1)
     }
