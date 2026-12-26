@@ -507,16 +507,20 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
     if (R < .5) { float4 s = back.sample(linM, p, level(0.)); return s.a > 1e-3 ? float4(s.rgb / s.a, 1.) : float4(0.); }
     float lod = max(0., log2(R * u.gap) - .2);
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
-    float4 s = float4(0.); float3 tone = float3(1e-5);
+    float4 s = float4(0.); float3 tone = float3(1e-5); float full = 0.;
     for (int i = 0; i < int(u.count); i++) {
         float2 o = O[i].xy;
         if (u.eye > 0. && length(o + eye) > 1.08) continue;
         float2 q = p + o * R / z; float r = length(o) * R;
-        float4 c = back.sample(linM, q, level(lod)) * O[i].z * smoothstep(-1.5, 1.5, coc.sample(lin, q).r * u.R - r * .92 + 1.);
+        float rq = coc.sample(lin, q).r * u.R;
+        float4 c = back.sample(linM, q, level(lod)) * O[i].z * smoothstep(-1.5, 1.5, rq - r * .92 + 1.);
+        // điểm mờ hơn hẳn chỗ này thì ánh sáng của nó trải ra một đĩa rộng hơn, phần rơi vào đây ít đi: đốm nắng phía sau không gặm vào song cửa, cành cây ở lớp giữa
+        full += c.a; float thin = min(1., 1.2 * R / max(rq, .5)); c *= thin * thin;
         float3 e = 1. + O[i].w * float3(.3, .3, -1.);      // viền đốm ngả vàng nhẹ
         s += float4(c.rgb * e, c.a); tone += c.a * e;
     }
     s.rgb *= max(s.a, 1e-5) / tone;      // chia lại cho đều: mảng phông phẳng giữ nguyên màu, chỉ mép đốm có viền
+    s *= full / max(s.a, 1e-5);
     if (s.a < 1.) { float4 far = back.sample(linM, p, level(lod + 3.)); s += far * (1. - s.a); }
     return s.a > 1e-4 ? float4(s.rgb / s.a, 1.) : float4(0.);
 }
