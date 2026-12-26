@@ -61,7 +61,7 @@ for f in sorted(os.listdir(a)):
 for f in sorted(os.listdir(a)):
     n, e = os.path.splitext(f)
     if e == '.jpg' and n.startswith(('chandung', 'caphe', 'danglong1', 'treem', 'selfie', 'cho0', 'hoa', 'doan', 'meo', 'xe', 'cuoi')):
-        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .66}, **({'matte': f'{o}/{n}_matte.png'} if n.startswith('hoanghon') else {})})
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .4}, **({'matte': f'{o}/{n}_matte.png'} if n.startswith('hoanghon') else {})})
         for i, l in enumerate(('nangtat', 'rungngoc', 'lamchieu')): J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_moL{i}.png', 'look': l, 'auto': True, 'scene': True, 'side': 800, 'p': {'date': False, 'dust': 0, 'lks': 0, 'bo': .7}})
 # mọi màu film trên vài ảnh khác hẳn nhau, để soi màu nào còn yếu
 for n in ('caphe0', 'hoa1', 'pho0', 'xe1', 'khinhkhi0', 'treem0', 'cho0'):
@@ -76,7 +76,7 @@ if os.environ.get('LA'):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'p': goc})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'matte': f'{o}/{n}_matte.png'})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
-        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .66}})
+        J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .4}})
     if os.environ.get('ONG'):     # soi bong bóng trên ảnh ngoài trời nhiều lá (các ảnh này đã dùng để chỉnh, không còn là ảnh lạ)
         K = [f'{n}{i}' for n in ('dandan', 'trasua', 'meoden', 'hoahong', 'caycanh', 'aodai', 'chochay', 'dachau', 'rung') for i in (0, 1)]
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, **k} for n in K if os.path.exists(f'{a}/{n}.jpg') for t, k in (
