@@ -264,7 +264,7 @@ final class Finder: MTKView, MTKViewDelegate {
     private var r = Renderer(), layer0: Layer?, frame0: (Source, CVPixelBuffer?)?, fresh = false
     private let gate = DispatchSemaphore(value: 2)
     var params = Params()
-    var split: CGFloat?, apart: CGFloat = 0  // kiểu Máy phim: đường kính vòng bắt nét, và hai nửa đang lệch nhau bao nhiêu (point)
+    var split: CGSize?, apart: CGFloat = 0  // kiểu Máy phim: cỡ ô bắt nét, và hai nửa đang lệch nhau bao nhiêu (point)
     private var drift: CGFloat = 0
     var snappy = false                       // kiểu Máy phim: nút âm lượng ăn ngay lúc ấn xuống, như nút chụp trên màn hình
     var press: (() -> Void)?                 // nút âm lượng hay nút Điều khiển camera trên thân máy
@@ -297,14 +297,11 @@ final class Finder: MTKView, MTKViewDelegate {
         cb.addCompletedHandler { _ in withExtendedLifetime(hold) {}; g.signal() }
         cb.commit()
     }
-    /// Nửa trên của vòng tròn lệch sang phải, nửa dưới lệch sang trái: vẽ lại ảnh trong từng dải ngang ghép thành hình tròn.
-    private func halves(_ e: MTLRenderCommandEncoder, _ l: Layer, _ at: CGRect, _ split: CGFloat) {
-        let k = contentScaleFactor, R = split * k / 2, W = Int(drawableSize.width), H = Int(drawableSize.height), c = CGPoint(x: drawableSize.width / 2, y: drawableSize.height / 2), row = max(2, Int(k)); var y = -Int(R)
-        while y < Int(R) {
-            let half = sqrt(max(0, R * R - CGFloat(y * y))), x0 = max(0, Int(c.x - half)), x1 = min(W, Int(c.x + half)), y0 = Int(c.y) + y
-            if x1 > x0, y0 >= 0, y0 + row <= H { e.setScissorRect(MTLScissorRect(x: x0, y: y0, width: x1 - x0, height: row)); r.draw(e, l, at: at.offsetBy(dx: (y < 0 ? drift : -drift) * k, dy: 0)) }
-            y += row
-        }
+    /// Nửa trên của ô bắt nét lệch sang phải, nửa dưới lệch sang trái.
+    private func halves(_ e: MTLRenderCommandEncoder, _ l: Layer, _ at: CGRect, _ split: CGSize) {
+        let k = contentScaleFactor, W = Int(drawableSize.width), H = Int(drawableSize.height), w = Int(split.width * k), h = Int(split.height * k / 2)
+        guard w <= W, 2 * h <= H, h > 0 else { return }
+        for top in [true, false] { e.setScissorRect(MTLScissorRect(x: (W - w) / 2, y: H / 2 - (top ? h : 0), width: w, height: h)); r.draw(e, l, at: at.offsetBy(dx: (top ? drift : -drift) * k, dy: 0)) }
         e.setScissorRect(MTLScissorRect(x: 0, y: 0, width: W, height: H))
     }
     private struct Hold: @unchecked Sendable { let b: CVPixelBuffer?, s: Source }
@@ -362,20 +359,20 @@ struct CameraScreen: View {
     var body: some View {
         GeometryReader { o in
             // kiểu Máy phim: ô ngắm vừa khít tỉ lệ ảnh, cao hết phần còn lại giữa hai mặt máy
-            let h = max(120, min(o.size.height - 66 - 14 - 9 - 32 - 74 - 184, (o.size.width - 42) / 0.75))
+            let h = max(120, min(o.size.height - 44 - 6 - 28 - 54 - 5 - 136 - 8, (o.size.width - 22) / 0.75))
             VStack(spacing: 0) {
                 if film { filmTop } else { head }
                 // giữ nguyên một chỗ trong cây giao diện để khung ngắm không bị dựng lại khi đổi kiểu chụp
                 VStack(spacing: 0) {
                     sight.frame(width: film ? h * 0.75 : nil, height: film ? h : nil).clipShape(RoundedRectangle(cornerRadius: film ? 3 : 0))
                     if film { Readout(speed: turning.map { SpeedDial.marks[$0] } ?? exposed.map { String(format: "%.0fs", ceil(Double(long) * (1 - $0))) } ?? SpeedDial.marks[dial], needle: ev, left: roll).frame(width: h * 0.75) }
-                }.padding(film ? EdgeInsets(top: 9, leading: 9, bottom: 0, trailing: 9) : EdgeInsets()).background { if film { RoundedRectangle(cornerRadius: 12).fill(.black).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color(white: 0.3), lineWidth: 1.5) } } }
+                }.padding(film ? EdgeInsets(top: 6, leading: 6, bottom: 0, trailing: 6) : EdgeInsets()).background { if film { RoundedRectangle(cornerRadius: 12).fill(.black).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(LinearGradient(colors: [Color(white: 0.5), Color(white: 0.2)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5) } } }
                     .frame(maxHeight: .infinity)
                 if film { filmDeck } else { foot }
             }
         }
         .sheet(isPresented: Bindable(Store.shared).showing) { ProSheet() }      // màn hình mua của EditorView không hiện đè lên màn hình chụp được
-        .statusBarHidden(film)      // mặt máy sáng màu, chữ trắng của thanh trạng thái không đọc được
+        .statusBarHidden(film)
         .foregroundStyle(Theme.ink).tint(Theme.sun).background { if film { Leather().ignoresSafeArea() } else { Theme.bg.ignoresSafeArea() } }
         .onAppear {
             pick(start); let v = finder; v.press = { press() }
@@ -480,22 +477,23 @@ struct CameraScreen: View {
     }
     private func tellDial(_ i: Int) { note = i == 0 ? tr("Tốc độ tự động") : i > 6 ? tr("Phơi sáng %ld giây, giữ chắc tay", [3, 8, 20][i - 7]) : tr("1/%@ giây", SpeedDial.marks[i]) }
     private func plate(_ i: String, _ l: String, on: Bool = false, _ f: @escaping () -> Void) -> some View {
-        Button { Clack.tick(); f() } label: { Image(systemName: i).font(.system(size: 18, weight: .medium)).frame(width: 44, height: 50).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(on ? Chrome.red : Chrome.ink).accessibilityLabel(tr(l)).accessibilityValue(tr(on ? "Bật" : "Tắt"))
+        Button { Clack.tick(); f() } label: { Image(systemName: i).font(.system(size: 16, weight: .medium)).frame(width: 42, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(on ? Theme.sun : Theme.ink).accessibilityLabel(tr(l)).accessibilityValue(tr(on ? "Bật" : "Tắt"))
     }
     private var filmTop: some View {
         ZStack {
             HStack(spacing: 0) {
                 plate("xmark", "Đóng") { waiting?.cancel(); shooter.stop(); done(nil, cam, false) }
                 plate("timer", "Hẹn giờ", on: delay > 0) { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0; note = delay == 0 ? tr("Tắt hẹn giờ") : tr("Hẹn giờ %ld giây", delay); fade() }
-                Spacer()
                 plate(flash ? "bolt.fill" : "bolt.slash", "Đèn flash", on: flash) { flash.toggle(); note = tr(flash ? "Bật đèn flash" : "Tắt đèn flash"); fade() }
+                Spacer()
+                plate("light.max", "Phơi sáng dài", on: long > 0) { let i = dial < 7 ? 7 : dial == 9 ? 0 : dial + 1; if setDial(i) { tellDial(i); fade() } }.disabled(busy)
                 filmMenu
             }.padding(.horizontal, 4)
             Menu {
                 ForEach(Catalog.cams) { c in Button { pick(c.id); Clack.tick() } label: { if c.id == cam { Label(menuName(c), systemImage: "checkmark") } else { Text(menuName(c)) } } }
             } label: { FilmCard(name: Catalog.cam(cam)?.title ?? "", colors: Catalog.cam(cam)?.tones ?? [Theme.sun]) }.accessibilityLabel("Đổi film").accessibilityValue(Catalog.cam(cam)?.title ?? "")
-        }.frame(height: 66)
-        .background { ZStack { Chrome.plate; Prism().fill(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.09)], startPoint: .top, endPoint: .bottom)).frame(width: 196).padding(.bottom, -8) }.ignoresSafeArea(edges: .top).shadow(color: .black.opacity(0.6), radius: 3, y: 2) }
+        }.frame(height: 44)
+        .background { Color(white: 0.1).overlay(alignment: .bottom) { Color(white: 0.24).frame(height: 1) }.ignoresSafeArea(edges: .top) }
         .zIndex(1)
     }
     private var filmMenu: some View {
@@ -506,7 +504,7 @@ struct CameraScreen: View {
             Toggle(isOn: $stay) { Label("Chụp xong ở lại máy", systemImage: "square.stack") }
             if canDepth { Toggle(isOn: Binding(get: { portrait && long == 0 }, set: { portrait = $0; if $0 && long > 0 { setDial(0) }; shooter.setPortrait($0) })) { Label("Chân dung", systemImage: "person.and.background.dotted") } }
             Toggle(isOn: Binding(get: { sound }, set: { sound = $0; Clack.on = $0 })) { Label("Tiếng máy", systemImage: "speaker.wave.2") }
-        } label: { Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 50).contentShape(Rectangle()) }.foregroundStyle(Chrome.ink).accessibilityLabel("Tùy chọn khác")
+        } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 42, height: 44).contentShape(Rectangle()) }.foregroundStyle(Theme.ink).accessibilityLabel("Tùy chọn khác")
     }
     private func menuName(_ c: Camera) -> String { ProTag.shows(c.p != 0) ? c.title + "  PRO" : c.title }
     private static let biases = stride(from: -2.0, through: 2.0, by: 0.5).map { Float($0) }
@@ -516,19 +514,20 @@ struct CameraScreen: View {
                 Knurl(name: "Độ sáng", marks: Self.biases.map { $0 == 0 ? "0" : String(format: $0.truncatingRemainder(dividingBy: 1) == 0 ? "%+.0f" : "%+.1f", $0) }, at: Self.biases.indices.min { abs(Self.biases[$0] - bias) < abs(Self.biases[$1] - bias) } ?? 4) { bias = Self.biases[$0]; shooter.bias(bias) }
                 let L = stops.isEmpty ? [1] : stops
                 Knurl(name: "Ống kính", marks: L.map { String(format: ($0 * 10).rounded().truncatingRemainder(dividingBy: 10) == 0 ? "%.0fx" : "%.1fx", $0) }, at: L.indices.min { abs(L[$0] - zoom) < abs(L[$1] - zoom) } ?? 0) { zoom = L[$0]; shooter.zoom(to: L[$0]) }
-            }.padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 14).disabled(exposed != nil)
+            }.padding(.horizontal, 12).padding(.vertical, 8).disabled(exposed != nil)
+            Chrome.steel.frame(height: 5)
             ZStack(alignment: .topLeading) {
-                SpeedDial(at: dial, told: { turning = $0; tellDial($0) }, turn: setDial).offset(x: 12, y: 16).disabled(busy)
-                Rectangle().fill(Chrome.red).frame(width: 2.5, height: 9).offset(x: 64.7, y: 5)
+                SpeedDial(at: dial, told: { turning = $0; tellDial($0) }, turn: setDial).scaleEffect(0.85, anchor: .topLeading).offset(x: 12, y: 7).disabled(busy)
+                Rectangle().fill(Chrome.red).frame(width: 2.5, height: 10).offset(x: 56.7, y: -5)
                 GeometryReader { g in
-                    WindLever(left: roll, wound: wound, free: !busy, swing: swing) { wound = true }.offset(x: g.size.width - WindLever.size.width, y: 24)
-                    ReleaseButton(exposed: exposed, press: press).position(x: g.size.width * 0.465, y: 66).disabled(denied).accessibilityLabel(tr(exposed == nil ? "Chụp" : "Dừng phơi sáng"))
-                    if m.lastShot != nil || m.rolling > 0 { lastButton.scaleEffect(0.87).position(x: g.size.width * 0.465, y: 152) }
+                    WindLever(left: roll, wound: wound, free: !busy, swing: swing) { wound = true }.scaleEffect(WindLever.scale, anchor: .topTrailing).offset(x: g.size.width - WindLever.size.width, y: 5)
+                    ReleaseButton(exposed: exposed, press: press).scaleEffect(0.88).position(x: g.size.width * 0.465, y: 50).disabled(denied).accessibilityLabel(tr(exposed == nil ? "Chụp" : "Dừng phơi sáng"))
+                    if m.lastShot != nil || m.rolling > 0 { lastButton.scaleEffect(0.8).position(x: g.size.width * 0.465, y: 113) }
                 }
                 Button { autoWind.toggle(); Clack.tick(); if autoWind && !wound && !busy { windNow() } } label: {
-                    HStack(spacing: 7) { Text("Tự lên phim").font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize(); Capsule().fill(Color(white: 0.11)).frame(width: 32, height: 19).overlay(alignment: autoWind ? .trailing : .leading) { Circle().fill(autoWind ? Theme.sun : Color(white: 0.8)).frame(width: 13, height: 13).padding(3) }.animation(.snappy(duration: 0.16), value: autoWind) }.frame(height: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain).foregroundStyle(Chrome.ink).offset(x: 14, y: 134).accessibilityValue(tr(autoWind ? "Bật" : "Tắt"))
-            }.frame(height: 184).frame(maxWidth: .infinity).clipped().background { Chrome.plate.ignoresSafeArea(edges: .bottom).shadow(color: .black.opacity(0.6), radius: 4, y: -2) }
+                    HStack(spacing: 7) { Text("Tự lên phim").font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize(); Capsule().fill(Color(white: 0.05)).strokeBorder(Color(white: 0.38), lineWidth: 1).frame(width: 32, height: 19).overlay(alignment: autoWind ? .trailing : .leading) { Circle().fill(autoWind ? Theme.sun : Color(white: 0.8)).frame(width: 13, height: 13).padding(3) }.animation(.snappy(duration: 0.16), value: autoWind) }.frame(height: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(Theme.ink).offset(x: 14, y: 95).accessibilityValue(tr(autoWind ? "Bật" : "Tắt"))
+            }.frame(height: 136).frame(maxWidth: .infinity)
         }
     }
     private func windNow() { swing += 1; wound = true }

@@ -168,8 +168,8 @@ final class Tay: XCTestCase {
         XCTAssertEqual(left(), "Còn 36 tấm"); shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 35 tấm")
         shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 35 tấm", "chưa lên phim mà vẫn chụp được"); shot("chualen")
         // gạt cần theo hai đoạn thẳng nối nhau không được trong một lần kéo, nên kéo thẳng từ đầu cần xuống dưới rồi sang phải: góc quay vẫn đủ
-        let f = lever.frame, o = app.coordinate(withNormalizedOffset: .zero), hub = CGPoint(x: f.minX + 112, y: f.minY + 60)
-        o.withOffset(CGVector(dx: hub.x - 82, dy: hub.y + 36)).press(forDuration: 0.1, thenDragTo: o.withOffset(CGVector(dx: hub.x + 48, dy: hub.y + 22))); sleep(1)
+        let f = lever.frame, o = app.coordinate(withNormalizedOffset: .zero), hub = CGPoint(x: f.minX + 112 * 0.8, y: f.minY + 60 * 0.8)      // 0.8 = WindLever.scale
+        o.withOffset(CGVector(dx: hub.x - 68, dy: hub.y + 28)).press(forDuration: 0.1, thenDragTo: o.withOffset(CGVector(dx: hub.x + 38, dy: hub.y + 18))); sleep(1)
         shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 34 tấm", "gạt cần rồi mà không chụp được"); shot("dalen")
         press("Tự lên phim"); sleep(1); for _ in 0..<3 { shutter.tap(); sleep(2) }; XCTAssertEqual(left(), "Còn 31 tấm", "tự lên phim không chạy")
         // núm tốc độ: chạm nửa trái là nhích một nấc sang số kế tiếp phía trái
