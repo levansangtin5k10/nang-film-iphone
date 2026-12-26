@@ -123,25 +123,27 @@ final class Renderer {
     private var face: MTLTexture?, faceKey: [[Float]]?, faceSrc: UUID?
     private var prot: (geo: Geometry, src: UUID, map: Protect)?
     private var dust: (key: String, name: String, tex: MTLTexture)?
-    private let bake = Bake()
-    /// Màn hình gắn vào để được gọi (luồng chính) khi lớp bụi đã vẽ xong ở luồng nền.
+    private let bake = Bake<String, MTLTexture>(), tops = Bake<String, MTLTexture>(), luts = Bake<Params.LutKey, [Float16]>()
+    /// Màn hình gắn vào để được gọi (luồng chính) khi việc ở luồng nền đã xong.
     var baked: (() -> Void)?
-    /// Lớp bụi vẽ bằng CPU mất cả chục mili giây nên không vẽ trên luồng màn hình.
-    private final class Bake: @unchecked Sendable {
-        typealias Made = (key: String, name: String, tex: MTLTexture)
-        private let lock = NSLock(); private var busy = false, bad = "", got: Made?
-        /// Bản vừa vẽ xong, lấy một lần.
+    /// Bụi, chữ và viền khung, bảng màu tính bằng CPU mất cả chục mili giây nên không làm trên luồng màn hình.
+    private final class Bake<K: Equatable, T>: @unchecked Sendable {
+        typealias Made = (key: K, name: String, value: T)
+        private let lock = NSLock(); private var busy = false, turn = 0, bad: K?, got: Made?
+        /// Bản vừa làm xong, lấy một lần.
         func poll() -> Made? { lock.lock(); defer { got = nil; lock.unlock() }; return got }
-        /// Mỗi lúc chỉ vẽ một bản. Đang vẽ dở thì thôi, xong sẽ gọi `done` để màn hình xin tiếp bản mới nhất.
-        func start(_ key: String, _ name: String, _ make: @escaping () -> MTLTexture?, _ done: (() -> Void)?) {
-            lock.lock(); let skip = busy || key == bad; if !skip { busy = true }; lock.unlock(); if skip { return }
+        /// Bỏ bản đang làm dở và bản chưa lấy, để không lấy nhầm bản cũ về sau.
+        func drop() { lock.lock(); got = nil; turn += 1; lock.unlock() }
+        /// Mỗi lúc chỉ làm một bản. Đang làm dở thì thôi, xong sẽ gọi `done` để màn hình xin tiếp bản mới nhất.
+        func start(_ key: K, _ name: String, _ make: @escaping () -> T?, _ done: (() -> Void)?) {
+            lock.lock(); let skip = busy || key == bad, n = turn; if !skip { busy = true }; lock.unlock(); if skip { return }
             DispatchQueue.global(qos: .userInitiated).async {
-                let t = make(); self.lock.lock(); self.busy = false; if let t { self.got = (key, name, t) } else { self.bad = key }; self.lock.unlock()
+                let t = make(); self.lock.lock(); self.busy = false; if let t { if n == self.turn { self.got = (key, name, t) } } else { self.bad = key }; self.lock.unlock()
                 DispatchQueue.main.async { done?() }
             }
         }
     }
-    private var top: (key: String, tex: MTLTexture?)?
+    private var top: (key: String, name: String, tex: MTLTexture?)?
     private lazy var white: MTLTexture = gpu.r8([255], 1, 1)!
     private lazy var zero: MTLTexture = gpu.r8([0], 1, 1)!
     /// Màu số ngày in, đo lại sau mỗi lần dựng để luôn đọc được trên nền ảnh.
@@ -300,12 +302,21 @@ final class Renderer {
     private func lutTexture(_ p: Params) -> MTLTexture? {
         let k = p.lutKey
         if k == lutKey, let lut { return lut }
+        // tay đang kéo trên cùng một film: bảng màu tính ở luồng nền, xong là hiện, màn hình không phải chờ
+        if live, rough, let old = lut, lutKey?.look == k.look {
+            let g = luts.poll(), t = g.flatMap { upload($0.value) }; if let g, let t { lut = t; lutKey = g.key }
+            if lutKey != k { luts.start(k, "", { Grade.table(p) }, baked) }
+            return lut ?? old
+        }
+        luts.drop(); guard let t = upload(Grade.table(p)) else { return nil }
+        lut = t; lutKey = k; return t
+    }
+    private func upload(_ data: [Float16]) -> MTLTexture? {
         let d = MTLTextureDescriptor(), N = Grade.N
         d.textureType = .type3D; d.pixelFormat = .rgba16Float; d.width = N; d.height = N; d.depth = N; d.usage = .shaderRead; d.storageMode = .shared
         guard let t = gpu.device.makeTexture(descriptor: d) else { return nil }
-        let data = Grade.table(p)
         data.withUnsafeBytes { t.replace(region: MTLRegionMake3D(0, 0, 0, N, N, N), mipmapLevel: 0, slice: 0, withBytes: $0.baseAddress!, bytesPerRow: N * 8, bytesPerImage: N * N * 8) }
-        lut = t; lutKey = k; return t
+        return t
     }
 
     static func rng(_ k: Int) -> () -> Double {
@@ -363,7 +374,7 @@ final class Renderer {
         if p.dust > 0 && !plainFX {
             // trên màn hình thì bụi vẽ ở luồng nền: đang kéo vẽ cỡ nhỏ cho kịp, thả tay mới vẽ đủ nét
             let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(Overlay.dustCount(p.dust))|\(p.lk)|\(g.width)x\(g.height)|", key = name + "\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|\(full)", low = min(full, 900 / long)
-            if let g = bake.poll() { dust = g }
+            if let g = bake.poll() { dust = (g.key, g.name, g.value) }
             if dust?.key != key {
                 if !live { dust = Overlay.dust(p, W * full, H * full, pm, gpu).map { (key, name, $0) } }
                 else if !rough || dust?.name != name {      // nghiêng hay dời khung thì bụi vẫn nằm yên trên tấm phim
@@ -402,7 +413,14 @@ final class Renderer {
         let (canvas, rect, paper) = Overlay.frame(p, W, H)
         out.canvas = canvas; out.rect = rect; out.paper = paper
         let tk = Overlay.topKey(p, canvas, s, dateInk)
-        if top?.key != tk { top = (tk, Overlay.top(p, canvas: canvas, rect: rect, source: s, ink: dateInk, maxSide: topMax, gpu: gpu)) }
+        let shape = "\(p.frame)|\(canvas)|\(rect)"
+        if let g = tops.poll() { top = (g.key, g.name, g.value) }
+        if top?.key != tk {
+            if !live || Overlay.bare(p) { top = (tk, shape, Overlay.top(p, canvas: canvas, rect: rect, source: s, ink: dateInk, maxSide: topMax, gpu: gpu)) } else {
+                if top?.name != shape { top = nil }
+                let ink = dateInk, gpu = gpu; tops.start(tk, shape, { Overlay.top(p, canvas: canvas, rect: rect, source: s, ink: ink, maxSide: topMax, gpu: gpu) }, baked)
+            }
+        }
         out.top = plainFX ? nil : top?.tex
         return out
     }
@@ -428,7 +446,7 @@ final class Renderer {
             dateInk = DateInk.measure(l, p, s)
             guard let c2 = gpu.queue.makeCommandBuffer() else { return nil }
             let tk = Overlay.topKey(p, l.canvas, s, dateInk)
-            top = (tk, Overlay.top(p, canvas: l.canvas, rect: l.rect, source: s, ink: dateInk, maxSide: 4096, gpu: gpu)); l.top = top?.tex
+            top = (tk, "", Overlay.top(p, canvas: l.canvas, rect: l.rect, source: s, ink: dateInk, maxSide: 4096, gpu: gpu)); l.top = top?.tex
             return finish(c2, l)
         }
         if flat { cb.commit(); cb.waitUntilCompleted(); return cb.error == nil ? l.photo : nil }
