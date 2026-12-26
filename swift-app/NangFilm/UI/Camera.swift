@@ -37,7 +37,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     }
     func stop() { q.async { self.live = false; self.dropLong(); self.session.stopRunning() } }
     /// Đóng hẳn máy ảnh: buông mọi liên hệ với màn hình để bộ nhớ được trả lại.
-    func close() { q.async { self.live = false; self.dropLong(); self.session.stopRunning(); self.onFrame = nil; DispatchQueue.main.async { self.onStops = nil; self.onDepth = nil; self.onZoom = nil; self.onLong = nil; self.onMeter = nil; self.onFocus = nil } } }
+    func close() { q.async { self.live = false; self.dropLong(); self.session.stopRunning(); self.onFrame = nil; DispatchQueue.main.async { self.onStops = nil; self.onDepth = nil; self.onZoom = nil; self.onLong = nil; self.onMeter = nil; self.onTaken = nil; self.onFocus = nil } } }
 
     private func setup() -> Bool {
         session.beginConfiguration(); defer { session.commitConfiguration() }
@@ -217,6 +217,10 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     }
 
     /// Máy cho phép tắt tiếng chụp của iOS thì app dùng tiếng màn trập của mình. Nơi luật bắt buộc có tiếng thì iOS giữ tiếng gốc.
+    /// Cửa trập đang mở lâu tới mức rung tay cũng nhòe.
+    var slow: Bool { (device?.exposureDuration.seconds ?? 0) > 1 / 45.0 }
+    var onTaken: (() -> Void)?               // đã phơi xong tấm ảnh, chưa xử lý
+    func photoOutput(_ o: AVCapturePhotoOutput, didCapturePhotoFor r: AVCaptureResolvedPhotoSettings) { DispatchQueue.main.async { self.onTaken?() } }
     var canHush: Bool { if #available(iOS 18.0, *) { return photo.isShutterSoundSuppressionSupported }; return false }
     func shoot(flash: Bool, hush: Bool = false, _ f: @escaping (URL?) -> Void) {
         q.async {
@@ -370,6 +374,7 @@ struct CameraScreen: View {
                 if film { filmDeck } else { foot }
             }
         }
+        .sheet(isPresented: Bindable(Store.shared).showing) { ProSheet() }      // màn hình mua của EditorView không hiện đè lên màn hình chụp được
         .statusBarHidden(film)      // mặt máy sáng màu, chữ trắng của thanh trạng thái không đọc được
         .foregroundStyle(Theme.ink).tint(Theme.sun).background { if film { Leather().ignoresSafeArea() } else { Theme.bg.ignoresSafeArea() } }
         .onAppear {
@@ -435,7 +440,7 @@ struct CameraScreen: View {
     }
     @ViewBuilder private var foot: some View {
         ScrollViewReader { sv in
-            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) { ForEach(Catalog.cams) { c in Button { pick(c.id) } label: { Chip(t: c.n, on: c.id == cam) }.buttonStyle(.plain).id(c.id) } }.padding(.horizontal, 14) }
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 7) { ForEach(Catalog.cams) { c in Button { pick(c.id) } label: { Chip(t: c.n, on: c.id == cam, pro: c.p != 0) }.buttonStyle(.plain).id(c.id) } }.padding(.horizontal, 14) }
                 .onChange(of: cam) { _, v in withAnimation(.snappy) { sv.scrollTo(v, anchor: .center) } }
         }.frame(height: 36).padding(.vertical, 12)
         HStack {
@@ -466,11 +471,12 @@ struct CameraScreen: View {
         finder.snappy = film; finder.split = film ? FocusScreen.hole : nil; finder.apart = 0; Clack.on = sound
         shooter.speed(film && long == 0 && speed > 0 ? 1 / (Double(SpeedDial.marks[speed]) ?? 60) : nil); if film { Clack.start() } else { Clack.stop() }
     }
-    private func setDial(_ i: Int) {
+    @discardableResult private func setDial(_ i: Int) -> Bool {
         turning = nil; let was = long
+        if i > 6, !Store.shared.need() { note = nil; return false }      // phơi sáng thuộc Pro
         if i > 6 { long = [3, 8, 20][i - 7]; speed = 0 } else { long = 0; speed = i }
         if (was > 0) != (long > 0) { shooter.setLong(long > 0); shooter.setPortrait(portrait && long == 0) }
-        readyFilm(); tellDial(i); fade()
+        readyFilm(); tellDial(i); fade(); return true
     }
     private func tellDial(_ i: Int) { note = i == 0 ? tr("Tốc độ tự động") : i > 6 ? tr("Phơi sáng %ld giây, giữ chắc tay", [3, 8, 20][i - 7]) : tr("1/%@ giây", SpeedDial.marks[i]) }
     private func plate(_ i: String, _ l: String, on: Bool = false, _ f: @escaping () -> Void) -> some View {
@@ -486,7 +492,7 @@ struct CameraScreen: View {
                 filmMenu
             }.padding(.horizontal, 4)
             Menu {
-                ForEach(Catalog.cams) { c in Button { pick(c.id); Clack.tick() } label: { if c.id == cam { Label(c.title, systemImage: "checkmark") } else { Text(c.title) } } }
+                ForEach(Catalog.cams) { c in Button { pick(c.id); Clack.tick() } label: { if c.id == cam { Label(menuName(c), systemImage: "checkmark") } else { Text(menuName(c)) } } }
             } label: { FilmCard(name: Catalog.cam(cam)?.title ?? "", colors: Catalog.cam(cam)?.tones ?? [Theme.sun]) }.accessibilityLabel("Đổi film").accessibilityValue(Catalog.cam(cam)?.title ?? "")
         }.frame(height: 66)
         .background { ZStack { Chrome.plate; Prism().fill(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.09)], startPoint: .top, endPoint: .bottom)).frame(width: 196).padding(.bottom, -8) }.ignoresSafeArea(edges: .top).shadow(color: .black.opacity(0.6), radius: 3, y: 2) }
@@ -502,6 +508,7 @@ struct CameraScreen: View {
             Toggle(isOn: Binding(get: { sound }, set: { sound = $0; Clack.on = $0 })) { Label("Tiếng máy", systemImage: "speaker.wave.2") }
         } label: { Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 50).contentShape(Rectangle()) }.foregroundStyle(Chrome.ink).accessibilityLabel("Tùy chọn khác")
     }
+    private func menuName(_ c: Camera) -> String { ProTag.shows(c.p != 0) ? c.title + "  PRO" : c.title }
     private static let biases = stride(from: -2.0, through: 2.0, by: 0.5).map { Float($0) }
     private var filmDeck: some View {
         VStack(spacing: 0) {
@@ -557,6 +564,8 @@ struct CameraScreen: View {
         if exposed != nil { shooter.endLong(); if !film { Haptic.tap() }; return }
         if busy || denied { return }
         if left > 0 { waiting?.cancel(); left = 0; Haptic.tick(); return }
+        // máy Pro thì cứ ngắm thử thoải mái. Chỉ hỏi mua khi tấm này sẽ tự lưu thẳng vào Ảnh, còn lại thì hỏi lúc bấm Lưu.
+        if long > 0 || stay1 && Catalog.cam(cam)?.p ?? 0 != 0, !Store.shared.need() { return }
         if film && !wound { Clack.dead(); note = tr("Gạt cần để lên phim"); fade(); return }
         if delay == 0 { snap(); return }
         left = delay
@@ -600,10 +609,11 @@ struct CameraScreen: View {
     /// Phơi sáng: chạm để đổi 3, 8, 20 giây rồi tắt.
     private var longButton: some View {
         Button {
+            if long == 0, !Store.shared.need() { return }      // phơi sáng thuộc Pro
             long = long == 0 ? 3 : long == 3 ? 8 : long == 8 ? 20 : 0; Haptic.tick(); shooter.setLong(long > 0); shooter.setPortrait(portrait && long == 0)
             note = long == 0 ? tr("Tắt phơi sáng") : tr("Phơi sáng %ld giây, giữ chắc tay", long); fade()
         } label: {
-            named("timelapse", long == 0 ? tr("Phơi sáng") : tr("%ld giây", long), on: long > 0)
+            named("timelapse", long == 0 ? tr("Phơi sáng") : tr("%ld giây", long), on: long > 0).overlay(alignment: .topTrailing) { if ProTag.shows(true) { ProTag().offset(x: 4, y: -5) } }
         }.buttonStyle(.plain).accessibilityLabel("Phơi sáng dài").accessibilityValue(long == 0 ? tr("Tắt") : tr("%ld giây", long))
     }
     private func snap() {
@@ -616,7 +626,7 @@ struct CameraScreen: View {
             return
         }
         busy = true; let own = film && sound && shooter.canHush
-        if film { curtain += 1; Clack.shutter(sound: own, soft: speed > 4) } else { Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false } }
+        if film { curtain += 1; let soft = speed > 4 || shooter.slow; shooter.onTaken = soft ? { Clack.drop() } : nil; Clack.shutter(sound: own, soft: soft) } else { Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false } }
         shooter.shoot(flash: flash, hush: own) { u in DispatchQueue.main.async { busy = false; if let u { took(u, portrait && canDepth) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
     }
 }

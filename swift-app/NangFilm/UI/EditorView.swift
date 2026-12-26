@@ -31,7 +31,7 @@ struct EditorView: View {
         .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam, portrait in shoot = false; if let url { m.open(url, camera: cam, portrait: portrait) } } library: { shoot = false; Task { try? await Task.sleep(for: .seconds(0.55)); library = true } } }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
         .sheet(isPresented: Bindable(m).about) { AboutSheet { coached = false } }
-        .sheet(isPresented: Bindable(Store.shared).showing) { ProSheet() }      // màn hình mua Pro, mở khi tính năng cần Pro (Store.need)
+        .sheet(isPresented: Binding(get: { Store.shared.showing && !shoot }, set: { if !shoot { Store.shared.showing = $0 } })) { ProSheet() }      // màn hình mua Pro, mở khi tính năng cần Pro (Store.need)
         .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onChange(of: m.tab) { if !coached && m.hasPhoto && !m.isSample { withAnimation(.easeOut(duration: 0.25)) { coached = true } } }     // đã tự bấm vào mục khác thì khỏi che ảnh nữa
         .onChange(of: phase) { _, v in if v == .inactive { m.rest() } }

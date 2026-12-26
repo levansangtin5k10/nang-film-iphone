@@ -56,7 +56,7 @@ struct LensCell: View {
                 }
                 var shine = Path(); shine.addArc(center: mid, radius: glass * 0.86, startAngle: .degrees(205), endAngle: .degrees(275), clockwise: false)
                 c.stroke(shine, with: .color(.white.opacity(0.35)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-            }.frame(width: 45, height: 45).padding(2.5).overlay { Circle().strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
+            }.frame(width: 45, height: 45).padding(2.5).overlay { Circle().strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }.overlay(alignment: .bottom) { if ProTag.shows(Store.proLenses.contains(lens.id)) { ProTag().offset(y: 3) } }
             Text(tr(lens.name)).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
         }.frame(width: 70).contentShape(Rectangle()).accessibilityElement(children: .combine).accessibilityAddTraits(on ? .isSelected : [])
     }

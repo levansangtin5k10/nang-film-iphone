@@ -10,12 +10,12 @@ def read(p):
     raw = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', p, '-af', 'highpass=f=90,highpass=f=90', '-ac', '1', '-ar', str(R), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, 'f4')
 main, dial = read(sys.argv[1]), read(sys.argv[2])
-SHOT, WIND = (.6, .98), (.4, .75)      # chỗ bắt đầu nén và mức to nhất
+SHOT, WIND = (.5, .97), (.45, .92)      # chỗ bắt đầu nén và mức to nhất
 # tên, bản thu, từ giây, tới giây, khuếch đại, mức nén, độ dài tắt dần
-cuts = [(f'tick{i}', dial, t - .006, t + .055, 2.2, WIND, .012) for i, t in enumerate([.7175, .967, 1.750, 2.683, 3.142])]
-cuts += [(f'cog{i}', main, 1.0035 + i * .0212, 1.0035 + (i + 1) * .0212 + .004, 1.9, WIND, .004) for i in range(12)]      # mỗi nấc là ba răng bánh cóc
-cuts += [('lock', main, 1.199, 1.262, 3.6, WIND, .02), ('stroke', main, .985, 1.600, 1.9, WIND, .03), ('back', main, 1.410, 1.600, 1.9, WIND, .03)]
-cuts += [('fire', main, 2.436, 2.760, 2.0, SHOT, .05), ('open', main, 2.436, 2.575, 2.0, SHOT, .03), ('shut', main, 2.608, 2.760, 4.5, SHOT, .05)]
+cuts = [(f'tick{i}', dial, t - .006, t + .055, 3.4, WIND, .012) for i, t in enumerate([.7175, .967, 1.750, 2.683, 3.142])]
+cuts += [(f'cog{i}', main, 1.0035 + i * .0212, 1.0035 + (i + 1) * .0212 + .004, 3.0, WIND, .004) for i in range(12)]      # mỗi nấc là ba răng bánh cóc
+cuts += [('lock', main, 1.199, 1.262, 5.2, WIND, .02), ('stroke', main, .985, 1.600, 3.0, WIND, .03), ('back', main, 1.410, 1.600, 3.0, WIND, .03)]
+cuts += [('fire', main, 2.436, 2.760, 3.2, SHOT, .05), ('open', main, 2.436, 2.575, 3.2, SHOT, .03), ('shut', main, 2.608, 2.760, 6.5, SHOT, .05)]
 out, at = [], 0
 for name, x, a, b, gain, (knee, top), fade in cuts:
     s = x[int(a * R):int(b * R)] * gain
