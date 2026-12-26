@@ -110,7 +110,12 @@ jobs:
           swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/main.swift -o /tmp/render 2>&1 | grep 'error:' | head -60 || true
           test -x /tmp/render && xcrun coremlcompiler compile NangFilm/Resources/XaGan.mlpackage /tmp
       - uses: actions/cache@v4
-        with: { path: /tmp/anh, key: "${{ env.LA && format('anhmau-{0}-{1}', hashFiles(format('swift-app/Tools/{0}.json', env.BO)), github.run_id) || format('anh-{0}-mo', github.run_id) }}", restore-keys: "${{ env.LA && format('anhmau-{0}-', hashFiles(format('swift-app/Tools/{0}.json', env.BO))) || 'anh-' }}" }
+        with:
+          path: /tmp/anh
+          key: "${{ env.LA && format('anhmau-{0}-{1}', hashFiles(format('swift-app/Tools/{0}.json', env.BO)), github.run_id) || format('anh-{0}-mo', github.run_id) }}"
+          restore-keys: |      # thêm ảnh vào danh sách thì lấy lại kho ảnh gần nhất, chỉ tải phần còn thiếu
+            ${{ env.LA && format('anhmau-{0}-', hashFiles(format('swift-app/Tools/{0}.json', env.BO))) || 'anh-' }}
+            ${{ env.LA && 'anhmau-' || 'anh-' }}
       - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json
       - name: Dựng ảnh
         env: { NHANH: 1, PHONG: "${{ contains(github.event.head_commit.message, '[phong]') && '1' || '' }}", ONG: "${{ contains(github.event.head_commit.message, '[ong]') && '1' || '' }}" }
