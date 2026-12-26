@@ -188,9 +188,12 @@ jobs:
       - name: Đóng gói .ipa chưa ký
         run: |
           set -o pipefail; xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
-          xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > /tmp/ios.log 2>&1 || { grep -E 'error:|error ' /tmp/ios.log | sort -u | head -60; tail -5 /tmp/ios.log; exit 1; }
+          xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/dd CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CLANG_ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES STRIP_STYLE=all build > /tmp/ios.log 2>&1 || { grep -E 'error:|error ' /tmp/ios.log | sort -u | head -60; tail -5 /tmp/ios.log; exit 1; }
           test -d /tmp/dd/Build/Products/Release-iphoneos/NangFilm.app/XaGan.mlmodelc
           mkdir -p /tmp/ipa/Payload && cp -R /tmp/dd/Build/Products/Release-iphoneos/NangFilm.app /tmp/ipa/Payload/ && cd /tmp/ipa && zip -qry NangFilm-Swift.ipa Payload && ls -lh *.ipa
+          # bản gửi đi phải gọn (máy của Sang chỉ nhận tệp dưới 26 MB) và không mang bộ đếm của bài kiểm tra, thứ làm mọi vòng lặp chạy chậm đi
+          test $(stat -f %z NangFilm-Swift.ipa) -lt 26000000 || echo "::warning::IPA lớn quá, không chép thẳng sang máy tính được"
+          [ "$(strings /tmp/ipa/Payload/NangFilm.app/NangFilm | grep -c __llvm_profile_runtime)" = 0 ] || { echo "còn bộ đếm độ phủ"; exit 1; }
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash Tools/gui.sh ipa /tmp/ipa/NangFilm-Swift.ipa

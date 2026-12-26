@@ -509,7 +509,8 @@ final class Subject: @unchecked Sendable {
             let step: Float = lead * Subject.ramp(low - 0.3, low - 0.08, v)      // như `lead` trong cocFS
             for x in 0..<dw {
                 let i = y * dw + x, off = Subject.ramp(0.03, 0.14, away[i] / long)
-                if calm[i] - d0 - step > 0.14 { continue }      // vật đứng hẳn phía trước, đủ gần máy để tự nó đã mờ
+                // vật đứng hẳn phía trước, đủ gần máy để tự nó đã mờ: bù phần `lead` để từ ngọn tới gốc mờ như nhau, không có vết cắt ngang thân cây
+                if calm[i] - d0 > 0.14 { o[i] = min(1, d[i] + step * air * off); continue }
                 let k: Float = 0.42 * air * off; if k <= 0.01 { continue }
                 let to: Float = d0 - k * far - min(0.035, far * 0.18); if d[i] <= to { continue }
                 if scene.hasPerson && scene.maskAt((CGFloat(x) + 0.5) / CGFloat(dw), (CGFloat(y) + 0.5) / CGFloat(dh)) > 0.5 { continue }

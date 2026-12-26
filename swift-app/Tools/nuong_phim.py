@@ -40,6 +40,10 @@ T=dict(
 )
 DAM=.7   # stop
 XL=dict(rungngoc=28,hophach=26,he98=10,duongban=12,hn88=18,hanoi=16,xanh200=16,lamchieu=7,mem160=4,phoco=10,vang200=9,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
+def goi(T,f):
+    import lzma
+    D=T.copy(); D[:,1:]-=T[:,:-1]; open(f,'wb').write(lzma.compress(D.tobytes(),check=lzma.CHECK_CRC32,preset=6))
+
 def la(o,d,va):
     # sắc lá theo ảnh film thật (góc Lab 120 đến 140); lam và đỏ rất rực thì bớt, như lớp nhuộm chặn lại
     f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);W=M.sum(1)
@@ -59,13 +63,14 @@ def giu(o,K):
     Li,a,b=sang_lab(lin);hi=np.degrees(np.arctan2(b,a))%360;Ci=np.hypot(a,b)
     li=np.where(o<=.04045,o/12.92,((o+.055)/1.055)**2.4);L,a,b=sang_lab(li);h=np.degrees(np.arctan2(b,a))%360;C=np.hypot(a,b)
     dd=lambda c,w:np.exp(-(dg(hi,c)/w)**2);am=.9 if K>=8000 else 1.
-    wv=dd(90,22)*G(Ci,32,54)*am;wd=dd(32,24)*G(Ci,36,58)*am;wl=dd(130,26)*G(Ci,10,26)*am
+    wv=dd(90,22)*G(Ci,32,54)*am;wd=dd(32,24)*G(Ci,36,58)*am;wl=dd(130,26)*G(Ci,8,20)*am
     L=L-wv*.8*np.maximum(L-Li-1,0)-wd*.4*np.maximum(L-Li-4,0)      # chỗ rực mà sáng quá thì hết chỗ cho màu
     h=h+wv*.92*dg(hi+1,h);C=C+wv*np.maximum(.9*Ci*np.clip((111-L)/30,.4,1)-C,0)
     # trời xanh nhạt và hoa hồng, đỏ không được bạc thành xám
     wb=dd(258,34)*G(Ci,9,22)*G(Li,38,55);h=h+wb*.85*dg(np.clip(hi-6,225,262),h)*(1-.6*G(C,22,42));C=C+wb*np.maximum((.62 if K<8000 else .5)*Ci*np.clip((104-L)/26,.15,1)-C,0)
     C=C+wd*np.maximum(.86*Ci*np.clip((104-L)/30,.4,1)-C,0)
-    h=h+wd*.8*np.minimum(dg(hi+4,h),0);h=h+wl*.75*np.maximum(dg(123,h),0)*(C>4)
+    h=h+wd*.8*np.minimum(dg(hi+4,h),0);h=h+wl*(.85*np.maximum(dg(126,h),0)+.7*np.minimum(dg(140,h),0))*(C>4)
+    C=C+wl*np.maximum(np.minimum((.8 if K>5000 else .62)*Ci,24 if K>5000 else 17)*np.clip((104-L)/40,.2,1)-C,0)   # lá trên film thật: độ rực giữa 22, góc 126 đến 148
     a,b=C*np.cos(np.radians(h)),C*np.sin(np.radians(h));y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787)
     q=np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*M.sum(1)@np.linalg.inv(M).T
     # màu vượt khung thì bớt rực, giữ nguyên độ sáng
@@ -92,4 +97,5 @@ if __name__=='__main__':
     # ghi phim.bin (lam, lục, đỏ; đỏ chạy nhanh nhất) theo số thứ tự "ph" trong looks.json
     import json,os
     R=sys.argv[1];L=sorted((x for x in json.load(open(R+'/looks.json')) if 'ph' in x),key=lambda x:x['ph'])
-    open(R+'/phim.bin','wb').write(b''.join((mot(x['id']).transpose(2,1,0,3)*255+.5).astype(np.uint8).tobytes() for x in L))
+    # nén cho app nhẹ đi 2 MB: mỗi lớp lam chỉ ghi phần chênh so với lớp trước, rồi nén xz. Đọc lại ở Catalog.film.
+    T=np.stack([(mot(x['id']).transpose(2,1,0,3)*255+.5).astype(np.uint8) for x in L]); goi(T,R+'/phim.bin')
