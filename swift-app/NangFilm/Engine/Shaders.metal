@@ -226,7 +226,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     float4 g1 = gT.sample(lin, p), g2 = gW.sample(lin, p);
     float3 l = pow(max(q, 0.), float3(2.2)); float y0 = dot(l, L);
     if (u.headroom < 1.01) {   // vùng cháy của ảnh thường: kéo về trung tính. RAW còn dư sáng thì giữ màu thật.
-        float mo = max(min(o.r, o.g), min(max(o.r, o.g), o.b)), cl = smoothstep(.9, .995, mo) * mix(.15, 1., smoothstep(.2, .6, min(o.r, min(o.g, o.b))));     // hoa vàng rực có hai kênh gần kịch trần nhưng chưa cháy
+        float mo = max(min(o.r, o.g), min(max(o.r, o.g), o.b)), cl = smoothstep(.9, .995, mo) * mix(.15, 1., smoothstep(.6, .9, min(o.r, min(o.g, o.b))));     // hoa vàng rực có hai kênh gần kịch trần nhưng chưa cháy
         if (cl > 0.) { float ml = max(l.r, max(l.g, l.b)); l = mix(l, float3(mix(dot(l, L), ml, .65)), cl * .55); y0 = dot(l, L); }
     }
     l *= exp2(float3(.42 * u.warm + .1 * u.tint, -.24 * u.tint, -.5 * u.warm + .1 * u.tint));
@@ -248,7 +248,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             float a = (W - S0) / (1. - S0) - 1., t0 = min(1., (m - S0) / (W - S0)), nm = S0 + (1. - S0) * t0 * (1. + a) / (1. + a * t0);
             float d1 = max(0., m - .8);      // ngả trắng từ từ, đèn xanh dương đậm vẫn giữ màu
             // vàng rực thuần (hoa hướng dương, áo dài vàng): chỉ cần pha chút trắng là kênh xanh vọt lên, hoa thành màu kem
-            float lo = min(l.r, min(l.g, l.b)) / m, md = (l.r + l.g + l.b) / m - 1. - lo, gold = smoothstep(.35, .6, md) * (1. - smoothstep(.02, .14, lo)) * smoothstep(0., .2, (l.r - l.b) / m);
+            float lo = min(l.r, min(l.g, l.b)) / m, md = (l.r + l.g + l.b) / m - 1. - lo, gold = smoothstep(.35, .6, md) * (1. - smoothstep(.1, .4, lo)) * smoothstep(0., .2, (l.r - l.b) / m);
             l = mix(l * nm / m, float3(nm), .35 * d1 * d1 / (d1 + .3) / (m + .2) * smoothstep(0., .22, dot(l, L) / m) * (1. - .85 * gold));
         }
     }
@@ -283,6 +283,10 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float dk = clamp((pg - .2) / .8, 0., 1.) * (1. - smoothstep(.22, .5, dot(qa, L))) * smoothstep(-.08, -.01, qa.r - qa.b);
         float cool = max(0., (q.b - q.r) - min(0., qa.b - qa.r)) * dk * .9;
         float y0 = dot(q, L); q += float3(cool * .55, 0., -cool * .45); q += y0 - dot(q, L);
+    }
+    {   // vàng sáng nằm sát trần: hạ sáng một chút để còn chỗ cho màu, không thì bước nén dưới đây làm hoa vàng nhạt thành kem
+        float mx = max(q.r, max(q.g, q.b)), gd = smoothstep(.25, .5, (mx - q.b) / max(mx, 1e-3)) * smoothstep(0., .1, min(q.r, q.g) - q.b) * smoothstep(.6, .85, q.g / max(q.r, 1e-3)) * step(.001, amt);
+        q *= mix(1., min(1., .955 / max(mx, 1e-3)), gd);
     }
     {   // nén màu chói về trong gam, giữ nguyên sắc
         float gy = dot(q, L); float3 gk = q - gy; float hu = max(.988 - gy, .002), lw = max(gy - .014, .002);
