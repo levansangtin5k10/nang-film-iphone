@@ -14,7 +14,7 @@ T=dict(
  phoco=(S.KODAK_GOLD_200,P,.72,.40,6900,(0,0,0),.95,.98,.0),
  vang200=(S.KODAK_GOLD_200,P,.82,.34,8400,(0,0,0),1.05,.98,.0),
  cangay400=(S.KODAK_ULTRAMAX_400,P,.90,.15,6700,(0,0,0),1.02,.998,.0),
- mem160=(S.KODAK_PORTRA_160,P,.60,.95,6700,(0,0,0),.84,.998,.012),
+ mem160=(S.KODAK_PORTRA_160,P,.56,1.0,6700,(0,0,0),.84,.998,.012),
  chandung=(S.KODAK_PORTRA_400,P,.72,.34,6800,(0,0,0),.92,.998,.0),
  dem800=(S.KODAK_PORTRA_800,P,.80,.30,6500,(0,0,0),.95,.98,.0),
  amban=(S.KODAK_VERICOLOR_III,P,.80,.20,6800,(0,0,0),.95,.975,.0),
@@ -22,16 +22,16 @@ T=dict(
  xanh400=(S.FUJI_SUPERIA_XTRA_400,C,.86,.18,6100,(0,0,0),1.0,.998,.0),
  xanh200=(S.FUJI_SUPERIA_REALA,C,.78,.26,6200,(0,0,0),.95,.998,.0),
  pho=(S.AGFA_VISTA_100,P,.82,.12,6700,(0,0,0),.88,.97,.012),
- nauam=(S.KODAK_5207,V,.86,.12,10500,(0,0,0),.92,.95,.022),
- lamchieu=(S.KODAK_5219,V,.84,.18,4100,(0,0,0),.95,.96,.022),
- demngoc=(S.KODAK_5219,V,.80,.35,5500,(0,0,0),1.0,.97,.012),
- phimtruong=(S.KODAK_5213,V,.72,.35,6300,(0,0,0),.80,.95,.025),
- dienanh50=(S.KODAK_5203,V,.84,.30,6700,(0,0,0),1.0,.97,.012),
+ nauam=(S.KODAK_5207,V,.76,.16,11000,(0,0,0),.95,.985,.026),
+ lamchieu=(S.KODAK_5219,V,.76,.24,4000,(0,0,0),1.0,.985,.022),
+ demngoc=(S.KODAK_5219,V,.80,.35,5500,(0,0,0),1.0,.985,.008),
+ phimtruong=(S.KODAK_5213,V,.72,.35,6300,(0,0,0),.80,.975,.020),
+ dienanh50=(S.KODAK_5203,V,.84,.30,6700,(0,0,0),1.0,.985,.008),
  hophach=(S.KODAK_ULTRAMAX_400,P,.88,.12,9400,(0,0,0),.95,.965,.0),
  he98=(S.FUJI_NATURA_1600,C,.72,.34,7600,(0,0,0),.80,.965,.045),
- dem=(S.KODAK_5207,V,.90,.34,5900,(0,0,0),1.14,.97,.010),
+ dem=(S.KODAK_5207,V,.90,.34,5900,(0,0,0),1.14,.985,.008),
  duongban=(S.FUJI_PROVIA_100F,None,.74,-.05,6500,(0,0,0),.92,.998,.0),
- hn88=(S.KODAK_5247_II,V,.76,.36,8000,(0,0,0),.80,.945,.040),
+ hn88=(S.KODAK_5247_II,V,.68,.36,8000,(0,0,0),.86,.98,.040),
  xua=(S.KODAK_5250,V,.70,.34,13500,(0,0,0),.80,.94,.075),
  lien=(S.FUJI_INSTAX_COLOR,None,.68,.08,6300,(0,0,0),.80,.95,.035),
  nangtat=(S.KODAK_EKTAR_100,P,.92,.05,9000,(0,0,0),1.0,.97,.0),
@@ -80,6 +80,9 @@ def mot(k):
         o=film_conversion(((l2*w)@M.T).astype(np.float32),F(ne),F(pr) if pr else None,gamma_func='sRGB',exp_kelvin=6500)
     o=np.clip(np.asarray(o,float),0,1);v=(o@LW)[...,None];o=v+(o-v)*ps;o=la(o,XL.get(k,8),0 if K>=8000 else 10);d0=o[0,0]@LW;o=np.maximum(o-d0*.72*(1-o)**5,0);w=o[-1,0];wy=w@LW
     y=np.clip((o@LW)[...,None]/wy,0,1);ch=(o.max(-1)-o.min(-1))[...,None];pl=1-np.clip(ch/.3,0,1)
+    # vùng sáng của giấy in rạp và giấy ảnh hơi ngả vàng: máy scan cân lại, nên gỡ sắc ám của trục xám ở nửa sáng
+    tx=o.reshape(n,n,n,3)[range(n),range(n),range(n)];ly=tx@LW;cx=tx-ly[:,None];y0=o@LW;cs=np.stack([np.interp(y0,ly,cx[:,i]) for i in range(3)],-1);z=np.clip((y-.5)/.35,0,1);z=z*z*(3-2*z)
+    o=o-cs*z*pl*(.35 if K>=8000 and k!='nauam' else .8);w=o[-1,0];wy=w@LW
     o=o-(w-wy)*.95*y**2.2*pl;o=o*(1+(wh/wy-1)*y**1.5);o=np.maximum(o,0)
     o=giu(np.clip(o,0,1),K);o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
 if __name__=='__main__':
