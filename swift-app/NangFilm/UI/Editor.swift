@@ -251,11 +251,14 @@ final class Editor {
     private(set) var subject: Subject?
     private(set) var focusRing: CGPoint?              // vòng báo chỗ vừa chạm, theo ảnh gốc
     @ObservationIgnored private var finding: Task<Void, Never>?
+    /// Việc tính sẵn chủ thể lúc rảnh, chạy ở mức nhường máy. Ai cần kết quả ngay thì `await` nó: hệ thống sẽ đẩy nó lên chạy nhanh.
+    @ObservationIgnored private var early: Task<Void, Never>?
     private func findSubject() { if subject == nil { prepareFocus([]) } }
     /// Tách chủ thể ở luồng nền rồi báo màn hình vẽ lại. Màn hình gọi khi cần xóa phông mà chủ thể chưa sẵn sàng.
     func prepareFocus(_ pick: [Int]) {
         guard let s = source, finding == nil else { return }
         finding = Task {
+            await early?.value
             let q = await Task.detached(priority: .userInitiated) { () -> Subject in let q = s.focusSubject(); _ = q.matte(pick); return q }.value
             guard s === source else { return }     // đã mở ảnh khác, việc chờ của ảnh đó không liên quan nữa
             finding = nil; subject = q; if p.focus != nil { stage?.refresh() }
@@ -266,6 +269,7 @@ final class Editor {
         guard let s = source else { return }
         focusRing = q; Haptic.tap(); let old = p.bs
         Task {
+            await early?.value
             let r = await Task.detached(priority: .userInitiated) { () -> (Subject, [Int]?) in
                 let sub = s.focusSubject()
                 guard let i = sub.instance(at: q) else { return (sub, nil) }
@@ -330,7 +334,7 @@ final class Editor {
                 let s = try await work.value
                 guard id == loadID else { return }
                 if !sample { Self.clean(keeping: held.union([url.lastPathComponent])) }; loose = camera != nil || fresh
-                source = s; shotOf = nil; beautyTurn = -1; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
+                source = s; early = nil; shotOf = nil; beautyTurn = -1; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
                 // đặt ngay thông số của ảnh mới, để ảnh không hiện tạm theo khung cắt của ảnh trước
@@ -342,7 +346,7 @@ final class Editor {
                 if restore == nil { p = r; last = r; past = []; ahead = [] }; if tab == .blur { findSubject() }; hasPerson = s.scene.hasPerson; suggested = sample ? "" : Auto.suggest(s.scene); suits = sample ? [] : Auto.suits(s.scene); busy = nil
                 publish(); if hold { stage?.swapIn(s) } else { stage?.ready() }; Pace.open = Date().timeIntervalSince(began); persist(); makeThumbs(s, r, id)
                 // tính sẵn chủ thể và xa gần lúc rảnh, để mở Xóa phông là dùng được ngay
-                Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { await Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) }.value } }
+                Task { try? await Task.sleep(for: .seconds(1)); if id == loadID { early = Task.detached(priority: .utility) { _ = s.focusSubject().matte([]) } } }
             } catch {
                 if id == loadID { busy = nil; if peeked, let old = source { stage?.load(old); stage?.ready() }; refill(id); flash((error as? LocalizedError)?.errorDescription ?? "Không đọc được ảnh này.") }
             }
@@ -475,6 +479,7 @@ final class Editor {
         guard let s = source, busy == nil else { return }
         beautyTurn += 1; let n = beautyTurn, old = p, began = Date(); busy = "Đang chỉnh cho đẹp…"; Haptic.tap()
         Task {
+            if n == 0 { await early?.value }
             let made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
                 var r = old, found: Subject?; let big = s.scene.faces.map { Double($0.box.height) }.max() ?? 0
                 // chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người và ảnh đã xóa phông thì để nguyên.
