@@ -197,11 +197,12 @@ final class Subject: @unchecked Sendable {
     static func findSparks(_ px: [UInt8], _ w: Int, _ h: Int) -> [UInt8] {
         let n = w * h, mn = min(w, h)
         var gamma = [Float](repeating: 0, count: 256); for i in 0..<256 { gamma[i] = powf(Float(i) / 255, 2.2) }
-        var y = [Float](repeating: 0, count: n), v = y
+        var y = [Float](repeating: 0, count: n), v = y, lr = y, lg = y, lb = y
         for i in 0..<n {
             let r: Float = gamma[Int(px[i * 4])] * 0.3, g: Float = gamma[Int(px[i * 4 + 1])] * 0.59, b: Float = gamma[Int(px[i * 4 + 2])] * 0.11
-            y[i] = r + g + b; v[i] = powf(y[i], 1 / 2.2)
+            y[i] = r + g + b; v[i] = powf(y[i], 1 / 2.2); lr[i] = r / 0.3; lg[i] = g / 0.59; lb[i] = b / 0.11
         }
+        lr = Near.box(lr, w, h, 1); lg = Near.box(lg, w, h, 1); lb = Near.box(lb, w, h, 1)
         let s = Near.box(v, w, h, 1), r = max(3, Int((Float(mn) * 0.014).rounded()))
         // nền không tính các điểm sáng nhỏ hơn cỡ kẽ lá; mảng sáng rộng như tường, trời thì vẫn là nền nên không bị bù
         let open = slide(slide(s, w, h, r, false), w, h, r, true), wide = Near.box(Near.box(open, w, h, r / 2), w, h, r / 2)
@@ -211,11 +212,15 @@ final class Subject: @unchecked Sendable {
         var count = [Int](repeating: 0, count: 256); for x in s { count[max(0, min(255, Int(x * 255)))] += 1 }
         var best = 255, above = 0; while best > 1 { above += count[best]; if above * 1000 > n * 7 { break }; best -= 1 }
         let white = Float(best) / 255
-        var top = [Float](repeating: 0, count: n), lit = top
+        var top = [Float](repeating: 0, count: n), lit = top, lead = top
         for i in 0..<n {
+            lead[i] = ramp(0.45, 1, s[i] / white)
             let up: Float = s[i] - max(open[i], wide[i]); if up <= 0.03 { continue }
-            let edge: Float = 1 - 0.9 * ramp(0.6, 0.85, beside[i] / (s[i] + 0.01)), lead: Float = powf(ramp(0.45, 1, s[i] / white), 2.2)
-            top[i] = ramp(0.03, 0.22, up) * ramp(0.35, 0.8, s[i]) * edge * lead
+            let edge: Float = 1 - 0.9 * ramp(0.6, 0.85, beside[i] / (s[i] + 0.01))
+            // cánh hoa, vải hồng tím sáng màu không phải là ánh sáng lọt qua kẽ lá
+            let red: Float = (lr[i] + lb[i]) / 2 - lg[i], most: Float = max(lr[i], lg[i], lb[i]) + 0.02, petal: Float = 1 - 0.9 * ramp(0.02, 0.12, red / most)
+            let bright: Float = ramp(0.03, 0.22, up) * ramp(0.42, 0.85, s[i]), kind: Float = edge * petal
+            top[i] = bright * kind * powf(lead[i], 1.6)
         }
         // ưu tiên phần đỉnh của mỗi điểm sáng: nguồn sáng càng nhỏ thì đĩa nở ra mép càng gọn
         let crest = slide(s, w, h, max(2, Int((Float(max(w, h)) * 0.005).rounded())), true), soft = slide(s, w, h, 1, true)
@@ -234,17 +239,19 @@ final class Subject: @unchecked Sendable {
             }
             top[i] *= 1 - 0.9 * ramp(0.25, 0.6, run)
         }
-        // chỗ dày đặc chỉ giữ điểm sáng nhất trong mỗi khoảng để từng đốm còn tách nhau, và mỗi đốm bù ít đi để không cháy trắng
+        // chỗ dày đặc thì điểm yếu nhường bớt cho điểm mạnh, nhưng vẫn để đốm chồng lên nhau thành cụm như trên film
         let R = max(3, mn / 20), full = Near.box(Near.box(top, w, h, R), w, h, R), rival = slide(s, w, h, max(2, Int(Float(mn) * 0.016)), true)
-        for i in 0..<n where top[i] > 0 { let d: Float = ramp(0.015, 0.05, full[i]); top[i] *= 1 - d + d * ramp(0.4, 1, 1 - (rival[i] - s[i]) / 0.12); lit[i] = top[i] * y[i] }
-        let dense = Near.box(Near.box(lit, w, h, R), w, h, R), base = Near.box(Near.box(y, w, h, R), w, h, R)
+        for i in 0..<n where top[i] > 0 { let d: Float = 0.5 * ramp(0.015, 0.05, full[i]); top[i] *= 1 - d + d * ramp(0.4, 1, 1 - (rival[i] - s[i]) / 0.12); lit[i] = top[i] * y[i] }
+        // độ sáng mà đĩa sẽ có sau khi nở: không vượt mức ánh sáng thật ở chỗ đó, nguồn yếu thì đĩa mờ, nên mỗi đốm mạnh nhẹ khác nhau
+        let q = max(2, Int((Float(mn) * 0.0105).rounded())), disc = Near.box(Near.box(lit, w, h, q / 2), w, h, q - q / 2), base = Near.box(Near.box(y, w, h, R), w, h, R), own = slide(lead, w, h, q, true)
         return (0..<n).map { (i: Int) -> UInt8 in
             if top[i] <= 0 { return 0 }
-            let share: Float = dense[i] / (base[i] + 0.02), k: Float = min(1, 0.5 / (200 * share + 1e-4))
+            let around: Float = base[i], rank: Float = 0.25 + 0.75 * own[i] * own[i], room: Float = max(0.1, min(1, 1.2 - 1.2 * around))
+            let most: Float = (0.12 + 3 * around) * rank * room, cap: Float = max(0.001, min(0.9, most)), over: Float = max(0, disc[i]) * 450 / cap
+            let k: Float = powf(1 + powf(over, 1.5), -0.6667)
             return UInt8(max(0, min(255, (top[i] * k).squareRoot() * 255)))      // lưu căn bậc hai để giữ được các mức rất nhỏ
         }
     }
-    /// Giá trị lớn nhất hoặc nhỏ nhất trong ô vuông bán kính `r`.
     private static func slide(_ a: [Float], _ w: Int, _ h: Int, _ r: Int, _ most: Bool) -> [Float] {
         var o = a; let k = 2 * r + 1, sign: Float = most ? 1 : -1
         func line(_ count: Int, _ start: Int, _ step: Int, _ f: inout [Float], _ g: inout [Float], _ o: inout [Float]) {
