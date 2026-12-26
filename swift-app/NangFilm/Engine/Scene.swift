@@ -358,13 +358,16 @@ enum Auto {
         let swap: [String: (look: String, amt: Float)] = ["hanoi": ("chandung", 0.9), "phoco": ("nauam", 0.85), "nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("nauam", 0.85), "mem160": ("nauam", 0.85), "duongban": ("hn88", 0.9), "lamchieu": ("hn88", 0.9), "xanh400": ("hn88", 0.9), "ngay200": ("xua", 0.9)]
         // không màu nào được lặp lại, để lần bấm nào cũng ra kiểu khác
         var used = Set(L.map(\.look).filter { swap[$0] == nil })
-        return L.map { r in
+        var out: [(look: String, amt: Float, neg: Float)] = L.map { r in
             guard let q = swap[r.look] else { return r }
             let spare: [(look: String, amt: Float)] = [q, ("nauam", 0.85), ("hn88", 0.9), ("chandung", 0.9), ("vang200", 0.75)]
             let pick = spare.first { !used.contains($0.look) } ?? q
             used.insert(pick.look)
             return (look: pick.look, amt: pick.amt, neg: r.neg)
         }
+        // màu nâu trầm làm da rất sẫm hơi xám: để ở lần bấm thứ ba, lần đầu dùng màu ấm hơn
+        if out.count > 2, out[0].look == "hn88" { out.swapAt(0, 2) }
+        return out
     }
 
     /// Các màu film hợp với ảnh này, hợp nhất đứng đầu.
