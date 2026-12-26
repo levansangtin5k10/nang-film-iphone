@@ -289,6 +289,14 @@
 "Còn %ld tấm" = "%ld shots left";
 "Hết cuộn, đã lắp cuộn mới" = "Roll finished, new roll loaded";
 "Gạt hoặc chạm cần để lên phim" = "Pull or tap the lever to wind";
+"Chỗ tối của tấm này sẽ hiện rõ tấm sau, nên chụp ngược sáng rất hợp." = "The next photo shows through the dark areas, so backlit shapes work well.";
+"Chụp nửa thứ hai" = "Shoot the second half";
+"Chụp tấm thứ hai" = "Take the second photo";
+"Chụp xong app tự ghép hai nửa thành một ảnh." = "The two halves are then joined into one photo.";
+"Hai ảnh dọc sẽ nằm cạnh nhau trên một tấm." = "Two tall photos will sit side by side in one frame.";
+"Tấm đầu đang hiện mờ để bạn canh. Chụp xong app tự ghép." = "The first photo shows faintly so you can line up. They then merge by themselves.";
+"Hai cảnh đè lên nhau" = "Two scenes on top of each other";
+"Hai ảnh dọc nằm cạnh nhau" = "Two tall photos side by side";
 "Thử tiếng máy" = "Test camera sound";
 "Đang phát tiếng máy. Âm lượng %ld%%, ra %@" = "Playing camera sound. Volume %ld%%, through %@";
 "Bộ phát tiếng lỗi, đang dùng tiếng hệ thống. Âm lượng %ld%%, ra %@" = "Sound player failed, using system sound. Volume %ld%%, through %@";
@@ -339,7 +347,6 @@
 "Chụp chồng" = "Double";
 "Chụp tấm thứ nhất" = "Take the first shot";
 "Đã bỏ tấm thứ nhất, chụp lại" = "First shot discarded, take it again";
-"Giờ chụp tấm thứ hai đè lên" = "Now take the second shot on top";
 "Đang ghép hai tấm…" = "Combining both shots…";
 "Chưa ghép được, chụp lại tấm thứ hai nhé" = "Couldn't combine them. Take the second shot again.";
 "Hai ảnh trên một tấm" = "Two shots, one frame";
@@ -352,7 +359,6 @@
 "Chụp từng ảnh như thường" = "Back to single shots";
 "Giờ chụp tấm thứ hai" = "Now take the second shot";
 "Chụp nửa thứ nhất" = "Take the first half";
-"Giờ chụp nửa thứ hai" = "Now take the second half";
 "Tờ in thử" = "Contact sheet";
 "Tờ in thử, nhiều ảnh trên một tờ" = "Contact sheet from many photos";
 "Đang mở ảnh, còn %ld" = "Opening photos, %ld left";
