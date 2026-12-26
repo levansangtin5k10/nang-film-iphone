@@ -39,7 +39,7 @@ T=dict(
  chieu=(S.KODAK_ULTRAMAX_400,P,.80,.24,8600,(0,0,0),.95,.975,.0),
 )
 DAM=.7   # stop
-XL=dict(rungngoc=20,he98=10,duongban=12,hn88=10,hanoi=16,xanh200=16,lamchieu=7,mem160=4,phoco=10,vang200=9,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
+XL=dict(rungngoc=20,hophach=22,he98=10,duongban=12,hn88=18,hanoi=16,xanh200=16,lamchieu=7,mem160=4,phoco=10,vang200=9,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
 def la(o,d,va):
     # sắc lá theo ảnh film thật (góc Lab 120 đến 140); lam và đỏ rất rực thì bớt, như lớp nhuộm chặn lại
     f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);W=M.sum(1)
