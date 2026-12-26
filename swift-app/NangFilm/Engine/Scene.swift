@@ -396,8 +396,8 @@ enum Auto {
         if !y.isEmpty { let range = (y[y.count * 97 / 100] - y[y.count * 3 / 100]) / 255; if range < 0.62 { p.dh = Float(min(0.3, (0.62 - range) * 0.9)) } }     // ảnh bệt, có sương thì làm trong
         // nắng ngược hắt vào ống kính: cả chỗ tối nhất cũng xám. Gỡ lớp màn đó để mặt và tóc có lại chiều sâu.
         if !y.isEmpty && m != .night { let veil = max(0, min(1, (y[y.count / 50] / 255 - 0.17) / 0.12)); p.dh = max(p.dh, Float(0.7 * veil)) }
-        // hai tông: vùng sáng ngả vàng nắng, vùng tối ngả nâu. Ảnh vốn đã rực thì không thêm, film xanh lam cũng không vì nâu chồng lên xanh thành tím. Sớm Hà Nội và Nắng Phố Cổ cần trắng sạch, đen sâu.
-        let tone = r.look == "lamchieu" || r.look == "bac" || r.look == "hanoi" || r.look == "phoco" || r.look == "vang200" || r.look == "xanh400" || r.look == "ngay200" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.3 * tone     // vùng sáng chỉ ấm nhẹ: mây và tường trắng trong ảnh film thật không ngả vàng
+        // hai tông: vùng sáng ngả vàng nắng, vùng tối ngả nâu. Ảnh vốn đã rực thì không thêm, màu dựng từ số liệu film cũng không vì đã có sẵn sắc của film.
+        let measured = Catalog.look(r.look).ph != nil, tone = measured || r.look == "bac" || r.look == "ngay200" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.3 * tone     // vùng sáng chỉ ấm nhẹ: mây và tường trắng trong ảnh film thật không ngả vàng
         p.pw = r.look == "hanoi" || r.look == "phoco" || r.look == "vang200" ? 0.97 : r.look == "ngay200" ? 0.94 : m == .night ? 0.95 : m == .golden || m == .sky ? 0.97 : 0.985
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0
         if s.hasPerson && big > 0.05 { p.smooth = big > 0.12 ? 0.32 : 0.22; p.bright = 0.08; p.rosy = 0.1; p.even = 0.22 } else { p.smooth = 0; p.bright = 0; p.rosy = 0; p.even = 0 }
