@@ -1,7 +1,7 @@
 # Danh sách ảnh cho nhánh màu film: ảnh gốc, bốn kiểu Tự động, và 10 máy ảnh (viec_mau.py <ảnh> <kết quả>).
 import json, os, sys
 a, o = sys.argv[1:3]
-SOI = ['phoco', 'hanoi']     # màu film vừa sửa, cần xem ảnh dựng thật
+SOI = ['hethan', 'hethanluc', 'hanoi']     # màu film vừa sửa, cần xem ảnh dựng thật
 MAY = ['nang', 'dung', 'ky', 'he98', 'dem', 'bac', 'ccd', 'hn88', 'xua', 'rap']
 VIEN = ['caphe0', 'phongay1', 'quanden0', 'nguoiviet0', 'pho1']     # xem khung "Viền phim"
 goc = dict(amt=0, neg=0, ana=0, shp=0, depth=0, grain=0, vig=0, hal=0, dust=0, lks=0, date=False)
