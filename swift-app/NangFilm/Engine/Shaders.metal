@@ -584,23 +584,13 @@ fragment float4 focusFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], 
     }
     float on = smoothstep(.35, 1.6, k.r * u.R);
     float3 r = max(o + (1. - a) * on * (B - near), 0.);
-    if (a > .02) {            // mép chủ thể chụp bằng film không sắc như dao cắt: ánh sáng phông lấn nhẹ vào một dải rất mảnh. Sợi tóc mảnh thì để yên.
-        float2 z = float2(u.zx, u.zy), in2 = float2(0.); float mean = 0., wide = 0., rad = max(1., .0026 * min(z.x, z.y));
+    if (a > .85) {            // mép chủ thể chụp bằng film không sắc như dao cắt: ánh sáng phông lấn nhẹ vào một dải rất mảnh. Sợi tóc mảnh thì để yên.
+        float2 z = float2(u.zx, u.zy); float mean = 0., wide = 0.;
         for (int i = 0; i < 12; i++) {
-            float2 g = gold(float(i) + .5, 0.) * sqrt((float(i) + .5) / 12.);
-            float4 q = coc.sample(lin, in.uv + g * rad / z); mean += q.g / 12.; in2 += g * q.g; wide = max(wide, q.r * (1. - q.g));
+            float4 q = coc.sample(lin, in.uv + gold(float(i) + .5, 0.) * sqrt((float(i) + .5) / 12.) * max(1., .0026 * min(z.x, z.y)) / z); mean += q.g / 12.; wide = max(wide, q.r * (1. - q.g));
         }
-        float far = smoothstep(1.5, 6., wide * u.R), w = .8 * (1. - mean) * smoothstep(.4, .6, mean) * smoothstep(.85, 1., a);
-        // mặt nạ lem ra ngoài vài điểm ảnh thì điểm đó mang màu phông cũ, thành vệt sẫm quanh tóc: điểm nào giống phông bên ngoài hơn chủ thể bên trong thì trả về phông
-        if (mean < .97 && length(in2) > .02) {
-            float2 dir = normalize(in2) * rad * 2.4 / z; float3 fg = t.sample(lin, in.uv + dir).rgb, bg = t.sample(lin, in.uv - dir).rgb, v = fg - bg;
-            float2 p = rad * .5 / z;      // lấy trung bình vài điểm cho mép chuyển êm, không răng cưa
-            float3 m = (o + t.sample(lin, in.uv + float2(p.x, 0.)).rgb + t.sample(lin, in.uv - float2(p.x, 0.)).rgb + t.sample(lin, in.uv + float2(0., p.y)).rgb + t.sample(lin, in.uv - float2(0., p.y)).rgb) / 5.;
-            float vv = dot(v, v), like = saturate(dot(m - bg, v) / max(vv, 1e-4));
-            float edge = smoothstep(.02, .2, mean) * (1. - smoothstep(.6, .95, mean)) * smoothstep(.02, .12, length(in2)) * smoothstep(.02, .1, a);
-            w = max(w, (1. - smoothstep(0., .8, like)) * smoothstep(.01, .08, vv) * edge);
-        }
-        r = mix(r, B, w * far);
+        float w = .8 * (1. - mean) * smoothstep(.4, .6, mean) * smoothstep(.85, 1., a) * smoothstep(1.5, 6., wide * u.R);
+        r = mix(r, B, w);
     }
     if (u.front > .02) {      // vật phía trước mờ mềm, viền nhòe chồm lên cả chủ thể
         float4 f = front.sample(lin, in.uv);
