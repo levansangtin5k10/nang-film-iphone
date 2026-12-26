@@ -24,6 +24,28 @@ import QuartzCore
         go("nghieng") { $0.ang = $1 - 0.5 }
         go("keo khung") { $0.cz = 1.5; $0.cx = $1 * 0.2 }
         go("xoa phong") { $0.bo = 0.3 + $1 * 0.6 }
+        // lật qua từng máy ảnh như vuốt ngang, trong lúc máy còn đang vẽ các ô màu nhỏ của ảnh vừa mở
+        func flips(_ n: String) {
+            let a = Renderer(), b = Renderer(); a.live = true; b.live = true; var t: [Double] = []
+            if let cb = GPU.shared.queue.makeCommandBuffer() { _ = a.encode(cb, s, base, maxSide: 1500, into: nil, keepBases: 3); cb.commit(); cb.waitUntilCompleted() }
+            for _ in 0..<2 { for c in Catalog.cams {
+                var q = base; q.use(camera: c); guard let cb = GPU.shared.queue.makeCommandBuffer() else { return }
+                let x = CACurrentMediaTime(); b.rough = true; b.borrow(a); _ = b.encode(cb, s, q, maxSide: 1500, into: nil); t.append((CACurrentMediaTime() - x) * 1000); cb.commit(); cb.waitUntilCompleted()
+            } }
+            t.sort(); print("NF_BENCH", n, String(format: "giua %.1f  cham nhat %.1f ms", t[t.count / 2], t.last!))
+        }
+        flips("lat may")
+        // nhấc tay sau khi kéo: khung hình đủ nét đầu tiên
+        func release(_ n: String, _ f: (inout Params, Float) -> Void) {
+            let r = Renderer(); r.live = true; var t: [Double] = [], layer: Layer?
+            for i in 0..<12 { for up in [false, true] {
+                var q = base; f(&q, Float(i) / 12); guard let cb = GPU.shared.queue.makeCommandBuffer() else { return }
+                r.rough = !up; let x = CACurrentMediaTime(); layer = r.encode(cb, s, q, maxSide: 1500, into: layer, keepBases: 3); if up { t.append((CACurrentMediaTime() - x) * 1000) }; cb.commit(); cb.waitUntilCompleted()
+            } }
+            let u = t.dropFirst(2).sorted(); print("NF_BENCH", n, String(format: "giua %.1f  cham nhat %.1f ms", u[u.count / 2], u.last!))
+        }
+        release("tha tay bui") { $0.dust = 0.2 + $1 * 0.8 }
+        release("tha tay xoa phong") { $0.bo = 0.3 + $1 * 0.6 }
         print("NF_BENCH xong")
     }
 }
