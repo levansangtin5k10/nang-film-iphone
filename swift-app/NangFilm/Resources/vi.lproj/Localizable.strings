@@ -289,6 +289,14 @@
 "Còn %ld tấm" = "Còn %ld tấm";
 "Hết cuộn, đã lắp cuộn mới" = "Hết cuộn, đã lắp cuộn mới";
 "Gạt hoặc chạm cần để lên phim" = "Gạt hoặc chạm cần để lên phim";
+"Chỗ tối của tấm này sẽ hiện rõ tấm sau, nên chụp ngược sáng rất hợp." = "Chỗ tối của tấm này sẽ hiện rõ tấm sau, nên chụp ngược sáng rất hợp.";
+"Chụp nửa thứ hai" = "Chụp nửa thứ hai";
+"Chụp tấm thứ hai" = "Chụp tấm thứ hai";
+"Chụp xong app tự ghép hai nửa thành một ảnh." = "Chụp xong app tự ghép hai nửa thành một ảnh.";
+"Hai ảnh dọc sẽ nằm cạnh nhau trên một tấm." = "Hai ảnh dọc sẽ nằm cạnh nhau trên một tấm.";
+"Tấm đầu đang hiện mờ để bạn canh. Chụp xong app tự ghép." = "Tấm đầu đang hiện mờ để bạn canh. Chụp xong app tự ghép.";
+"Hai cảnh đè lên nhau" = "Hai cảnh đè lên nhau";
+"Hai ảnh dọc nằm cạnh nhau" = "Hai ảnh dọc nằm cạnh nhau";
 "Thử tiếng máy" = "Thử tiếng máy";
 "Đang phát tiếng máy. Âm lượng %ld%%, ra %@" = "Đang phát tiếng máy. Âm lượng %ld%%, ra %@";
 "Bộ phát tiếng lỗi, đang dùng tiếng hệ thống. Âm lượng %ld%%, ra %@" = "Bộ phát tiếng lỗi, đang dùng tiếng hệ thống. Âm lượng %ld%%, ra %@";
@@ -339,7 +347,6 @@
 "Chụp chồng" = "Chụp chồng";
 "Chụp tấm thứ nhất" = "Chụp tấm thứ nhất";
 "Đã bỏ tấm thứ nhất, chụp lại" = "Đã bỏ tấm thứ nhất, chụp lại";
-"Giờ chụp tấm thứ hai đè lên" = "Giờ chụp tấm thứ hai đè lên";
 "Đang ghép hai tấm…" = "Đang ghép hai tấm…";
 "Chưa ghép được, chụp lại tấm thứ hai nhé" = "Chưa ghép được, chụp lại tấm thứ hai nhé";
 "Hai ảnh trên một tấm" = "Hai ảnh trên một tấm";
@@ -352,7 +359,6 @@
 "Chụp từng ảnh như thường" = "Chụp từng ảnh như thường";
 "Giờ chụp tấm thứ hai" = "Giờ chụp tấm thứ hai";
 "Chụp nửa thứ nhất" = "Chụp nửa thứ nhất";
-"Giờ chụp nửa thứ hai" = "Giờ chụp nửa thứ hai";
 "Tờ in thử" = "Tờ in thử";
 "Tờ in thử, nhiều ảnh trên một tờ" = "Tờ in thử, nhiều ảnh trên một tờ";
 "Đang mở ảnh, còn %ld" = "Đang mở ảnh, còn %ld";

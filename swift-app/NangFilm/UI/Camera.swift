@@ -436,7 +436,9 @@ struct CameraScreen: View {
                 if !film && stops.count > 1 && exposed == nil { zoomBar.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10) }
                 if !film || twice { twiceButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(film ? 20 : 10).opacity(exposed == nil ? 1 : 0) }
                 if pair == .half { halves.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(film ? 20 : 10).padding(.top, 54).allowsHitTesting(false) }
-                if film { FocusScreen(sharp: sharp); Curtain(run: curtain) } else {
+                if film { FocusScreen(sharp: sharp); Curtain(run: curtain) }
+                if twice && left == 0 && exposed == nil && !busy { steps.frame(maxHeight: .infinity, alignment: .bottom).padding(.horizontal, 16).padding(.bottom, film ? 24 : 84).allowsHitTesting(false).transition(.opacity) }
+                if !film {
                 longButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(.leading, 10).padding(.bottom, 10).opacity(exposed == nil ? 1 : 0)
                 burstButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(.trailing, 10).padding(.bottom, 10).opacity(exposed == nil ? 1 : 0)
                 filmButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(.trailing, 10).padding(.top, 10).opacity(exposed == nil ? 1 : 0)
@@ -617,14 +619,29 @@ struct CameraScreen: View {
     }
     @ViewBuilder private var pairItems: some View {
         if first != nil { Button(role: .destructive) { Haptic.tick(); drop1(); note = tr("Đã bỏ tấm thứ nhất, chụp lại"); fade(1.2) } label: { Label("Chụp lại tấm thứ nhất", systemImage: "arrow.uturn.backward") } }
-        Button { setPair(.over) } label: { Label("Chụp chồng", systemImage: "square.on.square") }
-        Button { setPair(.half) } label: { Label("Nửa khung", systemImage: "rectangle.split.2x1") }
+        Button { setPair(.over) } label: { Text("Chụp chồng"); Text("Hai cảnh đè lên nhau"); Image(systemName: "square.on.square") }
+        Button { setPair(.half) } label: { Text("Nửa khung"); Text("Hai ảnh dọc nằm cạnh nhau"); Image(systemName: "rectangle.split.2x1") }
         if twice { Button { setPair(.off) } label: { Label("Tắt, chụp từng ảnh", systemImage: "xmark") } }
     }
     private var twiceButton: some View {
         let n = first == nil ? 1 : 2, s = pair == .off ? tr("Hai ảnh") : pair == .over ? tr("Chồng %ld/2", n) : tr("Nửa %ld/2", n)
         return Menu { pairItems } label: { named(pair == .half ? "rectangle.split.2x1" : "square.on.square", s, on: twice) }
             .buttonStyle(.plain).disabled(busy).accessibilityLabel("Hai ảnh trên một tấm").accessibilityValue(twice ? s : tr("Tắt"))
+    }
+    /// Chỉ từng bước lúc chụp hai ảnh trên một tấm: đang ở tấm mấy, giờ làm gì.
+    private var steps: some View {
+        let second = first != nil, over = pair == .over
+        let say = second ? (over ? "Chụp tấm thứ hai" : "Chụp nửa thứ hai") : (over ? "Chụp tấm thứ nhất" : "Chụp nửa thứ nhất")
+        let hint = film && !wound ? "Gạt hoặc chạm cần để lên phim" : second ? (over ? "Tấm đầu đang hiện mờ để bạn canh. Chụp xong app tự ghép." : "Chụp xong app tự ghép hai nửa thành một ảnh.")
+            : over ? "Chỗ tối của tấm này sẽ hiện rõ tấm sau, nên chụp ngược sáng rất hợp." : "Hai ảnh dọc sẽ nằm cạnh nhau trên một tấm."
+        return HStack(spacing: 11) {
+            HStack(spacing: 4) { ForEach(0..<2, id: \.self) { i in Text("\(i + 1)").font(.system(size: 13, weight: .bold)).foregroundStyle(i == (second ? 1 : 0) ? Chrome.ink : Theme.ink.opacity(0.7)).frame(width: 23, height: 23).background(i == (second ? 1 : 0) ? Theme.sun : .white.opacity(0.16), in: Circle()) } }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(tr(say)).font(.system(size: 15, weight: .semibold))
+                Text(tr(hint)).font(.system(size: 13)).foregroundStyle(Theme.ink.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+            }
+        }.padding(.horizontal, 13).padding(.vertical, 9).background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 14)).frame(maxWidth: 340)
+            .animation(.easeOut(duration: 0.2), value: second).accessibilityElement(children: .combine)
     }
     /// Hình nhỏ của tấm nửa khung: nửa nào đã chụp, nửa nào đang chờ.
     private var halves: some View {
@@ -635,7 +652,7 @@ struct CameraScreen: View {
     }
     private func setPair(_ p: Pair) {
         key(); if p != pair { drop1() }; pair = p
-        note = tr(p == .off ? "Chụp từng ảnh như thường" : first != nil ? "Giờ chụp tấm thứ hai" : p == .over ? "Chụp tấm thứ nhất" : "Chụp nửa thứ nhất"); fade(1.2)
+        if p == .off { note = tr("Chụp từng ảnh như thường"); fade(1.2) } else { note = nil }
     }
     private func drop1() { if let f = first { try? FileManager.default.removeItem(at: f.url) }; first = nil; seen = nil; shooter.setUnder(nil) }
     /// Một lần phơi đã xong. Đang chụp chồng thì giữ tấm đầu lại, có tấm thứ hai mới ghép thành ảnh.
@@ -646,7 +663,7 @@ struct CameraScreen: View {
             let t = FileManager.default.temporaryDirectory.appendingPathComponent("chong-dau.\(u.pathExtension)"); try? FileManager.default.removeItem(at: t)
             guard (try? FileManager.default.moveItem(at: u, to: t)) != nil else { note = tr("Chưa chụp được, thử lại nhé"); fade(); return }
             let s = Twice.Shot(url: t, turn: turn); first = s
-            if pair == .over { early = false; shooter.setUnder(s); note = tr("Giờ chụp tấm thứ hai đè lên"); fade(2.2); return }
+            if pair == .over { early = false; shooter.setUnder(s); return }
             Task { seen = await Task.detached { () -> UIImage? in
                 let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 260]
                 guard let q = CGImageSourceCreateWithURL(t as CFURL, nil), let g = CGImageSourceCreateThumbnailAtIndex(q, 0, o as CFDictionary) else { return nil }
@@ -654,7 +671,7 @@ struct CameraScreen: View {
             }.value }
             // máy nửa khung thật phải lên phim giữa hai nửa
             if film { used() }
-            note = tr("Giờ chụp nửa thứ hai"); fade(2.2); return
+            return
         }
         busy = true; note = tr("Đang ghép hai tấm…"); let half = pair == .half
         Task {
