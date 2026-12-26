@@ -475,7 +475,10 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around)));
     if (u.foam > 0.) {      // kẽ lá, giọt nắng: lòng đốm ngả kem như trên film
         float g = sparks.sample(lin, aff(in.uv, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; float3 c = pow(o, float3(2.2));
-        l += u.foam * g * g * mix(c, dot(c, L) * float3(1.14, 1., .66), .75 * (1. - saturate(u.night)));
+        // sát mặt nét đĩa còn nhỏ: bù ít theo diện tích đĩa, không thì thành chấm trắng gắt ngay quanh chủ thể
+        float x = coc.sample(lin, in.uv).r * u.R / (mn * .0125), grow = x < 1. ? x * x : min(x, 3.);
+        float y = dot(c, L); float3 cream = mix(float3(1.26, 1., .42), float3(1.12, 1., .72), smoothstep(.55, .95, pow(y, .4545)));      // đốm yếu ngả vàng, đốm mạnh gần trắng
+        l += u.foam * grow * g * g * mix(c, y * cream, .8 * (1. - saturate(u.night)));
     }
     // Ảnh đêm: đèn cháy trắng thật ra sáng gấp nhiều lần mức máy ghi được. Trả lại phần đó thì đốm to vẫn trong và sáng, không xỉn thành xám.
     float clip = smoothstep(.9, 1., max(o.r, max(o.g, o.b)));
@@ -578,6 +581,14 @@ fragment float4 focusFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], 
     }
     float on = smoothstep(.35, 1.6, k.r * u.R);
     float3 r = max(o + (1. - a) * on * (B - near), 0.);
+    if (a > .85) {            // mép chủ thể chụp bằng film không sắc như dao cắt: ánh sáng phông lấn nhẹ vào một dải rất mảnh. Sợi tóc mảnh thì để yên.
+        float2 z = float2(u.zx, u.zy); float mean = 0., wide = 0.;
+        for (int i = 0; i < 12; i++) {
+            float4 q = coc.sample(lin, in.uv + gold(float(i) + .5, 0.) * sqrt((float(i) + .5) / 12.) * max(1., .0026 * min(z.x, z.y)) / z); mean += q.g / 12.; wide = max(wide, q.r * (1. - q.g));
+        }
+        float w = .8 * (1. - mean) * smoothstep(.4, .6, mean) * smoothstep(.85, 1., a) * smoothstep(1.5, 6., wide * u.R);
+        r = mix(r, B, w);
+    }
     if (u.front > .02) {      // vật phía trước mờ mềm, viền nhòe chồm lên cả chủ thể
         float4 f = front.sample(lin, in.uv);
         if (f.a > .003) r = mix(r, pow(max(f.rgb / f.a, 0.), float3(1. / 2.2)), smoothstep(0., 1., min(f.a, 1.)));
