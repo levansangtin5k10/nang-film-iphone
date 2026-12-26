@@ -407,8 +407,11 @@ constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear
 
 /// Vòng mờ của ống kính tỉ lệ thẳng với độ lệch độ gần. Phông xa nhất luôn mờ đủ, dù chủ thể đứng gần hay xa.
 static float lensCoc(float d0, float d, float lead, float far) {
-    float e = d0 - d, k = e > 0. ? (e - min(.035, far * .18)) / far : (-e - .06 - lead) / .75;
-    return clamp(k, 0., 1.);
+    float e = d0 - d;
+    if (e <= 0.) return clamp((-e - .06 - lead) / .5, 0., 1.);
+    // sau chủ thể: lớp giữa mờ vừa, lớp xa nhất mới mờ hết cỡ, nên phông còn thấy nhiều lớp chứ không bệt thành một mảng
+    float x = (e - min(.035, far * .18)) / far, most = max(1., d0 / far - .18);
+    return x < .6 ? max(x, 0.) : min(1., .6 + .4 * pow((x - .6) / (most - .6), .6));
 }
 /// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, tính từ màu theo hệ số của Matting
 fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
@@ -521,7 +524,7 @@ fragment float4 frontFillFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)
 }
 
 // Vẽ từng ngọn đèn theo hình của ống kính
-struct BulbOut { float4 pos [[position]]; float2 uv, at, eye; float3 c; float edge, rim, core, k; };
+struct BulbOut { float4 pos [[position]]; float2 uv, at, eye; float3 c; float edge, rim, core, k, line; };
 vertex BulbOut bulbVS(uint v [[vertex_id]], uint n [[instance_id]], constant FocusU &u [[buffer(0)]], constant float2 *O [[buffer(1)]], constant float4 *B [[buffer(2)]], texture2d<float> coc [[texture(0)]]) {
     float2 z = float2(u.zx, u.zy), at = B[n * 2].xy; float4 q = coc.sample(lin, at, level(0.)); float R = q.r * u.R;
     float show = smoothstep(3., 9., R) * (1. - smoothstep(.1, .4, q.g)) * step(-.1, min(at.x, at.y)) * step(max(at.x, at.y), 1.1);
@@ -529,12 +532,12 @@ vertex BulbOut bulbVS(uint v [[vertex_id]], uint n [[instance_id]], constant Foc
     float2 p = c == 0 ? float2(0.) : O[(i + c - 1) % 90] * 1.04;
     o.at = p; o.eye = (at - .5) * z / length(z) * u.eye * 1.6; o.eye *= min(1., 1.05 / max(length(o.eye), 1e-3));
     o.uv = at + p * R * (show > 0. ? 1. : 0.) / z; o.pos = float4(o.uv.x * 2. - 1., 1. - o.uv.y * 2., 0., 1.);
-    o.c = B[n * 2 + 1].rgb * show; o.rim = B[n * 2].z; o.core = B[n * 2].w; o.k = q.r; return o;
+    o.c = B[n * 2 + 1].rgb * show; o.rim = B[n * 2].z; o.core = B[n * 2].w; o.k = q.r; o.line = B[n * 2 + 1].w; return o;
 }
 fragment float4 bulbFS(BulbOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> coc [[texture(0)]]) {
     float e = in.edge * 1.04; if (u.eye > .01) e = max(e, length(in.at + in.eye) / 1.08);      // ra góc ảnh đốm bị ống kính cắt thành mắt mèo
-    float w = max(fwidth(in.edge), 1e-4), g = max(.03, w * .7);
-    float3 x = e * float3(1.012, 1., .988), y = (x - .955) / g;                                  // viền ngả màu rất nhẹ như thấu kính thật
+    float w = max(fwidth(in.edge), 1e-4), g = max(in.line, w * .7);
+    float3 x = e * float3(1.012, 1., .988), y = (x - 1. + 1.5 * g) / g;                                  // viền ngả màu rất nhẹ như thấu kính thật
     float3 a = (in.core * (.8 + .35 * e * e) + in.rim * exp(-y * y)) * (1. - smoothstep(float3(1. - w), float3(1. + w), x));
     return float4(in.c * a * smoothstep(.1, .6, coc.sample(lin, in.uv).r / max(in.k, 1e-3)), 0.);
 }

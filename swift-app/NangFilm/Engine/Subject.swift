@@ -20,6 +20,7 @@ final class Subject: @unchecked Sendable {
     /// Những ngọn đèn và điểm lóe trong ảnh, theo ảnh gốc, để ống kính vẽ thành đốm có hình.
     struct Bulb { var x, y: Float, color: SIMD3<Float>, power: Float }
     private(set) var bulbs: [Bulb] = []
+    private(set) var glints: [Bulb] = []      // điểm bắt sáng nhỏ, chỉ ống bong bóng và ống xoáy dùng
     private(set) var auto: [Int] = []
     private(set) var depth: MTLTexture?
     private var depthPx: [Float] = [], dw = 0, dh = 0, shot: [UInt8] = []     // shot: ảnh nhỏ cùng khung với độ gần, chỉ giữ lúc khởi tạo
@@ -92,6 +93,7 @@ final class Subject: @unchecked Sendable {
 
     private func findBulbs() {
         guard let g = Photo.pixels(source, maxSide: 800) else { return }
+        defer { glints = Subject.findGlints(g.px, g.w, g.h, bulbs: bulbs) }
         let w = g.w, h = g.h, n = w * h, long = max(w, h)
         var top = [Float](repeating: 0, count: n), lum = top, R = top, G = top, B = top
         for i in 0..<n {
@@ -139,7 +141,7 @@ final class Subject: @unchecked Sendable {
         }
         // màu lấy theo quầng quanh đèn, vì lõi đèn thường cháy trắng
         let K = Near.box(top.map { Subject.ramp(0.62, 0.95, $0) }, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
-        var pick: [(i: Int, p: Float)] = []
+        var pick: [(i: Int, p: Float)] = [], rimmed = [Bool](repeating: false, count: n)
         if w > rim * 3 && h > rim * 3 { for y in rim..<(h - rim) { for x in rim..<(w - rim) {
             let i = y * w + x; if sky[i] { continue }
             let bright = Subject.ramp(lo, hi, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
@@ -155,6 +157,18 @@ final class Subject: @unchecked Sendable {
             for k in pick.indices { let i = pick[k].i, n = Float(crowd[(i / w / c) * gw + i % w / c]); pick[k].p *= 1 - day * 0.75 * Subject.ramp(3, 10, n) }
             pick.removeAll { $0.p < 0.05 + 0.05 * day }; pick.sort { $0.p > $1.p }
         }
+        // chụp đèn, bóng đèn to: cả mảng sáng là một ngọn. Hai mép của nó không được nở thành hai vòng tròn riêng.
+        var spot = [Bool](repeating: false, count: n)
+        for q in pick where !spot[q.i] && soft[q.i] > 0.8 {
+            var area = [q.i], k = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; spot[q.i] = true
+            while k < area.count {
+                let i = area[k], u = i % w, v = i / w; k += 1; x0 = min(x0, u); x1 = max(x1, u); y0 = min(y0, v); y1 = max(y1, v)
+                for j in [u > 0 ? i - 1 : -1, u < w - 1 ? i + 1 : -1, i - w, i + w] where j >= 0 && j < n && !spot[j] && soft[j] > 0.8 { spot[j] = true; area.append(j) }
+            }
+            let big = max(x1 - x0, y1 - y0); if big < long / 16 || area.count < long * long / 1200 { continue }
+            for i in area { let dx = Float(2 * (i % w) - x0 - x1), dy = Float(2 * (i / w) - y0 - y1); if dx * dx + dy * dy > Float(big * big) * 0.12 { rimmed[i] = true } }
+        }
+        pick.removeAll { rimmed[$0.i] }
         // mỗi vùng nhỏ chỉ giữ một đèn sáng nhất
         let gap = max(5, long / 60); var used = [Bool](repeating: false, count: n)
         for q in pick where !used[q.i] {
@@ -164,6 +178,39 @@ final class Subject: @unchecked Sendable {
             bulbs.append(Bulb(x: (Float(x) + 0.5) / Float(w), y: (Float(y) + 0.5) / Float(h), color: SIMD3<Float>(powf(c.x, 3.2), powf(c.y, 3.2), powf(c.z, 3.2)), power: q.p))
             if bulbs.count >= 400 { break }
         }
+    }
+    /// Ống kính bong bóng nở mọi điểm sáng nổi hơn nền thành một đĩa, không chỉ đèn: gạch bắt sáng, kẽ lá, cạnh ly. Chỉ lấy điểm có thật trong ảnh.
+    static func findGlints(_ px: [UInt8], _ w: Int, _ h: Int, bulbs: [Bulb]) -> [Bulb] {
+        let n = w * h, long = max(w, h)
+        var lum = [Float](repeating: 0, count: n), R = lum, G = lum, B = lum
+        for i in 0..<n {
+            R[i] = powf(Float(px[i * 4]) / 255, 2.2); G[i] = powf(Float(px[i * 4 + 1]) / 255, 2.2); B[i] = powf(Float(px[i * 4 + 2]) / 255, 2.2)
+            lum[i] = powf(R[i] * 0.3 + G[i] * 0.59 + B[i] * 0.11, 1 / 2.2)
+        }
+        let r = max(1, long / 300), s = Near.box(lum, w, h, r), a = Near.box(lum, w, h, max(5, long / 32))
+        R = Near.box(R, w, h, r); G = Near.box(G, w, h, r); B = Near.box(B, w, h, r)
+        var pick: [(i: Int, p: Float)] = []; let m = max(2, long / 160), t0 = Float(long) / 55
+        let arms: [(Int, Int)] = (0..<8).map { (k: Int) -> (Int, Int) in let t = Float(k) * Float.pi / 8; return (Int((t0 * cos(t)).rounded()), Int((t0 * sin(t)).rounded())) }
+        func v2(_ x: Int, _ y: Int) -> Float { s[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
+        for y in m..<(h - m) { for x in m..<(w - m) {
+            let i = y * w + x, v = s[i], c = (v - a[i]) / (a[i] + 0.12); if c < 0.12 || v < 0.12 { continue }
+            if v < s[i - m] || v < s[i + m] || v < s[i - m * w] || v < s[i + m * w] { continue }
+            // khung tranh, mép bàn, thanh cửa sáng kéo dài một chiều: nở ra sẽ thành chuỗi hạt đều tăm tắp, bỏ
+            var run: Float = 0
+            for o in arms { run = max(run, min(v2(x + o.0, y + o.1), v2(x - o.0, y - o.1)) - max(v2(x + o.1, y - o.0), v2(x - o.1, y + o.0))) }
+            let p = Subject.ramp(0.12, 0.8, c) * (0.15 + 0.85 * Subject.ramp(0.2, 0.75, v)) * (1 - Subject.ramp(0.5, 0.8, a[i])) * (1 - 0.9 * Subject.ramp(0.15, 0.5, run / (v - a[i] + 0.03)))
+            if p > 0.03 { pick.append((i, p)) }
+        } }
+        pick.sort { $0.p > $1.p }
+        var used = [Bool](repeating: false, count: n), o: [Bulb] = []; let gap = max(6, long / 22)
+        func block(_ x: Int, _ y: Int, _ g: Int) { for v in max(0, y - g)...min(h - 1, y + g) { for u in max(0, x - g)...min(w - 1, x + g) where (u - x) * (u - x) + (v - y) * (v - y) <= g * g { used[v * w + u] = true } } }
+        for b in bulbs { block(min(w - 1, Int(b.x * Float(w))), min(h - 1, Int(b.y * Float(h))), gap) }
+        for q in pick where !used[q.i] {
+            let x = q.i % w, y = q.i / w; block(x, y, gap)
+            let c = SIMD3<Float>(R[q.i], G[q.i], B[q.i]), t = max(1e-3, c.max())
+            o.append(Bulb(x: (Float(x) + 0.5) / Float(w), y: (Float(y) + 0.5) / Float(h), color: c / t, power: q.p)); if o.count >= 240 { break }
+        }
+        return o
     }
     private static func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
@@ -286,16 +333,33 @@ final class Subject: @unchecked Sendable {
             if let q = more { let e = Matting.resize(q.v, q.w, q.h, W, H); for i in m.indices { m[i] = max(m[i], e[i]) } }
             return m
         }
+        let foot = Subject.foot(w, h) { a[$0] }, lean = lead(a, w, h, foot, depth)
         // giải viền và gỡ độ gần của phông không phụ thuộc nhau, làm cùng lúc cho nhanh
         var r = Matting.Result(coef: [], alpha: []), rear: [UInt8] = [], far: Float = 1
         DispatchQueue.concurrentPerform(iterations: 2) { k in
             if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h) }
-            else if !depthPx.isEmpty { let q = mask(dw, dh), d = Near.behind(depthPx, q, dw, dh); rear = d.map { UInt8($0 * 255) }; far = reach(d, q, depth) }
+            else if !depthPx.isEmpty { let q = mask(dw, dh), d = Near.behind(depthPx, q, dw, dh); far = reach(d, q, depth); rear = loose(d, q, depth, far, foot, lean).map { UInt8($0 * 255) } }
         }
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
-        let foot = Subject.foot(w, h) { a[$0] }
-        return Matte(texture: t, alpha: v, foot: foot, depth: depth, lead: lead(a, w, h, foot, depth), open: Subject.opening(w, h) { a[$0] }, far: far,
+        return Matte(texture: t, alpha: v, foot: foot, depth: depth, lead: lean, open: Subject.opening(w, h) { a[$0] }, far: far,
                      behind: rear.isEmpty ? nil : GPU.shared.r8(rear, dw, dh))
+    }
+
+    /// Lá cây, cành, đồ vật nằm lửng ngang tầm chủ thể: độ gần của chúng lướt qua mặt nét, nên mở khẩu lớn thì mẩu nét mẩu mờ, trông vỡ vụn.
+    /// Càng xa chủ thể thì cho lùi ra sau mặt nét một chút để cả vật cùng mềm đi. Mặt đất ngang chân và người khác trong ảnh để yên.
+    private func loose(_ d: [Float], _ m: [Float], _ d0: Float, _ far: Float, _ foot: Float, _ lead: Float) -> [Float] {
+        let away = Matting.distance(dw, dh) { m[$0] > 0.5 }, long = Float(max(dw, dh)), low = min(foot, 1.5); var o = d
+        for y in 0..<dh {
+            let air = 1 - Subject.ramp(low - 0.14, low - 0.04, Float(y) / Float(dh)); if air <= 0 { break }
+            for x in 0..<dw {
+                let i = y * dw + x, off = Subject.ramp(0.03, 0.14, away[i] / long), fore = Subject.ramp(0.05, 0.12, d[i] - d0 - lead)
+                let k: Float = 0.42 * air * off * (1 - fore); if k <= 0.01 { continue }
+                let to: Float = d0 - k * far - min(0.035, far * 0.18); if d[i] <= to { continue }
+                if scene.hasPerson && scene.maskAt((CGFloat(x) + 0.5) / CGFloat(dw), (CGFloat(y) + 0.5) / CGFloat(dh)) > 0.5 { continue }
+                o[i] = max(0, to)
+            }
+        }
+        return o
     }
 
     /// Hàng rào, cổng, bức tường ngay sau lưng người chỉ lệch độ gần chút xíu, nhất là khi trong ảnh có vật khác rất gần máy.
@@ -362,7 +426,7 @@ final class Subject: @unchecked Sendable {
     func front(_ d0: Float) -> Float {
         if depthPx.isEmpty { return 0 }
         var v: [Float] = []; for i in stride(from: 0, to: depthPx.count, by: 37) { v.append(depthPx[i]) }
-        v.sort(); return max(0, min(1, (v[v.count * 995 / 1000] - d0 - 0.06) / 0.75))
+        v.sort(); return max(0, min(1, (v[v.count * 995 / 1000] - d0 - 0.06) / 0.5))
     }
     /// Vật đứng nổi lên khỏi những gì ở hai bên nó: hàng cây, ngôi chùa, người đi trên phố.
     /// So theo chiều ngang nên mặt đất, vốn chỉ gần dần xuống dưới, không bị nhầm là vật. nil = không có gì nổi.

@@ -83,4 +83,9 @@ if len(sys.argv) > 3: J = sorted((j for j in J if mo(j) == (sys.argv[3] == 'mo')
 if os.environ.get('NHANH'):     # bộ rút gọn cho máy Intel
     it = ('caphe0', 'caphe1', 'danglong0', 'danglong1', 'cuoi0', 'cuoi1', 'xe1', 'chandung20', 'chandung21', 'pho0', 'treem0', 'cho0', 'doan0', 'selfie0', 'denxa0', 'denxa1', 'choden0', 'choden1', 'xedap0', 'xedap1', 'cheo0', 'cheo1', 'ngoi0', 'ngoi1', 'tocxoan0', 'tocxoan1', 'hangrao0', 'hangrao1')
     J = [j for j in J if '/gan' in j['out'] or (os.path.basename(j['in']).split('.')[0] in it and any(j['out'].endswith(f'_{k}.png') for k in ('mo0', 'mo1', 'mozoom', 'motd', 'ong0', 'ong8', 'ong9')))]
+if os.environ.get('ONG'):     # soi đủ 11 ống kính, và phông chuẩn của mọi ảnh để dò lỗi mới
+    have = lambda n: os.path.exists(f'{a}/{n}.jpg')
+    J = [j for j in J if j['out'].endswith('_mo0.png')]
+    J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ong{i}.png', 'look': 'goc', 'scene': True, 'side': 1000, 'p': dict(goc, bo=.8, bl=i)} for n in ('pho0', 'caphe1', 'xe1', 'treem0', 'danglong1', 'choden0') if have(n) for i in (0, 7, 8, 1, 2, 3, 4, 5, 6, 9, 10)]
+    J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ongmax{i}.png', 'look': 'goc', 'scene': True, 'side': 1000, 'p': dict(goc, bo=1, bl=i)} for n in ('caphe1', 'ngoi0', 'ngoi1', 'choden1', 'cuoi1', 'chandung21') if have(n) for i in (0, 1)]
 json.dump(J, sys.stdout)

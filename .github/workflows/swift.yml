@@ -113,7 +113,7 @@ jobs:
         with: { path: /tmp/anh, key: "${{ env.LA && format('anhmau-{0}-{1}', hashFiles(format('swift-app/Tools/{0}.json', env.BO)), github.run_id) || format('anh-{0}-mo', github.run_id) }}", restore-keys: "${{ env.LA && format('anhmau-{0}-', hashFiles(format('swift-app/Tools/{0}.json', env.BO))) || 'anh-' }}" }
       - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json
       - name: Dựng ảnh
-        env: { NHANH: 1 }
+        env: { NHANH: 1, ONG: "${{ contains(github.event.head_commit.message, '[ong]') && '1' || '' }}" }
         run: mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt | tail -20
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() }}
