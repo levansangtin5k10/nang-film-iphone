@@ -19,10 +19,10 @@ T=dict(
  dem800=(S.KODAK_PORTRA_800,P,.80,.30,6500,(0,0,0),.95,.98,.0),
  amban=(S.KODAK_VERICOLOR_III,P,.80,.20,6800,(0,0,0),.95,.975,.0),
  thiennhien=(S.KODAK_EKTAR_100,P,.82,.18,6500,(0,0,0),1.0,.998,.0),
- xanh400=(S.FUJI_SUPERIA_XTRA_400,C,.86,.18,6100,(0,0,0),1.0,.998,.0),
+ xanh400=(S.FUJI_SUPERIA_XTRA_400,C,.82,.20,6100,(0,0,0),1.0,.998,.012),
  xanh200=(S.FUJI_SUPERIA_REALA,C,.78,.26,6200,(0,0,0),.95,.998,.0),
  pho=(S.AGFA_VISTA_100,P,.82,.12,6700,(0,0,0),.88,.97,.012),
- nauam=(S.KODAK_5207,V,.76,.16,11000,(0,0,0),.95,.985,.026),
+ nauam=(S.KODAK_5207,V,.76,.16,10200,(0,0,0),.95,.985,.026),
  lamchieu=(S.KODAK_5219,V,.76,.24,4000,(0,0,0),1.0,.985,.022),
  demngoc=(S.KODAK_5219,V,.80,.35,5500,(0,0,0),1.0,.985,.008),
  phimtruong=(S.KODAK_5213,V,.72,.35,6300,(0,0,0),.80,.975,.020),
@@ -39,7 +39,7 @@ T=dict(
  chieu=(S.KODAK_ULTRAMAX_400,P,.80,.24,8600,(0,0,0),.95,.975,.0),
 )
 DAM=.7   # stop
-XL=dict(rungngoc=20,he98=10,duongban=12,hn88=10,hanoi=16,xanh200=16,lamchieu=12,mem160=10,phoco=10,vang200=0,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
+XL=dict(rungngoc=20,he98=10,duongban=12,hn88=10,hanoi=16,xanh200=16,lamchieu=7,mem160=4,phoco=10,vang200=9,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
 def la(o,d,va):
     # sắc lá theo ảnh film thật (góc Lab 120 đến 140); lam và đỏ rất rực thì bớt, như lớp nhuộm chặn lại
     f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);W=M.sum(1)
@@ -62,6 +62,9 @@ def giu(o,K):
     wv=dd(90,22)*G(Ci,32,54)*am;wd=dd(32,24)*G(Ci,36,58)*am;wl=dd(130,26)*G(Ci,10,26)*am
     L=L-wv*.8*np.maximum(L-Li-1,0)-wd*.4*np.maximum(L-Li-4,0)      # chỗ rực mà sáng quá thì hết chỗ cho màu
     h=h+wv*.9*dg(hi-1,h);C=C+wv*np.maximum(.88*Ci*np.clip((106-L)/30,.4,1)-C,0)
+    # trời xanh nhạt và hoa hồng, đỏ không được bạc thành xám
+    wb=dd(258,34)*G(Ci,9,22)*G(Li,38,55);h=h+wb*.85*dg(np.clip(hi-6,225,262),h)*(1-.6*G(C,22,42));C=C+wb*np.maximum((.62 if K<8000 else .5)*Ci*np.clip((104-L)/26,.15,1)-C,0)
+    C=C+wd*np.maximum(.86*Ci*np.clip((104-L)/30,.4,1)-C,0)
     h=h+wd*.8*np.minimum(dg(hi+4,h),0);h=h+wl*.75*np.maximum(dg(123,h),0)*(C>4)
     a,b=C*np.cos(np.radians(h)),C*np.sin(np.radians(h));y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787)
     q=np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*M.sum(1)@np.linalg.inv(M).T
@@ -82,7 +85,7 @@ def mot(k):
     y=np.clip((o@LW)[...,None]/wy,0,1);ch=(o.max(-1)-o.min(-1))[...,None];pl=1-np.clip(ch/.3,0,1)
     # vùng sáng của giấy in rạp và giấy ảnh hơi ngả vàng: máy scan cân lại, nên gỡ sắc ám của trục xám ở nửa sáng
     tx=o.reshape(n,n,n,3)[range(n),range(n),range(n)];ly=tx@LW;cx=tx-ly[:,None];y0=o@LW;cs=np.stack([np.interp(y0,ly,cx[:,i]) for i in range(3)],-1);z=np.clip((y-.5)/.35,0,1);z=z*z*(3-2*z)
-    o=o-cs*z*pl*(.6 if k=='vang200' else .35 if K>=8000 and k!='nauam' else .8);w=o[-1,0];wy=w@LW
+    o=o-cs*z*pl*(.6 if k=='vang200' else 1.05 if k=='nauam' else .35 if K>=8000 and k!='nauam' else .8);w=o[-1,0];wy=w@LW
     o=o-(w-wy)*.95*y**2.2*pl;o=o*(1+(wh/wy-1)*y**1.5);o=np.maximum(o,0)
     o=giu(np.clip(o,0,1),K);o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
 if __name__=='__main__':

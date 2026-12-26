@@ -333,8 +333,8 @@ enum Auto {
         // mỗi kiểu một tính cách khác hẳn nhau, để bấm lần nữa là thấy ảnh đổi thật: trong trẻo, nâu ấm, mềm dịu, đen trắng
         case .night: [("demngoc", 1, 0.3), ("mem160", 1, 0.3), ("nauam", 1, 0.3), ("bac", 0.9, 0.3)]
         case .golden: [("chieu", 1, 0.4), ("mem160", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
-        case .person where warm: [("hanoi", 1, 0.25), ("mem160", 1, 0.25), ("nauam", 1, 0.25), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
-        case .person: [("hanoi", 1, 0.25), ("ngay200", 1, 0.25), ("nauam", 1, 0.25), ("bac", 0.9, 0.3)]
+        case .person where warm: [("xanh400", 1, 0.25), ("mem160", 1, 0.25), ("vang200", 1, 0.25), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
+        case .person: [("vang200", 1, 0.25), ("mem160", 1, 0.25), ("xanh400", 1, 0.25), ("bac", 0.9, 0.3)]
         case .sky: [("hanoi", 1, 0.35), ("vang200", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
         case .green: [("hanoi", 1, 0.35), ("vang200", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
         case .indoor: [("vang200", 1, 0.25), ("mem160", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
@@ -355,7 +355,7 @@ enum Auto {
         let deep = deepSkin(s)
         // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu nâu ấm; dương bản, mềm dịu và xanh lam làm da xám xanh: thay bằng màu nâu ấm hoặc màu ảnh gia đình
         if !deep { return L }
-        let swap: [String: (look: String, amt: Float)] = ["hanoi": ("chandung", 0.9), "phoco": ("nauam", 0.85), "nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("nauam", 0.85), "mem160": ("nauam", 0.85), "duongban": ("hn88", 0.9), "lamchieu": ("hn88", 0.9), "ngay200": ("xua", 0.9)]
+        let swap: [String: (look: String, amt: Float)] = ["hanoi": ("chandung", 0.9), "phoco": ("nauam", 0.85), "nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("nauam", 0.85), "mem160": ("nauam", 0.85), "duongban": ("hn88", 0.9), "lamchieu": ("hn88", 0.9), "xanh400": ("hn88", 0.9), "ngay200": ("xua", 0.9)]
         // không màu nào được lặp lại, để lần bấm nào cũng ra kiểu khác
         var used = Set(L.map(\.look).filter { swap[$0] == nil })
         return L.map { r in
@@ -397,7 +397,7 @@ enum Auto {
         // nắng ngược hắt vào ống kính: cả chỗ tối nhất cũng xám. Gỡ lớp màn đó để mặt và tóc có lại chiều sâu.
         if !y.isEmpty && m != .night { let veil = max(0, min(1, (y[y.count / 50] / 255 - 0.17) / 0.12)); p.dh = max(p.dh, Float(0.7 * veil)) }
         // hai tông: vùng sáng ngả vàng nắng, vùng tối ngả nâu. Ảnh vốn đã rực thì không thêm, film xanh lam cũng không vì nâu chồng lên xanh thành tím. Sớm Hà Nội và Nắng Phố Cổ cần trắng sạch, đen sâu.
-        let tone = r.look == "lamchieu" || r.look == "bac" || r.look == "hanoi" || r.look == "phoco" || r.look == "vang200" || r.look == "ngay200" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.3 * tone     // vùng sáng chỉ ấm nhẹ: mây và tường trắng trong ảnh film thật không ngả vàng
+        let tone = r.look == "lamchieu" || r.look == "bac" || r.look == "hanoi" || r.look == "phoco" || r.look == "vang200" || r.look == "xanh400" || r.look == "ngay200" ? 0 : warmth(s, m); p.sc = 0.06; p.hc = 0.105; p.sa = 0.5 * tone; p.ha2 = 0.3 * tone     // vùng sáng chỉ ấm nhẹ: mây và tường trắng trong ảnh film thật không ngả vàng
         p.pw = r.look == "hanoi" || r.look == "phoco" || r.look == "vang200" ? 0.97 : r.look == "ngay200" ? 0.94 : m == .night ? 0.95 : m == .golden || m == .sky ? 0.97 : 0.985
         let big = s.faces.map { Double($0.box.height) }.max() ?? 0
         if s.hasPerson && big > 0.05 { p.smooth = big > 0.12 ? 0.32 : 0.22; p.bright = 0.08; p.rosy = 0.1; p.even = 0.22 } else { p.smooth = 0; p.bright = 0; p.rosy = 0; p.even = 0 }
