@@ -416,16 +416,17 @@ struct FocusU {
     float mode, gap;                     // 1 = chừa một dải ngang nét, 2 = lia máy; khoảng cách giữa các điểm lấy mẫu
     float far;                           // độ gần lệch chừng này sau chủ thể thì mờ hết cỡ
     float night;                         // ảnh đêm tới mức nào, 0...1
-    float foam, pad;                     // kẽ lá, giọt nắng được trả lại độ sáng gấp mấy lần
+    float foam;                          // kẽ lá, giọt nắng được trả lại độ sáng gấp mấy lần
+    float calm;                          // 1 = ảnh không có chủ thể tách riêng (căn phòng, bàn ăn, con phố): vùng nét dày hơn, mờ tăng từ từ
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
 /// Vòng mờ của ống kính tỉ lệ thẳng với độ lệch độ gần. Phông xa nhất luôn mờ đủ, dù chủ thể đứng gần hay xa.
-static float lensCoc(float d0, float d, float lead, float far) {
+static float lensCoc(float d0, float d, float lead, float far, float calm) {
     float e = d0 - d;
-    if (e <= 0.) return clamp((-e - .06 - lead) / .5, 0., 1.);
+    if (e <= 0.) return clamp((-e - .06 - .08 * calm - lead) / (.5 + .3 * calm), 0., 1.);
     // sau chủ thể: lớp giữa mờ vừa, lớp xa nhất mới mờ hết cỡ, nên phông còn thấy nhiều lớp chứ không bệt thành một mảng
-    float x = (e - min(.035, far * .18)) / far, most = max(1., d0 / far - .18);
+    float x = (e - min(.035 + .045 * calm, far * (.18 + .1 * calm))) / far, most = max(1., d0 / far - .18);
     return x < .6 ? max(x, 0.) : min(1., .6 + .4 * pow((x - .6) / (most - .6), .6));
 }
 /// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, tính từ màu theo hệ số của Matting
@@ -434,10 +435,10 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
     float2 z = float2(u.zx, u.zy), p = in.uv, s = aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty); float mn = min(z.x, z.y), m = 0., k, d = u.hasDepth > .5 ? depth.sample(lin, s).r : 0.;
     bool band = u.mode > .5 && u.mode < 1.5;
     if (!band && u.point > .5) {
-        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead, u.far);
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead, u.far, u.calm);
         else k = smoothstep(.17, .62, length((p - float2(u.fx, u.fy)) * z) / mn);
     } else {
-        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead, u.far);
+        if (u.hasDepth > .5) k = lensCoc(u.d0, depth.sample(lin, s).r, u.lead, u.far, u.calm);
         else if (u.foot < 1.5) k = clamp(abs(s.y - u.foot) / (s.y > u.foot ? .3 : .42), .1, 1.);
         else k = 1.;
         if (band) k = smoothstep(.09, .46, abs(p.y - u.fy));
@@ -453,15 +454,15 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
             float t = float(i) * .5236, r = mn * (i % 3 == 2 ? .02 : i % 3 ? .012 : .006); float2 q = p + float2(cos(t), sin(t)) * r / z;
             float v = depth.sample(lin, aff(q, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; hi = max(hi, v); lo = min(lo, v);
         }
-        if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi, u.lead, u.far), lensCoc(u.d0, lo, u.lead, u.far)));
+        if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi, u.lead, u.far, u.calm), lensCoc(u.d0, lo, u.lead, u.far, u.calm)));
         // cột, song cửa đứng trước mặt nét: dải chuyển ở mép không thuộc chủ thể, chia hẳn về cột hoặc về phông để không sót vụn nét
         if (u.hasMatte > .5) {
             float on = smoothstep(.07, .17, hi - u.d0 - u.lead) * smoothstep(.12, .25, hi - lo) * step(lo, u.d0);
-            side = on * smoothstep(.3, .6, (d - lo) / max(hi - lo, 1e-3)); k = max(k, on * lensCoc(u.d0, lo, u.lead, u.far) * (1. - side));
+            side = on * smoothstep(.3, .6, (d - lo) / max(hi - lo, 1e-3)); k = max(k, on * lensCoc(u.d0, lo, u.lead, u.far, u.calm) * (1. - side));
         }
     }
     k *= 1. - u.bend * (1. - smoothstep(.12, .85, length((p - .5) * z) / (.5 * length(z))));
-    float near = u.hasDepth > .5 ? max(side, smoothstep(.07, .17, d - u.d0 - u.lead)) * (1. - m) : 0.;      // vật đứng trước chủ thể
+    float near = u.hasDepth > .5 ? max(side, smoothstep(.07, .17, d - u.d0 - u.lead - .08 * u.calm)) * (1. - m) : 0.;      // vật đứng trước chủ thể
     return float4(k, m, near, d);
 }
 
@@ -470,7 +471,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
                        texture2d<float> coc [[texture(1)]], texture2d<float> thumb [[texture(2)]], texture2d<float> sparks [[texture(3)]]) {
     float2 z = float2(u.zx, u.zy); float mn = min(z.x, z.y), m = coc.sample(lin, in.uv).g;
     for (int i = 0; i < 8; i++) { float f = float(i) * .7854; m = max(m, coc.sample(lin, in.uv + float2(cos(f), sin(f)) * max(1., mn * .0035) / z).g); }
-    float3 o = max(t.sample(lin, in.uv).rgb, 0.); float w = (1. - smoothstep(.03, .35, m)) * (1. - .98 * coc.sample(lin, in.uv).b), hi = smoothstep(.7, .98, mix(mix(max(o.r, max(o.g, o.b)), dot(o, L), .5), max(o.r, max(o.g, o.b)), saturate(u.night)));      // ban ngày, cánh hoa đỏ hay vải màu rực không phải là đèn: không được chói lên
+    float3 o = max(t.sample(lin, in.uv).rgb, 0.); float w = (1. - smoothstep(.03, .35, m)) * (1. - .98 * coc.sample(lin, in.uv).b), lit = u.calm * (1. - saturate(u.night)), hi = smoothstep(.7 + .2 * lit, .98 + .02 * lit, mix(mix(max(o.r, max(o.g, o.b)), dot(o, L), .5), max(o.r, max(o.g, o.b)), saturate(u.night)));      // ban ngày, cánh hoa đỏ hay vải màu rực không phải là đèn: không được chói lên
     float around = dot(thumb.sample(lin, in.uv).rgb, L);
     // ban ngày, vệt sáng dính sát chủ thể (chân chim, khe nắng cạnh tay) là phần của vật chứ không phải đèn: chói lên sẽ thành quầng trắng quanh viền
     float by = 0.; if (hi > 0. && u.hasMatte > .5) { for (int i = 0; i < 8; i++) { float f = float(i) * .7854; by = max(by, coc.sample(lin, in.uv + float2(cos(f), sin(f)) * mn * .016 / z).g); } }

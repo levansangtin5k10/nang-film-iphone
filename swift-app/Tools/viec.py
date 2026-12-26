@@ -67,7 +67,7 @@ for f in sorted(os.listdir(a)):
 for n in ('caphe0', 'hoa1', 'pho0', 'xe1', 'khinhkhi0', 'treem0', 'cho0'):
     if os.path.exists(f'{a}/{n}.jpg'):
         for l in json.load(open(os.path.join(here, '../NangFilm/Resources/looks.json'))): J.append({'in': f'{a}/{n}.jpg', 'out': f"{o}/{n}_F{l['id']}.png", 'look': l['id'], 'auto': True, 'side': 480, 'p': {'date': False, 'dust': 0, 'lks': 0}})
-LA = ('cogai', 'ongcu', 'dachau', 'embe', 'giadinh', 'nguoitrong', 'bacsi', 'dem', 'chobuoitoi', 'monan', 'phongkhach', 'hoa', 'cho', 'damcuoi', 'toanthan', 'aodai', 'nonla', 'capdoi', 'kinh', 'mu', 'nhayday', 'xemay', 'meoden', 'chim', 'caycanh', 'trasua', 'banhmi', 'dandan', 'bongtoi', 'tocbay')     # bộ ảnh lạ: chỉ để chấm, không chỉnh theo
+LA = ('cogai', 'ongcu', 'dachau', 'embe', 'giadinh', 'nguoitrong', 'bacsi', 'dem', 'chobuoitoi', 'monan', 'phongkhach', 'hoa', 'cho', 'damcuoi', 'toanthan', 'aodai', 'nonla', 'capdoi', 'kinh', 'mu', 'nhayday', 'xemay', 'meoden', 'chim', 'caycanh', 'trasua', 'banhmi', 'dandan', 'bongtoi', 'tocbay', 'giuong', 'bepnha', 'banlam', 'sofa', 'banan', 'phongngu')     # bộ ảnh lạ: chỉ để chấm, không chỉnh theo
 if os.environ.get('LA'):
     J = []
     for f in sorted(os.listdir(a)):
@@ -77,7 +77,11 @@ if os.environ.get('LA'):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'matte': f'{o}/{n}_matte.png'})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .4}})
-    if os.environ.get('ONG'):     # soi bong bóng trên ảnh ngoài trời nhiều lá (các ảnh này đã dùng để chỉnh, không còn là ảnh lạ)
+    if os.environ.get('PHONG'):     # căn phòng, bàn ghế, không có người: vùng nét phải đủ dày, đồ trắng không được thành bong bóng
+        P = [f'{n}{i}' for n in ('giuong', 'phongngu', 'bepnha', 'banlam', 'sofa', 'banan', 'dandan', 'trasua', 'meoden', 'caycanh') for i in (0, 1)]
+        J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, 'look': 'goc', **k} for n in P if os.path.exists(f'{a}/{n}.jpg') for t, k in (
+            ('0goc', dict(p=goc)), ('ong0', dict(p=dict(goc, bo=.42))), ('ong1', dict(p=dict(goc, bo=.42, bl=1))), ('ongcham', dict(p=dict(goc, bo=.42, bl=1, bx=.5, by=.75))))]
+    elif os.environ.get('ONG'):     # soi bong bóng trên ảnh ngoài trời nhiều lá (các ảnh này đã dùng để chỉnh, không còn là ảnh lạ)
         K = [f'{n}{i}' for n in ('dandan', 'trasua', 'meoden', 'hoahong', 'caycanh', 'aodai', 'chochay', 'dachau', 'rung') for i in (0, 1)]
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, **k} for n in K if os.path.exists(f'{a}/{n}.jpg') for t, k in (
             ('0goc', dict(look='goc', p=goc)), ('ong1', dict(look='goc', p=dict(goc, bo=.4, bl=1))), ('ongmax1', dict(look='goc', p=dict(goc, bo=.7, bl=1))), ('ong0', dict(look='goc', p=dict(goc, bo=.4))),
