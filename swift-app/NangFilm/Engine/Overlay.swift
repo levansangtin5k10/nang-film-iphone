@@ -45,7 +45,7 @@ func hex(_ s: String) -> [Double] {
 }
 
 enum Overlay {
-    static let frames = ["Không", "Viền trắng", "Ảnh lấy liền", "Cuộn film", "Rạp phim"]
+    static let frames = ["Không", "Viền trắng", "Ảnh lấy liền", "Cuộn film", "Rạp phim", "Viền phim"]
 
     // MARK: bụi và xước
 
@@ -132,7 +132,7 @@ enum Overlay {
     }
 
     static func topKey(_ p: Params, _ canvas: CGSize, _ s: Source, _ ink: DateInk?) -> String {
-        "\(p.date)|\(p.ds)|\(p.frame)|\(p.cap)|\(canvas)|\(p.frame == 3 ? p.look + "\(p.lk)" : "")|\(p.date ? dateText(stamp(p, s)) : "")|\(p.date ? ink?.key ?? "-" : "")"
+        "\(p.date)|\(p.ds)|\(p.frame)|\(p.cap)|\(canvas)|\(p.frame == 3 ? p.look + "\(p.lk)" : p.frame == 5 ? "\(p.lk)" : "")|\(p.date ? dateText(stamp(p, s)) : "")|\(p.date ? ink?.key ?? "-" : "")"
     }
 
     static func mono(_ s: CGFloat, bold: Bool = false) -> CTFont { PFont.monospacedSystemFont(ofSize: s, weight: bold ? .bold : .semibold) as CTFont }
@@ -175,6 +175,26 @@ enum Overlay {
         p.frame == 4 ? max(0, ((H - min(H, (W >= H ? W / 2.39 : W).rounded())) / 2).rounded()) : 0
     }
 
+    // nhiễu một chiều, cùng số thì ra cùng một viền
+    private static func hash(_ i: Double, _ k: Double) -> Double { let v = sin(i * 127.1 + k * 311.7) * 43758.5453; return v - v.rounded(.down) }
+    private static func wave(_ x: Double, _ k: Double) -> Double { let i = x.rounded(.down), f = x - i, u = f * f * (3 - 2 * f); return hash(i, k) * (1 - u) + hash(i + 1, k) * u - 0.5 }
+    /// Mép phim hơi gợn, bo góc, đi một vòng quanh ảnh cỡ W x H.
+    static func filmEdge(_ W: Double, _ H: Double, _ seed: Int) -> [CGPoint] {
+        let m = min(W, H), g = m * 0.015, r = m * 0.012, step = m * 0.0035, k = Double(seed)
+        func off(_ u: Double) -> Double { m * (0.0032 * wave(u * 6, k) + 0.0014 * wave(u * 34, k + 3) + 0.0009 * wave(u * 100, k + 5)) }
+        let sides = [(g + r, g, W - g - r, g), (W - g, g + r, W - g, H - g - r), (W - g - r, H - g, g + r, H - g), (g, H - g - r, g, g + r)]
+        let corners = [(W - g - r, g + r), (W - g - r, H - g - r), (g + r, H - g - r), (g + r, g + r)]
+        var P: [CGPoint] = [], u = 0.0
+        for s in 0..<4 {
+            let (x0, y0, x1, y1) = sides[s], d = hypot(x1 - x0, y1 - y0), n = max(8, Int(d / step)), nx = (y1 - y0) / d, ny = -(x1 - x0) / d
+            for i in 0..<n { let t = Double(i) / Double(n), z = off(u + t * d / m); P.append(CGPoint(x: x0 + (x1 - x0) * t + nx * z, y: y0 + (y1 - y0) * t + ny * z)) }
+            u += d / m
+            for i in 0..<8 { let q = Double(i) / 8, t = (Double(s) - 1 + q) * .pi / 2, z = r + off(u + q * r * 1.57 / m); P.append(CGPoint(x: corners[s].0 + cos(t) * z, y: corners[s].1 + sin(t) * z)) }
+            u += r * 1.57 / m
+        }
+        return P
+    }
+
     static func top(_ p: Params, canvas: CGSize, rect: CGRect, source: Source, ink: DateInk?, maxSide: CGFloat, gpu: GPU) -> MTLTexture? {
         if !p.date && p.frame < 2 { return nil }
         if p.frame == 2 && p.cap.isEmpty && !p.date { return nil }
@@ -201,6 +221,23 @@ enum Overlay {
         if p.frame == 2 && !p.cap.isEmpty {
             var s = m * 0.075; let w = Double(Bitmap.width(p.cap, sans(s))); if w > canvas.width * 0.88 { s *= canvas.width * 0.88 / w }
             bm.text(p.cap, font: sans(s), color: rgb(43, 36, 34), x: canvas.width / 2, y: rect.maxY + (canvas.height - rect.maxY) / 2, align: 0.5, middle: true)
+        }
+        if p.frame == 5 {
+            // mép phim khi soi cả khung: giấy trắng quanh ảnh, viền gợn không đều, bốn góc bo, vài chỗ mép giấy ửng cam
+            let seed = p.lk % 36 + 1, path = CGMutablePath(); path.addLines(between: filmEdge(W, H, seed)); path.closeSubpath()
+            c.saveGState(); c.translateBy(x: rect.minX, y: rect.minY)
+            c.setStrokeColor(rgb(24, 18, 16)); c.setLineWidth(m * 0.0014); c.setLineJoin(.round); c.addPath(path); c.strokePath()
+            c.addRect(CGRect(x: -1, y: -1, width: W + 2, height: H + 2)); c.addPath(path); c.clip(using: .evenOdd)
+            c.setFillColor(rgb(254, 253, 249)); c.fill(CGRect(x: -1, y: -1, width: W + 2, height: H + 2))
+            let stops = (0...8).map { Double($0) / 8 }
+            for side in 0..<2 { for j in 0..<2 {
+                let i = Double(j + side * 3), cy = (0.15 + 0.7 * hash(i, Double(seed + 11))) * H, r = (0.08 + 0.14 * hash(i, Double(seed + 17))) * H * 2, a = 0.25 + 0.45 * hash(i, Double(seed + 23))
+                let cols = stops.map { rgb(243, 150, 105, a * exp(-4 * $0 * $0) * (1 - $0)) }
+                guard let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: cols as CFArray, locations: stops.map { CGFloat($0) }) else { continue }
+                c.saveGState(); c.translateBy(x: side == 0 ? 0 : W, y: cy); c.scaleBy(x: m * 0.024, y: r)
+                c.drawRadialGradient(g, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: []); c.restoreGState()
+            } }
+            c.restoreGState()
         }
         if p.frame == 3 {
             let CW = canvas.width, CH = canvas.height, wide = W >= H, len = wide ? CW : CH, s = m * 0.046, n = max(6, Int((len / (s * 2.3)).rounded())), g = len / Double(n)

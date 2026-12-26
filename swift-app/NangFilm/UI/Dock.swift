@@ -293,6 +293,7 @@ struct FrameCell: View {
         case 2: photo(32, 32).padding([.top, .horizontal], 4).padding(.bottom, 12).background(.white)
         case 3: VStack(spacing: 3) { holes; photo(40, 30); holes }.padding(.vertical, 3).frame(width: 46).background(.black)
         case 4: photo(60, 26).padding(.vertical, 17).background(.black)
+        case 5: photo(42, 42).clipShape(RoundedRectangle(cornerRadius: 3)).padding(2.5).background(.white)
         default: photo(44, 44)
         }
     }
