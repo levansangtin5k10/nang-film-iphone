@@ -51,7 +51,7 @@ def la(o,d):
 def mot(k):
     ne,pr,ga,ex,K,li,ps,wh,bk=T[k];mx=.3*lin.max(-1,keepdims=True)+.7*(lin@LW)[...,None];l2=lin/(1-.55*mx**1.5)*2**ex;y=np.maximum(l2@LW,1e-5)[...,None];l2=l2*(y/.18)**(ga-1)
     # đồ vật càng rực thì ăn sáng càng ít: hoa đỏ, hoa vàng giữ đậm chứ không nhạt thành kem
-    t=lin.max(-1,keepdims=True);q=np.clip(((t-lin.min(-1,keepdims=True))/np.maximum(t,1e-6)-.62)/.33,0,1);l2=l2*2**(-DAM*q*q*(3-2*q))
+    t=lin.max(-1,keepdims=True);q=np.clip(((t-lin.min(-1,keepdims=True))/np.maximum(t,1e-6)-.62)/.33,0,1);do=np.clip(1-2.5*(np.maximum(lin[...,1:2],lin[...,2:3])-lin[...,:1])/np.maximum(t-lin.min(-1,keepdims=True),1e-6),0,1);l2=l2*2**(-DAM*q*q*(3-2*q)*do)
     o=film_conversion((l2@M.T).astype(np.float32),F(ne),F(pr) if pr else None,gamma_func='sRGB',exp_kelvin=6500,red_light=li[0],green_light=li[1],blue_light=li[2])
     # sắc ấm lạnh của cảnh: lệch nhiệt màu trước khi vào phim
     if K!=6500:
