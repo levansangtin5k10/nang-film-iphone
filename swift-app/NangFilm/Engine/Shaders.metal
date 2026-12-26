@@ -410,6 +410,7 @@ struct FocusU {
     float mode, gap;                     // 1 = chừa một dải ngang nét, 2 = lia máy; khoảng cách giữa các điểm lấy mẫu
     float far;                           // độ gần lệch chừng này sau chủ thể thì mờ hết cỡ
     float night;                         // ảnh đêm tới mức nào, 0...1
+    float foam, pad;                     // kẽ lá, giọt nắng được trả lại độ sáng gấp mấy lần
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
@@ -460,7 +461,7 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
 
 /// Chỉ giữ lại phông, ở ánh sáng tuyến tính. Đèn nhỏ được trả lại độ chói thật để nở thành đốm tròn.
 fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
-                       texture2d<float> coc [[texture(1)]], texture2d<float> thumb [[texture(2)]]) {
+                       texture2d<float> coc [[texture(1)]], texture2d<float> thumb [[texture(2)]], texture2d<float> sparks [[texture(3)]]) {
     float2 z = float2(u.zx, u.zy); float mn = min(z.x, z.y), m = coc.sample(lin, in.uv).g;
     for (int i = 0; i < 8; i++) { float f = float(i) * .7854; m = max(m, coc.sample(lin, in.uv + float2(cos(f), sin(f)) * max(1., mn * .0035) / z).g); }
     float3 o = max(t.sample(lin, in.uv).rgb, 0.); float w = (1. - smoothstep(.03, .35, m)) * (1. - .98 * coc.sample(lin, in.uv).b), hi = smoothstep(.7, .98, mix(mix(max(o.r, max(o.g, o.b)), dot(o, L), .5), max(o.r, max(o.g, o.b)), saturate(u.night)));      // ban ngày, cánh hoa đỏ hay vải màu rực không phải là đèn: không được chói lên
@@ -469,6 +470,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     float by = 0.; if (hi > 0. && u.hasMatte > .5) { for (int i = 0; i < 8; i++) { float f = float(i) * .7854; by = max(by, coc.sample(lin, in.uv + float2(cos(f), sin(f)) * mn * .016 / z).g); } }
     hi *= 1. - .85 * smoothstep(.2, .8, by) * (1. - saturate(u.night));
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around)));
+    if (u.foam > 0.) l += pow(o, float3(2.2)) * u.foam * sparks.sample(lin, aff(in.uv, u.a, u.b, u.c, u.d, u.tx, u.ty)).r;      // kẽ lá, giọt nắng
     // Ảnh đêm: đèn cháy trắng thật ra sáng gấp nhiều lần mức máy ghi được. Trả lại phần đó thì đốm to vẫn trong và sáng, không xỉn thành xám.
     float clip = smoothstep(.9, 1., max(o.r, max(o.g, o.b)));
     if (clip * u.night > 0.) {      // độ sáng quanh đèn đo ở một vòng rộng hơn bóng đèn, để đèn đường to vẫn được tính là đèn

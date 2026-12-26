@@ -20,7 +20,7 @@ final class Subject: @unchecked Sendable {
     /// Những ngọn đèn và điểm lóe trong ảnh, theo ảnh gốc, để ống kính vẽ thành đốm có hình.
     struct Bulb { var x, y: Float, color: SIMD3<Float>, power: Float }
     private(set) var bulbs: [Bulb] = []
-    private(set) var glints: [Bulb] = []      // điểm bắt sáng nhỏ, chỉ ống bong bóng và ống xoáy dùng
+    private(set) var sparks: MTLTexture?      // phần sáng bù cho kẽ lá, giọt nắng, chỗ lóe
     private(set) var auto: [Int] = []
     private(set) var depth: MTLTexture?
     private var depthPx: [Float] = [], dw = 0, dh = 0, shot: [UInt8] = []     // shot: ảnh nhỏ cùng khung với độ gần, chỉ giữ lúc khởi tạo
@@ -41,6 +41,7 @@ final class Subject: @unchecked Sendable {
 
     init(_ s: Source) {
         source = s.texture; scene = s.scene; face = s.scene.faces.map(\.box).max { $0.height < $1.height }; readDepth(s); guide = Photo.pixels(s.texture, maxSide: Matting.side); findBulbs()
+        if let g = guide { sparks = GPU.shared.r8(Subject.findSparks(g.px, g.w, g.h), g.w, g.h) }
         if let cg = Photo.cgImage(s.texture, maxSide: 2048) {
             if depth == nil { guess(cg) }
             let h = VNImageRequestHandler(cgImage: cg, options: [:]), q = VNGenerateForegroundInstanceMaskRequest()
@@ -104,156 +105,44 @@ final class Subject: @unchecked Sendable {
         bulbs.removeAll { $0.power < 0.05 }
     }
 
-    private func findBulbs() {
-        guard let g = Photo.pixels(source, maxSide: 800) else { return }
-        defer { glints = Subject.findGlints(g.px, g.w, g.h, bulbs: bulbs, day: sun) }
-        let w = g.w, h = g.h, n = w * h, long = max(w, h)
-        var top = [Float](repeating: 0, count: n), lum = top, R = top, G = top, B = top
+    /// Kẽ lá, giọt nắng, chỗ lóe: những điểm sáng nhỏ có thật trong ảnh. Máy ảnh số ghi chúng tối hơn ngoài đời nhiều lần.
+    /// Trả về phần sáng cần bù (0...255) cho từng điểm; bù xong rồi mới làm mờ thì chúng tự nở thành đốm tròn mềm, đúng chỗ và đúng màu ánh sáng.
+    static func findSparks(_ px: [UInt8], _ w: Int, _ h: Int) -> [UInt8] {
+        let n = w * h, mn = min(w, h)
+        var gamma = [Float](repeating: 0, count: 256); for i in 0..<256 { gamma[i] = powf(Float(i) / 255, 2.2) }
+        var y = [Float](repeating: 0, count: n), v = y
         for i in 0..<n {
-            let r = Float(g.px[i * 4]) / 255, v = Float(g.px[i * 4 + 1]) / 255, b = Float(g.px[i * 4 + 2]) / 255
-            top[i] = max(r, v, b); lum[i] = r * 0.3 + v * 0.59 + b * 0.11
-            let k = Subject.ramp(0.62, 0.95, top[i]); R[i] = r * k; G[i] = v * k; B[i] = b * k
+            let r: Float = gamma[Int(px[i * 4])] * 0.3, g: Float = gamma[Int(px[i * 4 + 1])] * 0.59, b: Float = gamma[Int(px[i * 4 + 2])] * 0.11
+            y[i] = r + g + b; v[i] = powf(y[i], 1 / 2.2)
         }
-        let lumA = Near.box(lum, w, h, max(4, long / 45)), soft = Near.box(top, w, h, 1), rim = long / 34 + 1
-        // trời ban ngày: mảng sáng, nhạt màu, rộng và liền tới mép trên ảnh. Mẩu trời ló cạnh mái nhà hay ngọn cây không phải là đèn.
-        var sky = [Bool](repeating: false, count: n), seen = sky
-        func pale(_ i: Int) -> Bool { soft[i] > 0.68 && top[i] - min(Float(g.px[i * 4]), Float(g.px[i * 4 + 1]), Float(g.px[i * 4 + 2])) / 255 < 0.35 }
-        for x in 0..<w where !seen[x] && pale(x) {
-            var area = [x], k = 0; seen[x] = true
-            while k < area.count {
-                let i = area[k], u = i % w; k += 1
-                for j in [u > 0 ? i - 1 : -1, u < w - 1 ? i + 1 : -1, i - w, i + w] where j >= 0 && j < n && !seen[j] && pale(j) { seen[j] = true; area.append(j) }
-            }
-            if area.count > n * 15 / 1000 { for i in area { sky[i] = true } }
+        let s = Near.box(v, w, h, 1), r = max(3, Int((Float(mn) * 0.014).rounded()))
+        // nền không tính các điểm sáng nhỏ hơn cỡ kẽ lá; mảng sáng rộng như tường, trời thì vẫn là nền nên không bị bù
+        let open = slide(slide(s, w, h, r, false), w, h, r, true), wide = Near.box(Near.box(open, w, h, r / 2), w, h, r / 2)
+        var top = [Float](repeating: 0, count: n), lit = top
+        for i in 0..<n {
+            let up: Float = s[i] - max(open[i], wide[i])
+            if up > 0.03 { top[i] = ramp(0.03, 0.22, up) * ramp(0.35, 0.8, s[i]); lit[i] = top[i] * y[i] }
         }
-        // ảnh ban ngày: chỉ những điểm lóe gần cháy trắng mới nở thành đốm. Khuôn mặt, áo sáng màu trong đám đông thì không.
-        let open = Float(sky.filter { $0 }.count) / Float(n), half = lum.sorted()[n / 2]
-        let day = max(Subject.ramp(0.05, 0.12, open), Subject.ramp(0.25, 0.35, half)), lo = 0.6 + 0.35 * day, hi = 0.95 + 0.045 * day; sun = day
-        // đèn thật thì sáng hơn hầu hết các điểm quanh nó; mép áo hay nền cát chỉ sáng hơn một phía
-        let rings: [[Int]] = [62, 34].map { (d: Int) -> [Int] in
-            let r = Float(long) / Float(d)
-            return (0..<12).map { (a: Int) -> Int in let t = Float(a) * Float.pi / 6; return Int((r * sin(t)).rounded()) * w + Int((r * cos(t)).rounded()) }
-        }
-        func pop(_ i: Int) -> Float {
-            var best: Float = 0
-            for o in rings { let v = o.map { soft[i + $0] }.sorted(); best = max(best, Subject.ramp(0.1, 0.34, soft[i] - v[9])) }
-            return best
-        }
-        // nẹp mái xe, gờ tường, vạch sơn: sáng kéo dài một chiều nên không phải đèn. Ban ngày thì mép của mảng sáng cũng bị loại.
-        let near: [[Int]] = [100, 62].map { (d: Int) -> [Int] in
-            let r = Float(long) / Float(d)
-            return (0..<12).map { (a: Int) -> Int in let t = Float(a) * Float.pi / 6; return Int((r * sin(t)).rounded()) * w + Int((r * cos(t)).rounded()) }
-        }
-        func line(_ i: Int) -> Float {
-            var best: Float = 0
-            for o in near { for a in 0..<6 {
-                let along = min(soft[i + o[a]], soft[i + o[a + 6]]), s = soft[i + o[a + 3]], t = soft[i + o[(a + 9) % 12]], side = max(s, t) * (1 - day) + (s + t) / 2 * day
-                best = max(best, Subject.ramp(0.12, 0.3, along - side) * (1 - Subject.ramp(0.1, 0.25, soft[i] - along)))
-            } }
-            return best
-        }
-        // màu lấy theo quầng quanh đèn, vì lõi đèn thường cháy trắng
-        let K = Near.box(top.map { Subject.ramp(0.62, 0.95, $0) }, w, h, 3); R = Near.box(R, w, h, 3); G = Near.box(G, w, h, 3); B = Near.box(B, w, h, 3)
-        var pick: [(i: Int, p: Float)] = [], rimmed = [Bool](repeating: false, count: n)
-        if w > rim * 3 && h > rim * 3 { for y in rim..<(h - rim) { for x in rim..<(w - rim) {
-            let i = y * w + x; if sky[i] { continue }
-            let bright = Subject.ramp(lo, hi, soft[i]), dark = 1 - Subject.ramp(0.5, 0.85, lumA[i])
-            if bright * dark < 0.05 { continue }
-            var p = bright * dark * pop(i); if p <= 0.05 { continue }
-            p *= (1 - line(i) * (0.6 + 0.4 * day)) * (1 - 0.6 * day); if p > 0.05 + 0.07 * day { pick.append((i, p)) }
-        } } }
-        pick.sort { $0.p > $1.p }
-        // đám đông xa dưới nắng có hàng trăm chấm lóe li ti sát nhau: càng dày thì càng dịu, để phông mờ ra là một mảng êm
-        if day > 0 {
-            let c = max(1, long / 9), gw = w / c + 1; var crowd = [Int](repeating: 0, count: gw * (h / c + 1)), taken = Set<Int>(); let u = max(5, long / 60)
-            for q in pick where taken.insert((q.i / w / u) * w + q.i % w / u).inserted { crowd[(q.i / w / c) * gw + q.i % w / c] += 1 }
-            for k in pick.indices { let i = pick[k].i, n = Float(crowd[(i / w / c) * gw + i % w / c]); pick[k].p *= 1 - day * 0.75 * Subject.ramp(3, 10, n) }
-            pick.removeAll { $0.p < 0.05 + 0.05 * day }; pick.sort { $0.p > $1.p }
-        }
-        // chụp đèn, bóng đèn to: cả mảng sáng là một ngọn. Hai mép của nó không được nở thành hai vòng tròn riêng.
-        var spot = [Bool](repeating: false, count: n)
-        for q in pick where !spot[q.i] && soft[q.i] > 0.8 {
-            var area = [q.i], k = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; spot[q.i] = true
-            while k < area.count {
-                let i = area[k], u = i % w, v = i / w; k += 1; x0 = min(x0, u); x1 = max(x1, u); y0 = min(y0, v); y1 = max(y1, v)
-                for j in [u > 0 ? i - 1 : -1, u < w - 1 ? i + 1 : -1, i - w, i + w] where j >= 0 && j < n && !spot[j] && soft[j] > 0.8 { spot[j] = true; area.append(j) }
-            }
-            let big = max(x1 - x0, y1 - y0); if big < long / 16 || area.count < long * long / 1200 { continue }
-            for i in area { let dx = Float(2 * (i % w) - x0 - x1), dy = Float(2 * (i / w) - y0 - y1); if dx * dx + dy * dy > Float(big * big) * 0.12 { rimmed[i] = true } }
-        }
-        if rimmed.contains(true) { let near = Near.box(rimmed.map { $0 ? 1 : 0 }, w, h, max(2, long / 70)); pick.removeAll { near[$0.i] > 1e-4 } }
-        // mỗi vùng nhỏ chỉ giữ một đèn sáng nhất
-        let gap = max(5, long / 60); var used = [Bool](repeating: false, count: n)
-        for q in pick where !used[q.i] {
-            let x = q.i % w, y = q.i / w, k = max(1e-3, K[q.i])
-            for v in max(0, y - gap)...min(h - 1, y + gap) { for u in max(0, x - gap)...min(w - 1, x + gap) where (u - x) * (u - x) + (v - y) * (v - y) <= gap * gap { used[v * w + u] = true } }
-            let c = SIMD3<Float>(R[q.i] / k, G[q.i] / k, B[q.i] / k)
-            bulbs.append(Bulb(x: (Float(x) + 0.5) / Float(w), y: (Float(y) + 0.5) / Float(h), color: SIMD3<Float>(powf(c.x, 3.2), powf(c.y, 3.2), powf(c.z, 3.2)), power: q.p))
-            if bulbs.count >= 400 { break }
+        // chỗ nào đốm dày đặc (bụi cây nắng, bãi cỏ) thì mỗi đốm bù ít đi, vùng đó không bị cháy trắng
+        let R = max(3, mn / 20), dense = Near.box(Near.box(lit, w, h, R), w, h, R), base = Near.box(Near.box(y, w, h, R), w, h, R)
+        return (0..<n).map { (i: Int) -> UInt8 in
+            if top[i] <= 0 { return 0 }
+            let share: Float = dense[i] / (base[i] + 0.02), k: Float = min(1, 0.45 / (16 * share + 1e-4))
+            return UInt8(max(0, min(255, top[i] * k * 255)))
         }
     }
-    /// Ống kính bong bóng nở mọi điểm sáng nổi hơn nền thành một đĩa, không chỉ đèn: gạch bắt sáng, kẽ lá, cạnh ly. Chỉ lấy điểm có thật trong ảnh.
-    static func findGlints(_ px: [UInt8], _ w: Int, _ h: Int, bulbs: [Bulb], day: Float) -> [Bulb] {
-        let n = w * h, long = max(w, h)
-        var lum = [Float](repeating: 0, count: n), R = lum, G = lum, B = lum
-        for i in 0..<n {
-            R[i] = powf(Float(px[i * 4]) / 255, 2.2); G[i] = powf(Float(px[i * 4 + 1]) / 255, 2.2); B[i] = powf(Float(px[i * 4 + 2]) / 255, 2.2)
-            lum[i] = powf(R[i] * 0.3 + G[i] * 0.59 + B[i] * 0.11, 1 / 2.2)
+    /// Giá trị lớn nhất hoặc nhỏ nhất trong ô vuông bán kính `r`.
+    private static func slide(_ a: [Float], _ w: Int, _ h: Int, _ r: Int, _ most: Bool) -> [Float] {
+        var o = a; let k = 2 * r + 1, sign: Float = most ? 1 : -1
+        func line(_ count: Int, _ start: Int, _ step: Int, _ f: inout [Float], _ g: inout [Float], _ o: inout [Float]) {
+            let m = count + 2 * r
+            for i in 0..<m { let x = sign * o[start + min(count - 1, max(0, i - r)) * step]; f[i] = i % k == 0 ? x : max(f[i - 1], x); g[i] = x }
+            for i in stride(from: m - 2, through: 0, by: -1) where i % k != k - 1 { g[i] = max(g[i], g[i + 1]) }
+            for i in 0..<count { o[start + i * step] = sign * max(g[i], f[i + k - 1]) }
         }
-        let r = max(1, long / 300), s = Near.box(lum, w, h, r), a = Near.box(lum, w, h, max(5, long / 32))
-        R = Near.box(R, w, h, r); G = Near.box(G, w, h, r); B = Near.box(B, w, h, r)
-        var pick: [(i: Int, p: Float)] = []; let m = max(2, long / 160), t0 = Float(long) / 55
-        let arms: [(Int, Int)] = (0..<24).map { (k: Int) -> (Int, Int) in let t = Float(k % 8) * Float.pi / 8, q = t0 * [0.55, 1, 1.7][k / 8]; return (Int((q * cos(t)).rounded()), Int((q * sin(t)).rounded())) }
-        let blot = Near.box(lum, w, h, max(3, long / 90)), t1 = Float(long) / 22
-        let broad: [(Int, Int)] = (0..<8).map { (k: Int) -> (Int, Int) in let t = Float(k) * Float.pi / 8; return (Int((t1 * cos(t)).rounded()), Int((t1 * sin(t)).rounded())) }
-        func wide(_ x: Int, _ y: Int) -> Float { blot[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
-        func v2(_ x: Int, _ y: Int) -> Float { s[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
-        var ringed = [Float](repeating: 0, count: 16)
-        for y in m..<(h - m) { for x in m..<(w - m) {
-            let i = y * w + x, v = s[i], c = (v - a[i]) / (a[i] + 0.12); if c < 0.12 || v < 0.12 { continue }
-            if v < s[i - m] || v < s[i + m] || v < s[i - m * w] || v < s[i + m * w] { continue }
-            // phải sáng hơn gần hết mọi phía, như kẽ lá hay chỗ lóe. Vữa tường, mép bàn chỉ hơn một phía thì thôi.
-            var pop: Float = 0
-            for k in [0, 8] {
-                for j in 0..<8 { let o = arms[k + j]; ringed[j] = v2(x + o.0, y + o.1); ringed[j + 8] = v2(x - o.0, y - o.1) }
-                let around = ringed.sorted()[12]; pop = max(pop, (v - around) / (a[i] + 0.12))
-            }
-            if pop < 0.03 { continue }
-            // khung tranh, mép bàn, thanh cửa sáng kéo dài một chiều: nở ra sẽ thành chuỗi hạt đều tăm tắp, bỏ
-            var run: Float = 0
-            for o in arms { run = max(run, min(v2(x + o.0, y + o.1), v2(x - o.0, y - o.1)) - max(v2(x + o.1, y - o.0), v2(x - o.1, y + o.0))) }
-            // cả một dải sáng (góc tường, viền tranh, mép rèm) sáng hơn hẳn hai bên
-            var strip: Float = 0
-            for o in broad { strip = max(strip, min(wide(x + o.0, y + o.1), wide(x - o.0, y - o.1)) - max(wide(x + o.1, y - o.0), wide(x - o.1, y + o.0))) }
-            // đốm to nhỏ sáng tối đều theo ánh sáng thật ở đó: chỗ hắt sáng mới nở, tường tối thì để mờ mịn
-            let light: Float = Subject.ramp(0.35, 0.8, v), dark: Float = 1 - Subject.ramp(0.5, 0.8, a[i])
-            let round: Float = 1 - 0.97 * Subject.ramp(0.08, 0.35, run / (v - a[i] + 0.03))
-            let alone: Float = 1 - 0.97 * Subject.ramp(0.06, 0.2, strip / (blot[i] + 0.05))
-            let clear: Float = Subject.ramp(0.12, 0.8, c) * Subject.ramp(0.03, 0.25, pop)
-            let p: Float = light * dark * round * alone * clear
-            if p > 0.03 { pick.append((i, p)) }
-        } }
-        pick.sort { $0.p > $1.p }
-        var used = [Bool](repeating: false, count: n), o: [Bulb] = []; let gap = max(5, long / 55)
-        func block(_ x: Int, _ y: Int, _ g: Int) { for v in max(0, y - g)...min(h - 1, y + g) { for u in max(0, x - g)...min(w - 1, x + g) where (u - x) * (u - x) + (v - y) * (v - y) <= g * g { used[v * w + u] = true } } }
-        for b in bulbs { block(min(w - 1, Int(b.x * Float(w))), min(h - 1, Int(b.y * Float(h))), gap) }
-        let cream = SIMD3<Float>(1, 1 - 0.06 * day, 1 - 0.156 * day)      // kẽ lá, chỗ hắt nắng: lòng đốm ngả kem như trên film
-        for q in pick where !used[q.i] {
-            let x = q.i % w, y = q.i / w; block(x, y, gap)
-            let c = SIMD3<Float>(R[q.i], G[q.i], B[q.i]), t = max(1e-3, c.max()), tint: SIMD3<Float> = c / t * cream
-            o.append(Bulb(x: (Float(x) + 0.5) / Float(w), y: (Float(y) + 0.5) / Float(h), color: tint, power: q.p)); if o.count >= 700 { break }
-        }
-        // các đốm xếp thẳng hàng (gọng kính, khung tranh, góc tường gạch) nhìn như chuỗi hạt giả: quanh nó hầu hết đốm nằm trên cùng một đường thì cho mờ đi
-        let at = o.map { SIMD2<Float>($0.x * Float(w), $0.y * Float(h)) }, reach = Float(long) / 7, tight = Float(long) / 90
-        for i in o.indices {
-            var all = 0, row = [Int](repeating: 0, count: 12)
-            for j in o.indices where j != i {
-                let v = at[j] - at[i]; if (v * v).sum() > reach * reach { continue }
-                all += 1
-                for k in 0..<12 { let t = Float(k) * Float.pi / 12; if abs(v.x * sin(t) - v.y * cos(t)) < tight { row[k] += 1 } }
-            }
-            let most = row.max() ?? 0; if most >= 2 && most * 10 >= all * 6 { o[i].power *= 0.1 }
-        }
+        var f = [Float](repeating: 0, count: max(w, h) + 2 * r), g = f
+        for y in 0..<h { line(w, y * w, 1, &f, &g, &o) }
+        for x in 0..<w { line(h, x, w, &f, &g, &o) }
         return o
     }
     private static func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }

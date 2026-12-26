@@ -227,8 +227,10 @@ final class Renderer {
         let far: Float = min(m?.far ?? 1, max(0.2, d0 * 0.82))
         let R: Float = Float(Double(min(w, h)) * 0.095 * zoom) * f.bo * f.bo * lens.size * (lens.kind == .lens ? m?.open ?? 1 : 1), hasM: Float = m == nil ? 0 : 1, hasD: Float = sub.depth == nil || flat ? 0 : 1, foot: Float = lens.kind == .pan ? 2 : m?.foot ?? 2
         u += [Float(w), Float(h), R, f.boh * lens.glow, hasM, hasD, d0, foot]
-        u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, !sub.bulbs.isEmpty && f.boh > 0.01 ? 1 : 0, min(0.7, 0.42 * lens.fall * f.bo * f.bo), lead]
-        u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count), far, 1 - sub.sun]
+        u += [Float(at.x), Float(at.y), 1 - hasM, s.headroom, Float(spots.count), lens.eye, ahead, (!sub.bulbs.isEmpty || lens.foam > 0) && f.boh > 0.01 ? 1 : 0, min(0.7, 0.42 * lens.fall * f.bo * f.bo), lead]
+        // ảnh đêm đã có từng ngọn đèn vẽ riêng nên bù ít hơn
+        let foam: Float = sub.sparks == nil ? 0 : lens.foam * f.boh * 40 * (0.4 + 0.6 * sub.sun)
+        u += [lens.haze * min(1, f.bo * 1.3), lens.bend, lens.kind.rawValue, lens.gap(spots.count), far, 1 - sub.sun, foam, 0]
         func go(_ p: MTLRenderPipelineState, _ to: MTLTexture, _ T: [MTLTexture]) {
             gpu.pass(cb, p, to: to) { e in
                 e.setFragmentBytes(&u, length: u.count * 4, index: 0); e.setFragmentBytes(spots, length: spots.count * 16, index: 1); for (i, x) in T.enumerated() { e.setFragmentTexture(x, index: i) }
@@ -236,29 +238,27 @@ final class Renderer {
             }
         }
         go(gpu.coc, t.coc, [raw, m?.texture ?? white, m?.behind ?? sub.depth ?? white])
-        go(gpu.back, t.back, [raw, t.coc, thumb])
+        go(gpu.back, t.back, [raw, t.coc, thumb, sub.sparks ?? zero])
         if let b = cb.makeBlitCommandEncoder() { b.generateMipmaps(for: t.back); b.endEncoding() }
         go(gpu.lens, t.lens, [t.back, t.coc]); go(gpu.fill, t.fill, [t.lens, t.coc])
-        let tiny = lens.foam > 0 ? sub.glints : []
-        if lens.bulb > 0, f.boh > 0.01, !(sub.bulbs.isEmpty && tiny.isEmpty) {
+        if lens.bulb > 0, f.boh > 0.01, !sub.bulbs.isEmpty {
             // từng ngọn đèn thành một đốm sắc nét, cộng thêm lên phông đã mờ
             let rim = lens.outline.map { SIMD2<Float>(Float($0.x), Float($0.y)) }
             var B: [SIMD4<Float>] = []
             // đèn nằm sát nhau thì ngọn yếu mờ dần đi, để viền các đốm không chồng thành búi
             var kept: [SIMD3<Float>] = []; let W = Float(w), H = Float(h)
-            let lamps = sub.bulbs.count
-            for (j, b) in (sub.bulbs.sorted { $0.power > $1.power } + tiny).enumerated() {
+            for b in sub.bulbs.sorted(by: { $0.power > $1.power }) {
                 let q = g.fromSource(CGFloat(b.x), CGFloat(b.y)), here = SIMD2<Float>(Float(q.x) * W, Float(q.y) * H)
                 var blur: Float = 1
                 if sub.depth != nil { let d: Float = sub.depth(at: CGPoint(x: CGFloat(b.x), y: CGFloat(b.y))); blur = max(0.1, min(1, abs(d0 - d) / far * 0.85)) }
-                let apart: Float = j < lamps ? 0.35 : 0.42, near: Float = R * blur * apart, wide: Float = max(1, R * blur * apart); var show: Float = 1
+                let apart: Float = 0.35, near: Float = R * blur * apart, wide: Float = max(1, R * blur * apart); var show: Float = 1
                 for k in kept {
                     let gap: Float = simd_distance(SIMD2<Float>(k.x, k.y), here); if gap >= near + wide { continue }
                     show *= 1 - k.z * (1 - max(0, gap - near) / wide); if show < 0.02 { break }
                 }
                 if show < 0.02 { continue }
                 kept.append(SIMD3<Float>(here.x, here.y, show))
-                let gain: Float = b.power * 1.8 * f.boh * lens.bulb * show * (j < lamps ? 1 : lens.foam), c = b.color * gain
+                let gain: Float = b.power * 1.8 * f.boh * lens.bulb * show * (lens.foam > 0 ? 1 - 0.7 * sub.sun : 1), c = b.color * gain
                 B.append(SIMD4<Float>(Float(q.x), Float(q.y), lens.edging, lens.core)); B.append(SIMD4<Float>(c.x, c.y, c.z, lens.line))
             }
             if !B.isEmpty, let buf = gpu.device.makeBuffer(bytes: B, length: B.count * 16, options: .storageModeShared) {
