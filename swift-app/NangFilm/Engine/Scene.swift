@@ -333,8 +333,8 @@ enum Auto {
         // mỗi kiểu một tính cách khác hẳn nhau, để bấm lần nữa là thấy ảnh đổi thật: trong trẻo, nâu ấm, mềm dịu, đen trắng
         case .night: [("demngoc", 0.85, 0.3), ("mem160", 1, 0.3), ("duongban", 0.8, 0.3), ("bac", 0.9, 0.3)]
         case .golden: [("chieu", 1, 0.4), ("mem160", 1, 0.35), ("lamchieu", 0.8, 0.35), ("bac", 0.9, 0.35)]
-        case .person where warm: [("hanoi", 1, 0.25), ("phimtruong", 1, 0.3), ("mem160", 1, 0.25), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
-        case .person: [("hanoi", 1, 0.25), ("ngay200", 1, 0.25), ("mem160", 1, 0.25), ("bac", 0.9, 0.3)]
+        case .person where warm: [("hanoi", 1, 0.25), ("mem160", 1, 0.25), ("nauam", 0.9, 0.25), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
+        case .person: [("hanoi", 1, 0.25), ("ngay200", 1, 0.25), ("nauam", 0.9, 0.25), ("bac", 0.9, 0.3)]
         case .sky: [("hanoi", 1, 0.35), ("vang200", 0.8, 0.35), ("mem160", 1, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
         case .green: [("hanoi", 1, 0.35), ("chieu", 0.9, 0.4), ("mem160", 1, 0.35), ("bac", 0.9, 0.35)]
         case .indoor: [("phoco", 1, 0.25), ("ngay200", 1, 0.25), ("mem160", 1, 0.35), ("bac", 0.9, 0.35)]
@@ -355,7 +355,7 @@ enum Auto {
         let deep = deepSkin(s)
         // film trường quay cũng ngả xanh ở vùng tối: thay bằng màu nâu ấm; dương bản, mềm dịu và xanh lam làm da xám xanh: thay bằng màu nâu ấm hoặc màu ảnh gia đình
         if !deep { return L }
-        let swap: [String: (look: String, amt: Float)] = ["hanoi": ("chandung", 0.9), "phoco": ("nauam", 0.85), "nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("nauam", 0.85), "mem160": ("nauam", 0.85), "duongban": ("hn88", 0.9), "lamchieu": ("hn88", 0.9), "ngay200": ("hn88", 0.9)]
+        let swap: [String: (look: String, amt: Float)] = ["hanoi": ("chandung", 0.9), "phoco": ("nauam", 0.85), "nangtat": ("vang200", 0.75), "xanh200": ("chandung", 0.8), "phimtruong": ("nauam", 0.85), "mem160": ("nauam", 0.85), "duongban": ("hn88", 0.9), "lamchieu": ("hn88", 0.9), "ngay200": ("xua", 0.9)]
         // không màu nào được lặp lại, để lần bấm nào cũng ra kiểu khác
         var used = Set(L.map(\.look).filter { swap[$0] == nil })
         return L.map { r in
