@@ -76,6 +76,23 @@ def giu(o,K):
     # màu vượt khung thì bớt rực, giữ nguyên độ sáng
     Y=(q@LW)[...,None];d=q-Y;r=np.where(d>1e-9,(1-Y)/np.maximum(d,1e-9),np.where(d<-1e-9,Y/np.maximum(-d,1e-9),9.)).min(-1,keepdims=True);q=np.clip(Y+d*np.clip(r,0,1),0,1)
     return np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)
+# nét riêng của từng máy: ám nhẹ theo độ sáng (a, b tại L 0, 20, 45, 70, 88, 100), nằm trong khoảng đo được trên 48 ảnh film thật
+NET=dict(
+ amban=((1,4),(1,5),(0,4),(0,2),(0,1),(0,0)),
+ he98=((-3,0),(-6,1),(-5,2),(-2,1),(0,0),(0,0)),
+ dem=((-2,-5),(-4,-8),(-1,-2),(0,-1),(0,-1),(0,0)),
+ hn88=((3,4),(5,7),(3,6),(1,4),(0,2.5),(0,1)),
+ phimtruong=((-3,-3),(-5,-5),(-2,-1),(1,2),(1,3),(0,2)),
+)
+def net(o,k):
+    if k not in NET: return o
+    G=lambda x,u,v:(lambda z:z*z*(3-2*z))(np.clip((x-u)/(v-u),0,1))
+    li=np.where(o<=.04045,o/12.92,((o+.055)/1.055)**2.4);L,a,b=sang_lab(li);t=np.array(NET[k],float);X=[0,20,45,70,88,100]
+    h=np.degrees(np.arctan2(b,a))%360;C=np.hypot(a,b);da=np.exp(-(((h-55+180)%360-180)/34)**2)*G(C,3,12)*G(L,18,36)   # da thì ám ít hơn
+    lc=np.exp(-(((h-125+180)%360-180)/32)**2)*G(C,6,16)   # lá cũng vậy
+    w=(1-.75*da)*(1-.75*lc)*(1-.6*G(C,30,60));a=a+np.interp(L,X,t[:,0])*w;b=b+np.interp(L,X,t[:,1])*w
+    y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787);q=np.clip(np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*M.sum(1)@np.linalg.inv(M).T,0,1)
+    return np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)
 def mot(k):
     ne,pr,ga,ex,K,li,ps,wh,bk=T[k];mx=.3*lin.max(-1,keepdims=True)+.7*(lin@LW)[...,None];l2=lin/(1-.55*mx**1.5)*2**ex;y=np.maximum(l2@LW,1e-5)[...,None];l2=l2*(y/.18)**(ga-1)
     # đồ vật càng rực thì ăn sáng càng ít: hoa đỏ, hoa vàng giữ đậm chứ không nhạt thành kem
@@ -92,7 +109,7 @@ def mot(k):
     tx=o.reshape(n,n,n,3)[range(n),range(n),range(n)];ly=tx@LW;cx=tx-ly[:,None];y0=o@LW;cs=np.stack([np.interp(y0,ly,cx[:,i]) for i in range(3)],-1);z=np.clip((y-.5)/.35,0,1);z=z*z*(3-2*z)
     o=o-cs*z*pl*(.6 if k=='vang200' else 1.05 if k=='nauam' else .35 if K>=8000 and k!='nauam' else .8);w=o[-1,0];wy=w@LW
     o=o-(w-wy)*.95*y**2.2*pl;o=o*(1+(wh/wy-1)*y**1.5);o=np.maximum(o,0)
-    o=giu(np.clip(o,0,1),K);o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
+    o=net(giu(np.clip(o,0,1),K),k);o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
 if __name__=='__main__':
     # ghi phim.bin (lam, lục, đỏ; đỏ chạy nhanh nhất) theo số thứ tự "ph" trong looks.json
     import json,os
