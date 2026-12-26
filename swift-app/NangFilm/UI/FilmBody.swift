@@ -1,3 +1,4 @@
+import AudioToolbox
 import AVFoundation
 import CoreHaptics
 import SwiftUI
@@ -112,15 +113,18 @@ struct SpeedDial: View {
     }
 }
 
-/// Cần lên phim, trục là ô đếm số tấm còn lại. Gạt hết hành trình mới lên phim, buông tay thì cần tự về.
+/// Cần lên phim, trục là ô đếm số tấm còn lại. Buông tay thì cần tự về.
+/// Vuốt cong theo cần hay kéo thẳng sang phải, xuống dưới đều được. Gạt dở thì bánh cóc giữ phần đã gạt, gạt tiếp là xong. Chạm một cái thì cần tự gạt.
 struct WindLever: View {
-    let left: Int, wound: Bool, free: Bool, swing: Int      // free: cho gạt được. swing tăng: cần tự gạt một vòng
+    let left: Int, slack: Bool, swing: Int, nudge: Int      // slack: phim đã lên, cần chỉ lỏng. swing tăng: cần tự gạt một vòng. nudge tăng: cần nhích ra nhắc phải lên phim
     let done: () -> Void
     @State private var turn = 0.0
     @State private var hand: Double?
+    @State private var kept = 0.0                // phần các lượt gạt dở trước đã lên
+    @State private var moved = false
     @State private var click = 0
     @State private var gone = false              // lượt gạt này đã lên phim xong, tay chưa buông
-    static let hub = CGPoint(x: 112, y: 60), size = CGSize(width: 176, height: 180), home = 157.0, full = 122.0, scale: CGFloat = 0.8
+    static let hub = CGPoint(x: 112, y: 60), size = CGSize(width: 176, height: 180), home = 157.0, full = 122.0, enough = 100.0, reach = 100.0, scale: CGFloat = 0.8
     private struct Arm: Shape {
         func path(in r: CGRect) -> Path {
             Path { p in
@@ -135,25 +139,37 @@ struct WindLever: View {
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 Arm().fill(Chrome.shine); Arm().stroke(Color(white: 0.42), lineWidth: 0.8)
-                RoundedRectangle(cornerRadius: 9).fill(Color(white: 0.17)).strokeBorder(Color(white: 0.42), lineWidth: 1).frame(width: 36, height: 23).overlay { HStack(spacing: 5) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(Color(white: 0.4)).frame(width: 1.5, height: 12) } } }.offset(x: Self.hub.x + 74, y: Self.hub.y - 11.5)
+                RoundedRectangle(cornerRadius: 11).fill(Color(white: 0.17)).strokeBorder(Color(white: 0.42), lineWidth: 1).frame(width: 44, height: 30).overlay { HStack(spacing: 6) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(slack ? Color(white: 0.4) : Theme.sun).frame(width: 2, height: 15) } } }.offset(x: Self.hub.x + 70, y: Self.hub.y - 15)
             }.frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading).rotationEffect(.degrees(a), anchor: mid).shadow(color: .black.opacity(0.4), radius: 4, y: 4)
             VStack(spacing: 0) { Text("\(left)").font(Chrome.digits(27)).monospacedDigit().foregroundStyle(Theme.ink).contentTransition(.numericText(countsDown: true)).animation(.snappy, value: left) }
                 .frame(width: 54, height: 54).background(Color(white: 0.05), in: Circle()).overlay { Circle().strokeBorder(Color(white: 0.9), lineWidth: 2.5) }.offset(x: Self.hub.x - 27, y: Self.hub.y - 27).allowsHitTesting(false)
         }.frame(width: Self.size.width, height: Self.size.height)
-        .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 2).onChanged { d in
-            if hand == nil { hand = at(d.startLocation); click = 0; gone = false }; if gone { return }
+        .contentShape(Path(CGRect(x: -24, y: 0, width: Self.size.width + 24, height: Self.size.height)))
+        .gesture(DragGesture(minimumDistance: 0).onChanged { d in
+            if hand == nil { hand = at(d.startLocation); gone = false; moved = false }
+            let x = d.translation.width, y = d.translation.height; if hypot(x, y) > 10 { moved = true }; if gone || !moved { return }
             var s = hand! - at(d.location); if s < -180 { s += 360 }; if s > 180 { s -= 360 }
-            if wound || !free { turn = min(9, max(0, s * 0.2)); return }      // phim đã lên rồi thì cần chỉ lỏng một chút
-            turn = min(Self.full, max(0, s)); let k = Int(turn / (Self.full - 5) * Double(Clack.cogs)); if k > click { Clack.cog(k - 1); click = k }
-            if turn >= Self.full - 5 { gone = true; Clack.locked(); done() }
-        }.onEnded { _ in hand = nil; if gone { Clack.back(); withAnimation(.easeIn(duration: 0.1)) { turn = 0 } } else { withAnimation(.spring(duration: 0.28, bounce: 0.12)) { turn = 0 } } })      // lên phim xong thì cần bật về, đập chốt đúng lúc có tiếng
-        .onChange(of: swing) { _, _ in
-            withAnimation(.easeInOut(duration: 0.28)) { turn = Self.full } completion: { withAnimation(.easeIn(duration: 0.1).delay(0.14)) { turn = 0 } }      // bằng đúng tiếng gạt thật
-            Clack.wind()
-        }
-        .accessibilityElement().accessibilityLabel("Lên phim").accessibilityValue(tr("Còn %ld tấm", left)).accessibilityAddTraits(.isButton).accessibilityAction { if !wound && free { Clack.wind(); done() } }
+            if slack { turn = min(9, max(0, s * 0.2)); return }      // phim đã lên rồi thì cần chỉ lỏng một chút
+            // lấy số lớn hơn giữa góc quay quanh trục và quãng kéo thẳng, để ngón tay đi lệch đường cong vẫn gạt được. Kéo ngược lên hay sang trái thì không tính.
+            let pull = x + y > 0 ? max(x, y, (x + y) * 0.7) / Self.reach * Self.full : 0
+            turn = min(Self.full, max(0, min(s, 150), pull)); let sum = kept + turn, k = min(Clack.cogs, Int(sum / Self.enough * Double(Clack.cogs))); if k > click { Clack.cog(k - 1); click = k }
+            if sum >= Self.enough { gone = true; kept = 0; click = 0; Clack.locked(); withAnimation(.easeOut(duration: 0.07)) { turn = Self.full }; done() }
+        }.onEnded { _ in
+            hand = nil
+            if gone { Clack.back(); withAnimation(.easeIn(duration: 0.1)) { turn = 0 }; return }      // lên phim xong thì cần bật về, đập chốt đúng lúc có tiếng
+            if !moved { if slack { hint() } else { sweep(); done() }; return }
+            if !slack { kept += turn }; withAnimation(.spring(duration: 0.28, bounce: 0.12)) { turn = 0 }
+        })
+        .onChange(of: swing) { _, _ in sweep() }
+        .onChange(of: nudge) { _, _ in hint() }
+        .accessibilityElement().accessibilityLabel("Lên phim").accessibilityValue(tr("Còn %ld tấm", left)).accessibilityAddTraits(.isButton).accessibilityAction { if !slack { sweep(); done() } }
     }
+    /// Cần tự gạt một vòng, dài bằng đúng tiếng gạt thật.
+    private func sweep() {
+        kept = 0; click = 0; Clack.wind()
+        withAnimation(.easeInOut(duration: 0.28)) { turn = Self.full } completion: { withAnimation(.easeIn(duration: 0.1).delay(0.14)) { turn = 0 } }
+    }
+    private func hint() { withAnimation(.easeOut(duration: 0.09)) { turn = slack ? 6 : 20 } completion: { withAnimation(.spring(duration: 0.3, bounce: 0.35)) { turn = 0 } } }
 }
 
 /// Nút chụp mạ crôm có vành khía. Đang phơi sáng thì vành là vòng tiến độ.
@@ -230,7 +246,8 @@ struct Curtain: View {
 /// Tiếng và rung của máy cơ. Tiếng cắt từ bản thu một máy ảnh cơ thật (Tools/tieng_may.py), rung đặt đúng các nhịp gõ trong bản thu.
 /// Kêu cả khi iPhone đang để im lặng, vì đây là tiếng người dùng tự chọn: muốn im thì tắt "Tiếng máy" trong máy ảnh. Không ngắt nhạc đang phát.
 @MainActor enum Clack {
-    private static let engine = AVAudioEngine(), nodes = (0..<5).map { _ in AVAudioPlayerNode() }
+    private static var engine = AVAudioEngine(), nodes = (0..<5).map { _ in AVAudioPlayerNode() }
+    private static var watching = false, deaf = false, rings: [String: SystemSoundID] = [:]      // deaf: bộ phát không chạy thật, chuyển sang tiếng hệ thống
     private static var next = 0, wired = false, turn = 0, haptic: CHHapticEngine?, beats: [String: CHHapticPatternPlayer] = [:]
     static var on = true                          // tắt tiếng thì vẫn rung
     static let cogs = 12                          // số nấc bánh cóc trong một lần gạt cần
@@ -248,10 +265,12 @@ struct Curtain: View {
     private static let wide = tape.flatMap { AVAudioFormat(standardFormatWithSampleRate: $0.format.sampleRate, channels: 2) }
     private static let sounds: [String: AVAudioPCMBuffer] = {
         guard let tape, let wide, let s = tape.floatChannelData?[0] else { return [:] }
-        return cuts.compactMapValues { at, n in
+        // tiếng bánh cóc trong bản thu nhỏ hơn hẳn các phím khác: nâng cho đều
+        return Dictionary(uniqueKeysWithValues: cuts.compactMap { name, cut -> (String, AVAudioPCMBuffer)? in
+            let (at, n) = cut, up: Float = name.hasPrefix("cog") ? 1.5 : 1
             guard at + n <= Int(tape.frameLength), let b = AVAudioPCMBuffer(pcmFormat: wide, frameCapacity: AVAudioFrameCount(n)), let o = b.floatChannelData else { return nil }
-            b.frameLength = AVAudioFrameCount(n); for c in 0..<2 { o[c].update(from: s + at, count: n) }; return b
-        }
+            b.frameLength = AVAudioFrameCount(n); for c in 0..<2 { for i in 0..<n { o[c][i] = s[at + i] * up } }; return (name, b)
+        })
     }()
     /// Âm lượng iPhone đang nhỏ. Ở kiểu Máy phim nút âm lượng là nút chụp, nên người dùng khó tự nhận ra.
     static var faint: Bool { on && AVAudioSession.sharedInstance().outputVolume < 0.45 }
@@ -281,9 +300,9 @@ struct Curtain: View {
         "drop": [(0, 1, 0.4), (0.05, 1, 0.35), (0.11, 0.8, 0.4)],
         "shut": [(0.02, 1, 0.4), (0.07, 1, 0.4)], "dead": [(0, 0.8, 0.3)], "up": [(0, 0.5, 0.6)]]
     static func start() {
-        let a = AVAudioSession.sharedInstance(); try? a.setCategory(.playback, options: .mixWithOthers); try? a.setPreferredIOBufferDuration(0.005); try? a.setActive(true)
+        alive = true; let a = AVAudioSession.sharedInstance(); try? a.setCategory(.playback, options: .mixWithOthers); try? a.setPreferredIOBufferDuration(0.005); try? a.setActive(true)
         if haptic == nil, CHHapticEngine.capabilitiesForHardware().supportsHaptics, let h = try? CHHapticEngine() {
-            h.playsHapticsOnly = true; h.isAutoShutdownEnabled = true; h.resetHandler = { Task { @MainActor in haptic = nil; beats = [:]; if engine.isRunning { start() } } }; haptic = h
+            h.playsHapticsOnly = true; h.isAutoShutdownEnabled = true; h.resetHandler = { Task { @MainActor in haptic = nil; beats = [:]; if alive { start() } } }; haptic = h
             beats = knocks.compactMapValues { k in
                 var e = k.map { CHHapticEvent(eventType: .hapticTransient, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: $0.1), CHHapticEventParameter(parameterID: .hapticSharpness, value: $0.2)], relativeTime: $0.0) }
                 // một nhịp gõ đơn đã hết cỡ thì không mạnh hơn được nữa. Muốn tay cảm thấy mạnh hơn thì phải kéo dài: mỗi cú đập nối thêm một nhịp rung hết cỡ.
@@ -292,15 +311,52 @@ struct Curtain: View {
             }
         }
         try? haptic?.start()
-        guard let wide else { return }
-        if !wired { wired = true; for n in nodes { engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: wide) } }
-        guard !engine.isRunning, (try? engine.start()) != nil else { return }; nodes.forEach { $0.play() }
+        watch(); guard let wide else { return }
+        if !wired { wire(wide) }; if engine.isRunning { return }
+        if (try? engine.start()) == nil { wire(wide); try? engine.start() }      // bộ phát hỏng thì dựng cái mới
+        guard engine.isRunning else { deaf = true; return }
+        nodes.forEach { $0.play() }
+        // báo đang chạy chưa chắc có tiếng ra loa: xem đồng hồ của đường ra có nhích không
+        let e = engine
+        Task { try? await Task.sleep(for: .milliseconds(200)); let t = e.outputNode.lastRenderTime?.sampleTime; try? await Task.sleep(for: .milliseconds(300)); if e === engine, e.isRunning { deaf = t == nil || t == e.outputNode.lastRenderTime?.sampleTime } }
     }
-    static func stop() { if engine.isRunning { nodes.forEach { $0.stop() }; engine.stop() }; haptic?.stop() }
-    private static func play(_ names: String...) {
-        guard on, wired else { return }; if !engine.isRunning { start() }; guard engine.isRunning else { return }      // cuộc gọi hay tai nghe có thể đã dừng tiếng
+    private static func wire(_ f: AVAudioFormat) {
+        if wired { engine.stop(); engine = AVAudioEngine(); nodes = nodes.map { _ in AVAudioPlayerNode() } }
+        wired = true; for n in nodes { engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: f) }
+    }
+    /// Đổi loa, tai nghe, cuộc gọi hay hệ thống dựng lại phần tiếng đều làm bộ phát dừng: dựng lại ngay, khỏi đợi lần bấm sau.
+    private static func watch() {
+        guard !watching else { return }; watching = true; let c = NotificationCenter.default
+        c.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { _ in Task { @MainActor in if alive { start() } } }
+        c.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { n in
+            let over = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue
+            if over { Task { @MainActor in if alive { start() } } }
+        }
+        c.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { _ in Task { @MainActor in haptic = nil; beats = [:]; if let wide { wire(wide) }; if alive { start() } } }
+    }
+    private static var alive = false              // đang ở kiểu Máy phim
+    static func stop() { alive = false; if engine.isRunning { nodes.forEach { $0.stop() }; engine.stop() }; haptic?.stop() }
+    /// Nói rõ tiếng đang ra đâu, để biết vì sao không nghe thấy.
+    static func report() -> String {
+        shutter(); let a = AVAudioSession.sharedInstance(), v = Int((a.outputVolume * 100).rounded()), o = a.currentRoute.outputs.first?.portName ?? "?"
+        return tr(!engine.isRunning || deaf ? "Bộ phát tiếng lỗi, đang dùng tiếng hệ thống. Âm lượng %ld%%, ra %@" : "Đang phát tiếng máy. Âm lượng %ld%%, ra %@", v, o)
+    }
+    private static func play(_ s: String) {
+        guard on else { return }; if !engine.isRunning { start() }      // cuộc gọi hay tai nghe có thể đã dừng tiếng
+        if !engine.isRunning || deaf || AVAudioSession.sharedInstance().outputVolume < 0.1 { ring(s); return }
+        guard let b = sounds[s] else { return }
         let n = nodes[next]; next = (next + 1) % nodes.count; if !n.isPlaying { n.play() }
-        for (i, s) in names.enumerated() { if let b = sounds[s] { n.scheduleBuffer(b, at: nil, options: i == 0 ? .interrupts : []) } }
+        n.scheduleBuffer(b, at: nil, options: .interrupts)
+    }
+    /// Phát bằng tiếng hệ thống: to nhỏ theo âm lượng chuông, giống tiếng chụp của iPhone.
+    private static func ring(_ s: String) {
+        if rings[s] == nil, let b = sounds[s] {
+            let u = FileManager.default.temporaryDirectory.appendingPathComponent("may-\(s).wav"); try? FileManager.default.removeItem(at: u)
+            let k: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: b.format.sampleRate, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false]
+            do { let f = try AVAudioFile(forWriting: u, settings: k, commonFormat: .pcmFormatFloat32, interleaved: false); try f.write(from: b) } catch { return }
+            var id: SystemSoundID = 0; if AudioServicesCreateSystemSoundID(u as CFURL, &id) == noErr { rings[s] = id }
+        }
+        if let id = rings[s] { AudioServicesPlaySystemSound(id) }
     }
     private static func knock(_ s: String, or plain: () -> Void = {}) {
         guard let haptic, let b = beats[s] else { plain(); return }
@@ -317,7 +373,7 @@ struct Curtain: View {
     static func shut() { play("shut"); knock("shut") { Haptic.done() } }
     /// Phơi xong ở tốc độ chậm: gương sập xuống.
     static func drop() { knock("drop") { Haptic.done() } }
-    static func dead() { knock("dead") { Haptic.tick() } }      // chưa lên phim: nút cứng, không kêu
+    static func dead() { play("tick0"); knock("dead") { Haptic.tick() } }      // chưa lên phim: nút cứng, kêu một tiếng cạch
     static func letGo() { knock("up") }
 }
 

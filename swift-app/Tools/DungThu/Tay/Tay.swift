@@ -171,10 +171,15 @@ final class Tay: XCTestCase {
         XCTAssertEqual(left(), "Còn 36 tấm"); shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 35 tấm")
         shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 35 tấm", "chưa lên phim mà vẫn chụp được"); shot("chualen")
         // gạt cần theo hai đoạn thẳng nối nhau không được trong một lần kéo, nên kéo thẳng từ đầu cần xuống dưới rồi sang phải: góc quay vẫn đủ
-        let f = lever.frame, o = app.coordinate(withNormalizedOffset: .zero), hub = CGPoint(x: f.minX + 112 * 0.8, y: f.minY + 60 * 0.8)      // 0.8 = WindLever.scale
+        let f = lever.frame, o = app.coordinate(withNormalizedOffset: .zero), hub = CGPoint(x: f.maxX - 64 * 0.8, y: f.minY + 60 * 0.8)      // 0.8 = WindLever.scale
         o.withOffset(CGVector(dx: hub.x - 68, dy: hub.y + 28)).press(forDuration: 0.1, thenDragTo: o.withOffset(CGVector(dx: hub.x + 38, dy: hub.y + 18))); sleep(1)
         shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 34 tấm", "gạt cần rồi mà không chụp được"); shot("dalen")
-        press("Tự lên phim"); sleep(1); for _ in 0..<3 { shutter.tap(); sleep(2) }; XCTAssertEqual(left(), "Còn 31 tấm", "tự lên phim không chạy")
+        // chạm một cái: cần tự gạt. Kéo thẳng sang phải, rồi kéo ngắn hai lượt: đều phải lên phim
+        let tip = o.withOffset(CGVector(dx: hub.x - 68, dy: hub.y + 28)); tip.tap(); sleep(2); shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 33 tấm", "chạm cần mà không lên phim")
+        tip.press(forDuration: 0.1, thenDragTo: tip.withOffset(CGVector(dx: 90, dy: 0))); sleep(1); shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 32 tấm", "kéo thẳng mà không lên phim")
+        tip.press(forDuration: 0.1, thenDragTo: tip.withOffset(CGVector(dx: 45, dy: 0))); sleep(1); shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 32 tấm", "gạt một nửa mà đã lên phim"); shot("gatdo")
+        tip.press(forDuration: 0.1, thenDragTo: tip.withOffset(CGVector(dx: 50, dy: 0))); sleep(1); shutter.tap(); sleep(2); XCTAssertEqual(left(), "Còn 31 tấm", "gạt hai lượt mà không lên phim")
+        press("Tự lên phim"); sleep(1); for _ in 0..<3 { shutter.tap(); sleep(2) }; XCTAssertEqual(left(), "Còn 28 tấm", "tự lên phim không chạy")
         // núm tốc độ: chạm nửa trái là nhích một nấc sang số kế tiếp phía trái
         let dial = app.descendants(matching: .any)["Tốc độ"].firstMatch; let was = dial.value as? String; dial.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap(); sleep(2); XCTAssertNotEqual(dial.value as? String, was); note("tốc độ \(was ?? "") thành \(dial.value as? String ?? "")"); shot("tocdo")
     }

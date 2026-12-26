@@ -41,6 +41,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
 
     private func setup() -> Bool {
         session.beginConfiguration(); defer { session.commitConfiguration() }
+        session.automaticallyConfiguresApplicationAudioSession = false      // tiếng máy cơ do app tự lo, phần chụp ảnh không được đụng vào
         session.sessionPreset = .photo
         for i in session.inputs { session.removeInput(i) }
         let types: [AVCaptureDevice.DeviceType] = front ? [.builtInTrueDepthCamera, .builtInWideAngleCamera] : [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
@@ -234,7 +235,6 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     var slow: Bool { (device?.exposureDuration.seconds ?? 0) > 1 / 18.0 }
     var onTaken: (() -> Void)?               // đã phơi xong tấm ảnh, chưa xử lý
     func photoOutput(_ o: AVCapturePhotoOutput, didCapturePhotoFor r: AVCaptureResolvedPhotoSettings) { DispatchQueue.main.async { self.onTaken?() } }
-    var canHush: Bool { if #available(iOS 18.0, *) { return photo.isShutterSoundSuppressionSupported }; return false }
     func shoot(flash: Bool, hush: Bool = false, _ f: @escaping (URL?) -> Void) {
         q.async {
             guard self.ready, self.session.isRunning else { f(nil); return }
@@ -362,8 +362,10 @@ struct CameraScreen: View {
     @AppStorage("tocdo") private var speed = 0             // nấc trên núm tốc độ, 0 = tự động
     @AppStorage("cuonphim") private var roll = 36          // số tấm còn lại trong cuộn
     @AppStorage("dalenphim") private var wound = true
+    @State private var early = false             // đã gạt cần ngay sau khi chụp, lúc ảnh còn đang về
+    @State private var nudge = 0
     @AppStorage("tulenphim") private var autoWind = false
-    @AppStorage("tiengmay") private var sound = true
+    @AppStorage("tiengmay2") private var sound = true
     @AppStorage("phimlientiep") private var stay = true    // chụp xong ở lại máy, ảnh tự lưu
     @State private var turning: Int?                       // nấc đang xoay qua, chưa nhấc tay
     @State private var ev = 0.0
@@ -526,6 +528,7 @@ struct CameraScreen: View {
             Toggle(isOn: $stay) { Label("Chụp xong ở lại máy", systemImage: "square.stack") }
             if canDepth { Toggle(isOn: Binding(get: { portrait && long == 0 }, set: { portrait = $0; if $0 && long > 0 { setDial(0) }; shooter.setPortrait($0) })) { Label("Chân dung", systemImage: "person.and.background.dotted") } }
             Toggle(isOn: Binding(get: { sound }, set: { sound = $0; Clack.on = $0 })) { Label("Tiếng máy", systemImage: "speaker.wave.2") }
+            Button { sound = true; Clack.on = true; note = Clack.report(); fade(5) } label: { Label("Thử tiếng máy", systemImage: "waveform") }
         } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 42, height: 44).contentShape(Rectangle()) }.foregroundStyle(Theme.ink).accessibilityLabel("Tùy chọn khác")
     }
     private func menuName(_ c: Camera) -> String { ProTag.shows(c.p != 0) ? c.title + "  PRO" : c.title }
@@ -542,7 +545,7 @@ struct CameraScreen: View {
                 SpeedDial(at: dial, told: { turning = $0; tellDial($0) }, turn: setDial).scaleEffect(0.85, anchor: .topLeading).offset(x: 12, y: 7).disabled(busy)
                 Rectangle().fill(Chrome.red).frame(width: 2.5, height: 10).offset(x: 56.7, y: -5)
                 GeometryReader { g in
-                    WindLever(left: roll, wound: wound, free: !busy, swing: swing) { wound = true }.scaleEffect(WindLever.scale, anchor: .topTrailing).offset(x: g.size.width - WindLever.size.width, y: 5)
+                    WindLever(left: roll, slack: early || (wound && !(busy && exposed == nil)), swing: swing, nudge: nudge) { if wound { early = true } else { wound = true } }.scaleEffect(WindLever.scale, anchor: .topTrailing).offset(x: g.size.width - WindLever.size.width, y: 5)
                     ReleaseButton(exposed: exposed, press: press).scaleEffect(0.88).position(x: g.size.width * 0.465, y: 50).disabled(denied).accessibilityLabel(tr(exposed == nil ? "Chụp" : "Dừng phơi sáng"))
                     if m.lastShot != nil || m.rolling > 0 { lastButton.scaleEffect(0.8).position(x: g.size.width * 0.465, y: 113) }
                 }
@@ -552,11 +555,14 @@ struct CameraScreen: View {
             }.frame(height: 136).frame(maxWidth: .infinity)
         }
     }
+    private func key() { if film { Clack.tick() } else { Haptic.tick() } }
     private func windNow() { swing += 1; wound = true }
+    /// Phim vừa chạy qua một tấm. Tay nhanh đã gạt cần rồi thì thôi.
+    private func used() { wound = early; early = false; if autoWind && !wound { windNow() } }
     /// Một tấm đã chụp xong: trừ vào cuộn, chờ lên phim.
     private func spend() {
-        roll -= 1; wound = false; if roll <= 0 { roll = 36; note = tr("Hết cuộn, đã lắp cuộn mới"); fade() }
-        if autoWind { windNow() }
+        roll -= 1; if roll <= 0 { roll = 36; note = tr("Hết cuộn, đã lắp cuộn mới"); fade() }
+        used()
     }
 
 
@@ -584,20 +590,20 @@ struct CameraScreen: View {
     private func press() {
         if exposed != nil { shooter.endLong(); if !film { Haptic.tap() }; return }
         if busy || denied { return }
-        if left > 0 { waiting?.cancel(); left = 0; Haptic.tick(); return }
+        if left > 0 { waiting?.cancel(); left = 0; key(); return }
         // máy Pro thì cứ ngắm thử thoải mái. Chỉ hỏi mua khi tấm này sẽ tự lưu thẳng vào Ảnh, còn lại thì hỏi lúc bấm Lưu.
         if long > 0 || stay1 && Catalog.cam(cam)?.p ?? 0 != 0, !Store.shared.need() { return }
-        if film && !wound { Clack.dead(); note = tr("Gạt cần để lên phim"); fade(); return }
-        if delay == 0 { snap(); return }
+        if film && !wound { Clack.dead(); nudge += 1; note = tr("Gạt hoặc chạm cần để lên phim"); fade(1.4); return }
+        early = false; if delay == 0 { snap(); return }
         left = delay
         waiting = Task {
-            while left > 0 { Haptic.tick(); try? await Task.sleep(for: .seconds(1)); if Task.isCancelled { left = 0; return }; withAnimation(.snappy) { left -= 1 } }
+            while left > 0 { key(); try? await Task.sleep(for: .seconds(1)); if Task.isCancelled { left = 0; return }; withAnimation(.snappy) { left -= 1 } }
             snap()
         }
     }
     /// Tấm chụp gần nhất, chạm để mở ra chỉnh.
     private var lastButton: some View {
-        Button { guard m.lastShot != nil else { return }; Haptic.tick(); waiting?.cancel(); shooter.stop(); done(nil, cam, false); m.openLast() } label: {
+        Button { guard m.lastShot != nil else { return }; key(); waiting?.cancel(); shooter.stop(); done(nil, cam, false); m.openLast() } label: {
             ZStack {
                 if let l = m.lastShot { Image(uiImage: l.thumb).resizable().scaledToFill().frame(width: 46, height: 46).clipShape(RoundedRectangle(cornerRadius: 11)).overlay { RoundedRectangle(cornerRadius: 11).stroke(Theme.ink.opacity(0.7), lineWidth: 1.5) } } else { RoundedRectangle(cornerRadius: 11).fill(Theme.up.opacity(0.6)) }
                 if m.rolling > 0 { ProgressView().tint(Theme.ink).frame(width: 46, height: 46).background(.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 11)) }
@@ -628,7 +634,7 @@ struct CameraScreen: View {
         }.padding(4).background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 7)).accessibilityHidden(true)
     }
     private func setPair(_ p: Pair) {
-        Haptic.tick(); if p != pair { drop1() }; pair = p
+        key(); if p != pair { drop1() }; pair = p
         note = tr(p == .off ? "Chụp từng ảnh như thường" : first != nil ? "Giờ chụp tấm thứ hai" : p == .over ? "Chụp tấm thứ nhất" : "Chụp nửa thứ nhất"); fade(1.2)
     }
     private func drop1() { if let f = first { try? FileManager.default.removeItem(at: f.url) }; first = nil; seen = nil; shooter.setUnder(nil) }
@@ -640,14 +646,14 @@ struct CameraScreen: View {
             let t = FileManager.default.temporaryDirectory.appendingPathComponent("chong-dau.\(u.pathExtension)"); try? FileManager.default.removeItem(at: t)
             guard (try? FileManager.default.moveItem(at: u, to: t)) != nil else { note = tr("Chưa chụp được, thử lại nhé"); fade(); return }
             let s = Twice.Shot(url: t, turn: turn); first = s
-            if pair == .over { shooter.setUnder(s); note = tr("Giờ chụp tấm thứ hai đè lên"); fade(2.2); return }
+            if pair == .over { early = false; shooter.setUnder(s); note = tr("Giờ chụp tấm thứ hai đè lên"); fade(2.2); return }
             Task { seen = await Task.detached { () -> UIImage? in
                 let o: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 260]
                 guard let q = CGImageSourceCreateWithURL(t as CFURL, nil), let g = CGImageSourceCreateThumbnailAtIndex(q, 0, o as CFDictionary) else { return nil }
                 return UIImage(cgImage: g, scale: 1, orientation: [90: .left, 180: .down, 270: .right][((turn % 360) + 360) % 360] ?? .up)
             }.value }
             // máy nửa khung thật phải lên phim giữa hai nửa
-            if film { wound = false; if autoWind { windNow() } }
+            if film { used() }
             note = tr("Giờ chụp nửa thứ hai"); fade(2.2); return
         }
         busy = true; note = tr("Đang ghép hai tấm…"); let half = pair == .half
@@ -697,7 +703,7 @@ struct CameraScreen: View {
             shooter.expose(Double(long)) { u in DispatchQueue.main.async { busy = false; exposed = nil; if film { Clack.shut() }; if let u { if !film { Haptic.done() }; arrived(u, shooter.turned, false) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
             return
         }
-        busy = true; let own = film && sound && shooter.canHush
+        busy = true; let own = film && sound      // máy nào không cho tắt tiếng chụp của iPhone thì hai tiếng cùng kêu
         if film { curtain += 1; let soft = speed == 6 || shooter.slow; shooter.onTaken = soft ? { Clack.drop() } : nil; Clack.shutter(sound: own, soft: soft) } else { Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false } }
         shooter.shoot(flash: flash, hush: own) { u in DispatchQueue.main.async { busy = false; if let u { arrived(u, shooter.turned, portrait && canDepth) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
     }

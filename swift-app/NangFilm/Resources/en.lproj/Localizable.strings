@@ -288,7 +288,10 @@
 "Lên phim" = "Wind film";
 "Còn %ld tấm" = "%ld shots left";
 "Hết cuộn, đã lắp cuộn mới" = "Roll finished, new roll loaded";
-"Gạt cần để lên phim" = "Wind the lever first";
+"Gạt hoặc chạm cần để lên phim" = "Pull or tap the lever to wind";
+"Thử tiếng máy" = "Test camera sound";
+"Đang phát tiếng máy. Âm lượng %ld%%, ra %@" = "Playing camera sound. Volume %ld%%, through %@";
+"Bộ phát tiếng lỗi, đang dùng tiếng hệ thống. Âm lượng %ld%%, ra %@" = "Sound player failed, using system sound. Volume %ld%%, through %@";
 "Theo năm" = "Yearly";
 "Theo tháng" = "Monthly";
 "Mua một lần" = "One-time purchase";
