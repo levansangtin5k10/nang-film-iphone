@@ -247,7 +247,7 @@ final class Subject: @unchecked Sendable {
         return (0..<n).map { (i: Int) -> UInt8 in
             if top[i] <= 0 { return 0 }
             let around: Float = base[i], rank: Float = 0.25 + 0.75 * own[i] * own[i], room: Float = max(0.1, min(1, 1.2 - 1.2 * around))
-            let most: Float = (0.12 + 3 * around) * rank * room, cap: Float = max(0.001, min(0.9, most)), over: Float = max(0, disc[i]) * 450 / cap
+            let most: Float = (0.08 + 3 * around) * rank * room, cap: Float = max(0.001, min(0.9, most)), over: Float = max(0, disc[i]) * 450 / cap
             let k: Float = powf(1 + powf(over, 1.5), -0.6667)
             return UInt8(max(0, min(255, (top[i] * k).squareRoot() * 255)))      // lưu căn bậc hai để giữ được các mức rất nhỏ
         }
