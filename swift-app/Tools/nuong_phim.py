@@ -40,6 +40,10 @@ T=dict(
 )
 DAM=.7   # stop
 XL=dict(rungngoc=28,hophach=26,he98=10,duongban=12,hn88=18,hanoi=16,xanh200=16,lamchieu=7,mem160=4,phoco=10,vang200=9,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
+def goi(T,f):
+    import lzma
+    D=T.copy(); D[:,1:]-=T[:,:-1]; open(f,'wb').write(lzma.compress(D.tobytes(),check=lzma.CHECK_CRC32,preset=6))
+
 def la(o,d,va):
     # sắc lá theo ảnh film thật (góc Lab 120 đến 140); lam và đỏ rất rực thì bớt, như lớp nhuộm chặn lại
     f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);W=M.sum(1)
@@ -93,4 +97,5 @@ if __name__=='__main__':
     # ghi phim.bin (lam, lục, đỏ; đỏ chạy nhanh nhất) theo số thứ tự "ph" trong looks.json
     import json,os
     R=sys.argv[1];L=sorted((x for x in json.load(open(R+'/looks.json')) if 'ph' in x),key=lambda x:x['ph'])
-    open(R+'/phim.bin','wb').write(b''.join((mot(x['id']).transpose(2,1,0,3)*255+.5).astype(np.uint8).tobytes() for x in L))
+    # nén cho app nhẹ đi 2 MB: mỗi lớp lam chỉ ghi phần chênh so với lớp trước, rồi nén xz. Đọc lại ở Catalog.film.
+    T=np.stack([(mot(x['id']).transpose(2,1,0,3)*255+.5).astype(np.uint8) for x in L]); goi(T,R+'/phim.bin')

@@ -114,7 +114,12 @@ enum Catalog {
     static let film: [UInt8] = {
         guard let url = folder?.appendingPathComponent("phim.bin") ?? Bundle.main.url(forResource: "phim", withExtension: "bin"),
               let d = try? Data(contentsOf: url) else { return [] }
-        return [UInt8](d)
+        if d.prefix(4) != Data([0xFD, 0x37, 0x7A, 0x58]) { return [UInt8](d) }      // bảng chưa nén
+        guard let p = try? (d as NSData).decompressed(using: .lzma) else { return [] }
+        // tệp chỉ ghi phần chênh giữa hai lớp lam liền nhau, cộng dồn lại (tràn số là cố ý)
+        var o = [UInt8](p as Data); let layer = 33 * 33 * 3, table = layer * 33
+        for i in o.indices where i % table >= layer { o[i] = o[i] &+ o[i - layer] }
+        return o
     }()
     static func look(_ id: String) -> Look { looks.first { $0.id == id } ?? looks[0] }
     static func cam(_ id: String) -> Camera? { cams.first { $0.id == id } }
