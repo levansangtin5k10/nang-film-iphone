@@ -3,9 +3,9 @@
 name: Giao diện
 on:
   push:
-    branches: [giao-dien]
+    branches: [giao-dien, giao-dien-xem]
     paths: ['swift-app/**', '.github/workflows/giao-dien.yml']
-concurrency: { group: giao-dien, cancel-in-progress: true }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
 permissions: { contents: write }
@@ -19,7 +19,7 @@ jobs:
       max-parallel: 3        # chừa chỗ cho các luồng khác
       matrix:
         v:
-          - { ten: hoimua, phan: test11HoiMua }
+          - { ten: mayphim, phan: mayphim }
           - { ten: maychup, phan: test9MayPhim }
     steps:
       - uses: actions/checkout@v4

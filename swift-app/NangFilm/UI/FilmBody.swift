@@ -6,7 +6,7 @@ import SwiftUI
 
 enum Chrome {
     static let ink = Color(white: 0.115), red = Color(red: 0.77, green: 0.25, blue: 0.06), glow = Color(red: 1, green: 0.81, blue: 0.61)
-    static let plate = LinearGradient(stops: [.init(color: Color(white: 0.95), location: 0), .init(color: Color(white: 0.825), location: 0.1), .init(color: Color(white: 0.74), location: 1)], startPoint: .top, endPoint: .bottom)
+    static let steel = LinearGradient(stops: [.init(color: Color(white: 0.86), location: 0), .init(color: Color(white: 0.68), location: 0.45), .init(color: Color(white: 0.5), location: 1)], startPoint: .top, endPoint: .bottom)
     static let shine = LinearGradient(colors: [Color(white: 0.98), Color(white: 0.64)], startPoint: .topLeading, endPoint: .bottomTrailing)
     static func digits(_ s: CGFloat) -> Font { .system(size: s, weight: .semibold).width(.condensed) }
 }
@@ -26,25 +26,15 @@ struct Leather: View {
     var body: some View { Self.tile.resizable(resizingMode: .tile) }
 }
 
-/// Chóp lăng kính ở giữa mặt trên.
-struct Prism: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in
-            let k = r.width * 0.15
-            p.move(to: CGPoint(x: r.minX + k, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX - k, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - 16)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY - 16)); p.closeSubpath()
-        }
-    }
-}
-
 /// Thẻ ghi loại film đang lắp, như mẩu vỏ hộp film cài sau lưng máy.
 struct FilmCard: View {
     let name: String, colors: [Color]
     var body: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 0) { ForEach(colors.indices, id: \.self) { colors[$0] } }.frame(width: 24)
-            Text(name).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Chrome.ink).frame(maxWidth: .infinity, alignment: .leading)
-        }.padding(.trailing, 6).frame(width: 128, height: 40).background(Color(red: 0.957, green: 0.925, blue: 0.863)).clipShape(RoundedRectangle(cornerRadius: 3))
-            .padding(3).background(Color(white: 0.66), in: RoundedRectangle(cornerRadius: 5))
+            HStack(spacing: 0) { ForEach(colors.indices, id: \.self) { colors[$0] } }.frame(width: 18)
+            Text(name).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Chrome.ink).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.trailing, 6).frame(width: 106, height: 30).background(Color(red: 0.957, green: 0.925, blue: 0.863)).clipShape(RoundedRectangle(cornerRadius: 3))
+            .padding(2.5).background(Chrome.steel, in: RoundedRectangle(cornerRadius: 5))
     }
 }
 
@@ -59,14 +49,14 @@ struct Knurl: View {
         GeometryReader { g in
             let x = g.size.width / 2 - (CGFloat(at) + 0.5) * Self.step + slip
             ZStack(alignment: .topLeading) {
-                Color(white: 0.82)
-                HStack(spacing: 0) { ForEach(marks.indices, id: \.self) { i in Text(marks[i]).font(Chrome.digits(15)).foregroundStyle(Chrome.ink.opacity(i == at ? 1 : 0.5)).frame(width: Self.step, height: 25) } }.fixedSize().offset(x: x)
+                Chrome.steel
+                HStack(spacing: 0) { ForEach(marks.indices, id: \.self) { i in Text(marks[i]).font(Chrome.digits(14)).foregroundStyle(Chrome.ink.opacity(i == at ? 1 : 0.62)).frame(width: Self.step, height: 20) } }.fixedSize().offset(x: x)
                 Canvas { c, z in
-                    var k = x.truncatingRemainder(dividingBy: 7) - 7
-                    while k < z.width { for (o, w, v) in [(0.0, 2.2, 0.28), (2.2, 2.0, 0.62), (4.2, 1.0, 0.95), (5.2, 1.8, 0.5)] { c.fill(Path(CGRect(x: k + o, y: 0, width: w, height: z.height)), with: .color(Color(white: v))) }; k += 7 }
-                }.padding(.top, 25)
-                LinearGradient(stops: [.init(color: .black.opacity(0.85), location: 0), .init(color: .clear, location: 0.28), .init(color: .clear, location: 0.72), .init(color: .black.opacity(0.85), location: 1)], startPoint: .leading, endPoint: .trailing)
-                Path { p in let m = g.size.width / 2; p.move(to: CGPoint(x: m - 5, y: 27)); p.addLine(to: CGPoint(x: m + 5, y: 27)); p.addLine(to: CGPoint(x: m, y: 21)); p.closeSubpath() }.fill(Chrome.red)
+                    let gap = Self.step / 8; var k = (x + Self.step / 2).truncatingRemainder(dividingBy: Self.step) - Self.step, n = 0      // vạch dài nằm đúng dưới mỗi số
+                    while k < z.width { let tall = n % 8 == 0; c.fill(Path(CGRect(x: k - 0.6, y: z.height - (tall ? 15 : 10), width: 1.2, height: tall ? 15 : 10)), with: .color(Chrome.ink.opacity(tall ? 0.85 : 0.6))); k += gap; n += 1 }
+                }
+                LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .clear, location: 0.2), .init(color: .clear, location: 0.8), .init(color: .black.opacity(0.6), location: 1)], startPoint: .leading, endPoint: .trailing)
+                Rectangle().fill(Chrome.red).frame(width: 2.5, height: 19).offset(x: g.size.width / 2 - 1.25, y: 19)
             }.contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                 if i0 == nil { i0 = at }
@@ -77,7 +67,7 @@ struct Knurl: View {
                 if abs(d.translation.width) < 5 { let k = Int(((d.location.x - g.size.width / 2) / Self.step).rounded()), want = min(marks.count - 1, max(0, at + k)); if want != at { Clack.tick(); turn(want) } }
                 i0 = nil; withAnimation(.snappy(duration: 0.16)) { slip = 0 }
             })
-        }.frame(height: 46).clipShape(RoundedRectangle(cornerRadius: 9)).shadow(color: .black.opacity(0.6), radius: 3, y: 2)
+        }.frame(height: 38).clipShape(RoundedRectangle(cornerRadius: 8)).shadow(color: .black.opacity(0.6), radius: 3, y: 2)
             .accessibilityElement().accessibilityLabel(tr(name)).accessibilityValue(marks.indices.contains(at) ? marks[at] : "")
             .accessibilityAdjustableAction { d in let w = at + (d == .increment ? 1 : -1); if marks.indices.contains(w) { turn(w) } }
     }
@@ -97,14 +87,14 @@ struct SpeedDial: View {
     var body: some View {
         let a = angle ?? rest
         ZStack {
-            Circle().fill(Color(white: 0.07)).shadow(color: .black.opacity(0.5), radius: 5, y: 4)
+            Circle().fill(Color(white: 0.05)).overlay { Circle().strokeBorder(Chrome.shine, lineWidth: 2) }.shadow(color: .black.opacity(0.6), radius: 5, y: 4)
             Canvas { c, z in
                 let m = CGPoint(x: z.width / 2, y: z.height / 2), R = z.width / 2
-                for i in 0..<90 { let t = Double(i) * .pi / 45; var p = Path(); p.move(to: CGPoint(x: m.x + cos(t) * (R - 6), y: m.y + sin(t) * (R - 6))); p.addLine(to: CGPoint(x: m.x + cos(t) * R, y: m.y + sin(t) * R)); c.stroke(p, with: .color(Color(white: 0.32)), lineWidth: 1.6) }
+                for i in 0..<90 { let t = Double(i) * .pi / 45; var p = Path(); p.move(to: CGPoint(x: m.x + cos(t) * (R - 7), y: m.y + sin(t) * (R - 7))); p.addLine(to: CGPoint(x: m.x + cos(t) * (R - 2.5), y: m.y + sin(t) * (R - 2.5))); c.stroke(p, with: .color(Color(white: 0.32)), lineWidth: 1.6) }
             }.rotationEffect(.degrees(a))
             Circle().fill(Color(white: 0.14)).padding(6)
-            ForEach(Self.marks.indices, id: \.self) { i in Text(Self.marks[i]).font(Chrome.digits([13.5, 13.5, 13.5, 12, 10.5][min(4, Self.marks[i].count)])).foregroundStyle(i > 6 ? Theme.sun : Theme.ink).fixedSize().offset(y: -38).rotationEffect(.degrees(Double(i) * bit + a)) }
-            Circle().fill(RadialGradient(colors: [Color(white: 0.27), Color(white: 0.18)], center: .init(x: 0.4, y: 0.35), startRadius: 0, endRadius: 24)).overlay { Circle().stroke(.black, lineWidth: 1) }.frame(width: 42, height: 42)
+            ForEach(Self.marks.indices, id: \.self) { i in Text(Self.marks[i]).font(Chrome.digits([15, 15, 15, 13.5, 11.5][min(4, Self.marks[i].count)])).foregroundStyle(i > 6 ? Theme.sun : Theme.ink).fixedSize().offset(y: -38).rotationEffect(.degrees(Double(i) * bit + a)) }
+            Circle().fill(AngularGradient(colors: [Color(white: 0.92), Color(white: 0.5), Color(white: 0.88), Color(white: 0.45), Color(white: 0.92)], center: .center)).overlay { Circle().stroke(.black, lineWidth: 1) }.frame(width: 42, height: 42)
         }.frame(width: side, height: side).contentShape(Circle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { d in
             let t = atan2(d.location.y - side / 2, d.location.x - side / 2) * 180 / .pi
@@ -130,7 +120,7 @@ struct WindLever: View {
     @State private var hand: Double?
     @State private var click = 0
     @State private var gone = false              // lượt gạt này đã lên phim xong, tay chưa buông
-    static let hub = CGPoint(x: 112, y: 60), size = CGSize(width: 176, height: 180), home = 157.0, full = 122.0
+    static let hub = CGPoint(x: 112, y: 60), size = CGSize(width: 176, height: 180), home = 157.0, full = 122.0, scale: CGFloat = 0.8
     private struct Arm: Shape {
         func path(in r: CGRect) -> Path {
             Path { p in
@@ -145,7 +135,7 @@ struct WindLever: View {
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 Arm().fill(Chrome.shine); Arm().stroke(Color(white: 0.42), lineWidth: 0.8)
-                RoundedRectangle(cornerRadius: 9).fill(Color(white: 0.085)).frame(width: 36, height: 23).overlay { HStack(spacing: 5) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(Color(white: 0.33)).frame(width: 1.5, height: 12) } } }.offset(x: Self.hub.x + 74, y: Self.hub.y - 11.5)
+                RoundedRectangle(cornerRadius: 9).fill(Color(white: 0.17)).strokeBorder(Color(white: 0.42), lineWidth: 1).frame(width: 36, height: 23).overlay { HStack(spacing: 5) { ForEach(0..<3, id: \.self) { _ in Capsule().fill(Color(white: 0.4)).frame(width: 1.5, height: 12) } } }.offset(x: Self.hub.x + 74, y: Self.hub.y - 11.5)
             }.frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading).rotationEffect(.degrees(a), anchor: mid).shadow(color: .black.opacity(0.4), radius: 4, y: 4)
             VStack(spacing: 0) { Text("\(left)").font(Chrome.digits(27)).monospacedDigit().foregroundStyle(Theme.ink).contentTransition(.numericText(countsDown: true)).animation(.snappy, value: left) }
                 .frame(width: 54, height: 54).background(Color(white: 0.05), in: Circle()).overlay { Circle().strokeBorder(Color(white: 0.9), lineWidth: 2.5) }.offset(x: Self.hub.x - 27, y: Self.hub.y - 27).allowsHitTesting(false)
@@ -202,23 +192,26 @@ struct Readout: View {
             }.frame(width: 130, height: 26)
             .overlay { Rectangle().fill(Theme.sun).frame(width: 2.5, height: 18).offset(x: min(2.3, max(-2.3, needle)) * 21, y: -3).animation(.spring(duration: 0.35, bounce: 0.3), value: needle) }
             Text("\(left)").frame(maxWidth: .infinity, alignment: .trailing)
-        }.font(Chrome.digits(17)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Chrome.glow).padding(.horizontal, 4).frame(height: 32)
+        }.font(Chrome.digits(17)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Chrome.glow).padding(.horizontal, 6).frame(height: 28)
     }
 }
 
-/// Vòng bắt nét ở giữa ô ngắm. Hai nửa hình lệch nhau do khung ngắm tự vẽ theo ống kính thật, ở đây chỉ có vành.
+/// Ô bắt nét ở giữa và các vạch khung ở mép ô ngắm. Hai nửa hình lệch nhau trong ô do khung ngắm tự vẽ theo ống kính thật.
 struct FocusScreen: View {
     let sharp: Bool
-    static let hole: CGFloat = 72
+    static let hole = CGSize(width: 84, height: 56)
     var body: some View {
         ZStack {
             Canvas { c, z in
-                let R = z.width / 2; c.clip(to: Path { p in p.addEllipse(in: CGRect(origin: .zero, size: z)); p.addEllipse(in: CGRect(x: R - Self.hole / 2, y: R - Self.hole / 2, width: Self.hole, height: Self.hole)) }, style: FillStyle(eoFill: true))
-                var p = Path(); for i in stride(from: -z.width, through: z.width, by: 4) { p.move(to: CGPoint(x: i, y: 0)); p.addLine(to: CGPoint(x: i + z.width, y: z.height)); p.move(to: CGPoint(x: i + z.width, y: 0)); p.addLine(to: CGPoint(x: i, y: z.height)) }
-                c.stroke(p, with: .color(.white.opacity(0.16)), lineWidth: 0.7)
-            }.opacity(sharp ? 0.25 : 1).animation(.easeOut(duration: 0.3), value: sharp)
-            Circle().stroke(.white.opacity(0.28), lineWidth: 0.7); Circle().stroke(.black.opacity(0.5), lineWidth: 0.7).frame(width: Self.hole, height: Self.hole); Rectangle().fill(.black.opacity(0.35)).frame(width: Self.hole, height: 0.7)
-        }.frame(width: 112, height: 112).allowsHitTesting(false).accessibilityHidden(true)
+                let a: CGFloat = 12, L: CGFloat = min(30, z.width * 0.09), r = CGRect(origin: .zero, size: z).insetBy(dx: a, dy: a)
+                var p = Path()
+                for (x, y, i, j) in [(r.minX, r.minY, 1.0, 1.0), (r.maxX, r.minY, -1.0, 1.0), (r.minX, r.maxY, 1.0, -1.0), (r.maxX, r.maxY, -1.0, -1.0)] { p.move(to: CGPoint(x: x + i * L, y: y)); p.addLine(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x, y: y + j * L)) }
+                for x in [r.minX, r.maxX] { p.move(to: CGPoint(x: x, y: r.midY - L)); p.addLine(to: CGPoint(x: x, y: r.midY + L)) }
+                c.addFilter(.shadow(color: .black.opacity(0.45), radius: 1.5)); c.stroke(p, with: .color(.white.opacity(0.85)), lineWidth: 2.5)
+            }
+            RoundedRectangle(cornerRadius: 5).stroke(.black.opacity(0.35), lineWidth: 2.5).frame(width: Self.hole.width, height: Self.hole.height)
+            RoundedRectangle(cornerRadius: 5).stroke(.white.opacity(sharp ? 0.8 : 0.45), lineWidth: 1.2).frame(width: Self.hole.width, height: Self.hole.height).animation(.easeOut(duration: 0.3), value: sharp)
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
