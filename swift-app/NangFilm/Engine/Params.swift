@@ -81,6 +81,7 @@ struct Look: Decodable, Identifiable {
     let bn: Float
     let bt: [Float]?
     let skp: Float
+    let nt: Float?     // gỡ sắc ám ở chỗ xám trắng
 }
 
 struct Camera: Decodable, Identifiable {

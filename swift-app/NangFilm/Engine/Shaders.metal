@@ -226,7 +226,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     float4 g1 = gT.sample(lin, p), g2 = gW.sample(lin, p);
     float3 l = pow(max(q, 0.), float3(2.2)); float y0 = dot(l, L);
     if (u.headroom < 1.01) {   // vùng cháy của ảnh thường: kéo về trung tính. RAW còn dư sáng thì giữ màu thật.
-        float mo = max(min(o.r, o.g), min(max(o.r, o.g), o.b)), cl = smoothstep(.9, .995, mo);
+        float mo = max(min(o.r, o.g), min(max(o.r, o.g), o.b)), cl = smoothstep(.9, .995, mo) * mix(.15, 1., smoothstep(.2, .6, min(o.r, min(o.g, o.b))));     // hoa vàng rực có hai kênh gần kịch trần nhưng chưa cháy
         if (cl > 0.) { float ml = max(l.r, max(l.g, l.b)); l = mix(l, float3(mix(dot(l, L), ml, .65)), cl * .55); y0 = dot(l, L); }
     }
     l *= exp2(float3(.42 * u.warm + .1 * u.tint, -.24 * u.tint, -.5 * u.warm + .1 * u.tint));
