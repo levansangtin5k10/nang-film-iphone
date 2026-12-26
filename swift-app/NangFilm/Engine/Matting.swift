@@ -12,8 +12,8 @@ enum Matting {
     #endif
     struct Result { var coef: [Float16]; var alpha: [UInt8] }     // độ phủ = coef.rgb · màu + coef.a
 
-    /// `px`: ảnh RGBA8, `mask`: mặt nạ thô 0...1 cùng cỡ, `faces`, `pets`: khung các khuôn mặt, chó mèo (0...1, gốc ở góc trên bên trái).
-    static func refine(_ px: [UInt8], _ mask: [Float], _ w: Int, _ h: Int, faces: [CGRect] = [], pets: [CGRect] = []) -> Result {
+    /// `px`: ảnh RGBA8, `mask`: mặt nạ thô 0...1 cùng cỡ, `faces`: khung các khuôn mặt (0...1, gốc ở góc trên bên trái).
+    static func refine(_ px: [UInt8], _ mask: [Float], _ w: Int, _ h: Int, faces: [CGRect] = []) -> Result {
         #if os(macOS)
         if let d = dump {
             var b = Data("\(w) \(h)\n".utf8); b.reserveCapacity(w * h * 4 + 16)
@@ -31,7 +31,7 @@ enum Matting {
         let deep = three[2]
         let rin = max(3, 8 * k), rout = max(2, 4 * k)
         // chân, tay, cành mảnh hơn dải viền: giữ đường giữa làm chỗ chắc chắn, kẻo cả chân bị giải nhầm thành phông khi hai bên cùng tối
-        let tress = crown(faces, w, h), fuzz = fur(tress, pets, w, h)
+        let tress = crown(faces, w, h)
         let widest = peak(inside, w, h, Int(rin)), thin = 3 * k
         func spine(_ i: Int) -> Bool { inside[i] > thin && inside[i] <= rin && widest[i] <= rin && inside[i] >= 0.75 * widest[i] && mask[i] > 0.9 }
         var x = mask, open = [Bool](repeating: false, count: n), slim = open, box = (x0: w, y0: h, x1: -1, y1: -1)
@@ -56,8 +56,8 @@ enum Matting {
                 let t = max(0, min(1, (outside[i] - 1.5 * k) / (rout * (1 + tress[i]) - 1.5 * k))); x[i] *= 1 - t * t * (3 - 2 * t)
             }
             attach(&x, open, slim, w, h)
-            calm(&x, I, open, fuzz, w, h, k)
-            let hair = trim(&x, open, fuzz, w, h, k)
+            calm(&x, I, open, tress, w, h, k)
+            let hair = trim(&x, open, tress, w, h, k)
             fit(x, I, cells, w, r, area, &out)
             // mép liền thì bám theo đường vừa gọt, không bám theo màu: phông có vệt cùng màu da sẽ không mọc thành răng cưa
             for i in 0..<n where open[i] && hair[i] < 1 {
@@ -172,20 +172,6 @@ enum Matting {
                 // má và cằm là mép da liền, chỉ hai bên mới có tóc xõa
                 let low = max(0, min(1, (v - 0.14) / 0.2)), side = max(0, min(1, (abs(u) - 0.3) / 0.12)), keep = 1 - low * (1 - side)
                 z[y * w + x] = max(z[y * w + x], t * t * (3 - 2 * t) * keep)
-            } }
-        }
-        return z
-    }
-
-    /// Thêm bộ lông của chó mèo vào vùng tóc: lông tơ ở mép cũng phải giữ, gọt đi trông như hình dán.
-    private static func fur(_ tress: [Float], _ pets: [CGRect], _ w: Int, _ h: Int) -> [Float] {
-        var z = tress
-        for f in pets where f.height * CGFloat(h) > 60 {
-            let fw = Float(f.width) * Float(w), fh = Float(f.height) * Float(h), soft = max(4, 0.08 * min(fw, fh))
-            let x0 = Float(f.minX) * Float(w) - soft, x1 = x0 + fw + 2 * soft, y0 = Float(f.minY) * Float(h) - soft, y1 = y0 + fh + 2 * soft
-            for y in max(0, Int(y0))..<max(0, min(h, Int(y1))) { for x in max(0, Int(x0))..<max(0, min(w, Int(x1))) {
-                let u = min(Float(x) - x0, x1 - Float(x)), v = min(Float(y) - y0, y1 - Float(y)), t = max(0, min(1, min(u, v) / soft))
-                z[y * w + x] = max(z[y * w + x], 0.9 * t * t * (3 - 2 * t))
             } }
         }
         return z
