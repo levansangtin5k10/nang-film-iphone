@@ -2,7 +2,12 @@ import SwiftUI
 
 /// Tốc độ thật trên máy đang dùng, đo trong lúc làm việc bình thường và chỉ nằm trên máy. Xem ở trang Cài đặt.
 @MainActor enum Pace {
-    static var open: Double?, auto: Double?, save: Double?      // giây, lần gần nhất
+    // giây, lần gần nhất. Nhớ qua các lần mở app, để lúc nào vào xem cũng có số.
+    static var open: Double? { get { last("mo") } set { keep("mo", newValue) } }
+    static var auto: Double? { get { last("tudong") } set { keep("tudong", newValue) } }
+    static var save: Double? { get { last("luu") } set { keep("luu", newValue) } }
+    private static func last(_ k: String) -> Double? { UserDefaults.standard.object(forKey: "nhip-" + k) as? Double }
+    private static func keep(_ k: String, _ v: Double?) { UserDefaults.standard.set(v, forKey: "nhip-" + k) }
     private static var gaps: [Double] = []                       // quãng cách giữa hai khung hình khi tay đang kéo
     static func frame(_ gap: Double) { gaps.append(gap); if gaps.count > 1200 { gaps.removeFirst(600) } }
     /// Số khung hình mỗi giây: bình thường, và ở 5% lúc chậm nhất.
