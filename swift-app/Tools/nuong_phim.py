@@ -10,11 +10,11 @@ lin=np.where(r<=.04045,r/12.92,((r+.055)/1.055)**2.4)
 P,C,V=S.KODAK_PORTRA_ENDURA,S.FUJI_CA_MAXIMA,S.KODAK_2383
 # id: âm bản, giấy, tương phản, phơi sáng, nhiệt màu cảnh, đèn in đỏ/lục/lam, độ rực, trắng giấy, đen nhấc
 T=dict(
- hanoi=(S.FUJI_C200,C,.70,.38,6600,(0,0,0),.92,.985,.010),
+ hanoi=(S.FUJI_C200,C,.70,.38,7000,(0,0,0),.92,.985,.010),
  phoco=(S.KODAK_GOLD_200,P,.74,.32,6900,(0,0,0),.95,.98,.0),
  vang200=(S.KODAK_GOLD_200,P,.80,.36,7600,(.0,0,0),1.0,.98,.0),
  cangay400=(S.KODAK_ULTRAMAX_400,P,.90,.15,6700,(0,0,0),1.02,.985,.0),
- mem160=(S.KODAK_PORTRA_160,P,.66,.42,6500,(0,0,0),.86,.985,.012),
+ mem160=(S.KODAK_PORTRA_160,P,.66,.42,6900,(0,0,0),.86,.985,.012),
  chandung=(S.KODAK_PORTRA_400,P,.72,.34,6800,(0,0,0),.92,.985,.0),
  dem800=(S.KODAK_PORTRA_800,P,.80,.30,6500,(0,0,0),.95,.98,.0),
  amban=(S.KODAK_VERICOLOR_III,P,.80,.20,6800,(0,0,0),.95,.975,.0),
@@ -27,9 +27,19 @@ T=dict(
  demngoc=(S.KODAK_5219,V,.78,.35,6000,(0,0,0),1.0,.97,.012),
  phimtruong=(S.KODAK_5213,V,.72,.35,6300,(0,0,0),.80,.95,.025),
  dienanh50=(S.KODAK_5203,V,.84,.30,6700,(0,0,0),1.0,.97,.012),
+ hophach=(S.KODAK_ULTRAMAX_400,P,.88,.12,9400,(0,0,0),.95,.965,.0),
+ he98=(S.FUJI_NATURA_1600,C,.72,.34,7600,(0,0,0),.80,.965,.045),
+ dem=(S.KODAK_5207,V,.90,.34,5900,(0,0,0),1.14,.97,.010),
+ duongban=(S.FUJI_PROVIA_100F,None,.74,-.05,6500,(0,0,0),.92,.985,.0),
+ hn88=(S.KODAK_5247_II,V,.76,.36,8000,(0,0,0),.80,.945,.040),
+ xua=(S.KODAK_5250,V,.70,.34,13500,(0,0,0),.80,.94,.075),
+ lien=(S.FUJI_INSTAX_COLOR,None,.68,.08,6300,(0,0,0),.80,.95,.035),
+ nangtat=(S.KODAK_EKTAR_100,P,.92,.05,9000,(0,0,0),1.0,.97,.0),
+ rungngoc=(S.FUJI_SUPERIA_REALA,C,.86,.12,5900,(0,0,0),1.05,.98,.0),
  chieu=(S.KODAK_ULTRAMAX_400,P,.80,.24,8600,(0,0,0),.95,.975,.0),
 )
-XL=dict(hanoi=16,xanh200=16,lamchieu=12,mem160=10,phoco=10,vang200=5,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
+DAM=.7   # stop
+XL=dict(rungngoc=20,he98=10,duongban=12,hn88=10,hanoi=16,xanh200=16,lamchieu=12,mem160=10,phoco=10,vang200=5,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
 def la(o,d):
     # sắc lá theo ảnh film thật (góc Lab 120 đến 140); lam và đỏ rất rực thì bớt, như lớp nhuộm chặn lại
     f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);W=M.sum(1)
@@ -39,13 +49,15 @@ def la(o,d):
     y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787);q=np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*W@np.linalg.inv(M).T;q=np.clip(q,0,1)
     return np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)
 def mot(k):
-    ne,pr,ga,ex,K,li,ps,wh,bk=T[k];mx=lin.max(-1,keepdims=True);l2=lin/(1-.55*mx**1.5)*2**ex;y=np.maximum(l2@LW,1e-5)[...,None];l2=l2*(y/.18)**(ga-1)
-    o=film_conversion((l2@M.T).astype(np.float32),F(ne),F(pr),gamma_func='sRGB',exp_kelvin=6500,red_light=li[0],green_light=li[1],blue_light=li[2])
+    ne,pr,ga,ex,K,li,ps,wh,bk=T[k];mx=.3*lin.max(-1,keepdims=True)+.7*(lin@LW)[...,None];l2=lin/(1-.55*mx**1.5)*2**ex;y=np.maximum(l2@LW,1e-5)[...,None];l2=l2*(y/.18)**(ga-1)
+    # đồ vật càng rực thì ăn sáng càng ít: hoa đỏ, hoa vàng giữ đậm chứ không nhạt thành kem
+    t=lin.max(-1,keepdims=True);q=np.clip(((t-lin.min(-1,keepdims=True))/np.maximum(t,1e-6)-.62)/.33,0,1);l2=l2*2**(-DAM*q*q*(3-2*q))
+    o=film_conversion((l2@M.T).astype(np.float32),F(ne),F(pr) if pr else None,gamma_func='sRGB',exp_kelvin=6500,red_light=li[0],green_light=li[1],blue_light=li[2])
     # sắc ấm lạnh của cảnh: lệch nhiệt màu trước khi vào phim
     if K!=6500:
         from spectral_film_lut.core.color_processing import CCT_to_XYZ
         w=np.linalg.inv(M)@(CCT_to_XYZ(6500*6500/K,1.)/CCT_to_XYZ(6500,1.)*M.sum(1));w=w/(w@LW)
-        o=film_conversion(((l2*w)@M.T).astype(np.float32),F(ne),F(pr),gamma_func='sRGB',exp_kelvin=6500)
+        o=film_conversion(((l2*w)@M.T).astype(np.float32),F(ne),F(pr) if pr else None,gamma_func='sRGB',exp_kelvin=6500)
     o=np.clip(np.asarray(o,float),0,1);v=(o@LW)[...,None];o=v+(o-v)*ps;o=la(o,XL.get(k,8));w=o[-1,0];wy=w@LW
     y=np.clip((o@LW)[...,None]/wy,0,1);ch=(o.max(-1)-o.min(-1))[...,None];pl=1-np.clip(ch/.3,0,1)
     o=o-(w-wy)*.8*y**3*pl;o=o*(1+(wh/wy-1)*y**1.5);d=o[0,0]@LW;o=np.maximum(o,0)
