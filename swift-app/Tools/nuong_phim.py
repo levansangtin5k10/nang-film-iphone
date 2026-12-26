@@ -27,7 +27,7 @@ T=dict(
  demngoc=(S.KODAK_5219,V,.80,.35,5500,(0,0,0),1.0,.985,.008),
  phimtruong=(S.KODAK_5213,V,.62,.50,6300,(0,0,0),.70,.965,.040),
  dienanh50=(S.KODAK_5203,V,.92,.22,7600,(0,0,0),1.02,.985,.0),
- hophach=(S.KODAK_ULTRAMAX_400,P,.88,.12,9400,(0,0,0),.95,.965,.0),
+ hophach=(S.KODAK_ULTRAMAX_400,P,.88,.12,8300,(0,0,0),.95,.965,.0),
  he98=(S.FUJI_NATURA_1600,C,.72,.34,7600,(0,0,0),.80,.965,.045),
  dem=(S.KODAK_5207,V,.98,.36,4000,(0,0,0),1.2,.985,.008),
  duongban=(S.FUJI_PROVIA_100F,None,.74,-.05,6500,(0,0,0),.92,.998,.0),
@@ -39,7 +39,7 @@ T=dict(
  chieu=(S.KODAK_ULTRAMAX_400,P,.80,.24,8600,(0,0,0),.95,.975,.0),
 )
 DAM=.7   # stop
-XL=dict(rungngoc=28,hophach=22,he98=10,duongban=12,hn88=18,hanoi=16,xanh200=16,lamchieu=7,mem160=4,phoco=10,vang200=9,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
+XL=dict(rungngoc=28,hophach=26,he98=10,duongban=12,hn88=18,hanoi=16,xanh200=16,lamchieu=7,mem160=4,phoco=10,vang200=9,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
 def la(o,d,va):
     # sắc lá theo ảnh film thật (góc Lab 120 đến 140); lam và đỏ rất rực thì bớt, như lớp nhuộm chặn lại
     f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);W=M.sum(1)
@@ -58,10 +58,10 @@ def giu(o,K):
     G=lambda x,u,v:(lambda z:z*z*(3-2*z))(np.clip((x-u)/(v-u),0,1));dg=lambda x,y:(x-y+180)%360-180
     Li,a,b=sang_lab(lin);hi=np.degrees(np.arctan2(b,a))%360;Ci=np.hypot(a,b)
     li=np.where(o<=.04045,o/12.92,((o+.055)/1.055)**2.4);L,a,b=sang_lab(li);h=np.degrees(np.arctan2(b,a))%360;C=np.hypot(a,b)
-    dd=lambda c,w:np.exp(-(dg(hi,c)/w)**2);am=.65 if K>=8000 else 1.
+    dd=lambda c,w:np.exp(-(dg(hi,c)/w)**2);am=.9 if K>=8000 else 1.
     wv=dd(90,22)*G(Ci,32,54)*am;wd=dd(32,24)*G(Ci,36,58)*am;wl=dd(130,26)*G(Ci,10,26)*am
     L=L-wv*.8*np.maximum(L-Li-1,0)-wd*.4*np.maximum(L-Li-4,0)      # chỗ rực mà sáng quá thì hết chỗ cho màu
-    h=h+wv*.9*dg(hi-1,h);C=C+wv*np.maximum(.88*Ci*np.clip((106-L)/30,.4,1)-C,0)
+    h=h+wv*.92*dg(hi+1,h);C=C+wv*np.maximum(.9*Ci*np.clip((111-L)/30,.4,1)-C,0)
     # trời xanh nhạt và hoa hồng, đỏ không được bạc thành xám
     wb=dd(258,34)*G(Ci,9,22)*G(Li,38,55);h=h+wb*.85*dg(np.clip(hi-6,225,262),h)*(1-.6*G(C,22,42));C=C+wb*np.maximum((.62 if K<8000 else .5)*Ci*np.clip((104-L)/26,.15,1)-C,0)
     C=C+wd*np.maximum(.86*Ci*np.clip((104-L)/30,.4,1)-C,0)
