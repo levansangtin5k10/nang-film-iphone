@@ -42,8 +42,29 @@ enum Grade {
         return c[i] * (2 * v - 3 * u + 1) + sl(i) * (v - 2 * u + t) + c[i + 1] * (3 * u - 2 * v) + sl(i + 1) * (v - u)
     }
 
+    /// Màu film thật, tra trong bảng dựng từ số liệu hãng phim. Thiếu bảng thì trả nil, dùng công thức cũ.
+    private static func real(_ c: SIMD3<Float>, _ f: Look) -> SIMD3<Float>? {
+        guard let k = f.ph else { return nil }
+        let T = Catalog.film, size = N * N * N * 3, start = k * size
+        if T.count < start + size { return nil }
+        let top = Float(N - 1), q = simd_clamp(c, .zero, .one) * top
+        let r = min(Int(q.x), N - 2), g = min(Int(q.y), N - 2), b = min(Int(q.z), N - 2)
+        let t = SIMD3<Float>(q.x - Float(r), q.y - Float(g), q.z - Float(b))
+        var o = SIMD3<Float>.zero
+        for n in 0..<8 {
+            let i = n & 1, j = (n >> 1) & 1, h = n >> 2
+            let wr: Float = i == 1 ? t.x : 1 - t.x, wg: Float = j == 1 ? t.y : 1 - t.y, wb: Float = h == 1 ? t.z : 1 - t.z
+            let w: Float = wr * wg * wb
+            if w <= 0 { continue }
+            let a = start + (((b + h) * N + g + j) * N + r + i) * 3
+            o += SIMD3<Float>(Float(T[a]), Float(T[a + 1]), Float(T[a + 2])) * (w / 255)
+        }
+        return o
+    }
+
     static func js(_ c: SIMD3<Float>, _ f: Look, _ hue: Hue) -> SIMD3<Float> {
         if f.id == "goc" { return c }
+        if let o = real(c, f) { return o }
         var q: SIMD3<Float>
         if f.bw != 0 { q = SIMD3(repeating: 0.35 * c.x + 0.5 * c.y + 0.15 * c.z) } else {
             let v = lum(c), s = f.s * (1 - f.m * min(1, 3 * max(0, c.y - max(c.x, c.z))))
@@ -90,6 +111,8 @@ enum Grade {
     private static func after(_ p: Params) -> (SIMD3<Float>, SIMD3<Float>) -> SIMD3<Float> {
         let f = Catalog.look(p.look), G = tone(p)
         if f.id == "goc" { return G }
+        // bảng film thật đã có sẵn trắng giấy, độ đậm và sắc của nó, không sửa thêm
+        if measured(f) { let a = min(1, p.amt * 1.2); return { c, l in inkBlue(G(c, l), a) } }
         // trắng của riêng film, không tính đường cong và hai tông người dùng tự chỉnh, để chỉnh tay vẫn có tác dụng đủ
         var q = p; q.cvs = Params().cvs; q.sa = 0; q.ha2 = 0
         let w = tone(q)(.one, js(.one, f, Hue(hs: f.hs, hk: f.hk, hl: f.hl))), white = max(0.6, w.max()), cast = (w - SIMD3<Float>(repeating: lum(w))) * 0.95
@@ -117,6 +140,7 @@ enum Grade {
         }
     }
 
+    private static func measured(_ f: Look) -> Bool { f.ph.map { Catalog.film.count >= ($0 + 1) * N * N * N * 3 } ?? false }
     private static func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let q = cl((x - a) / (b - a)); return q * q * (3 - 2 * q) }
 
     /// Trời đêm và đồ xanh sẫm: cảm biến điện thoại cho ra xanh tím chói, film thì trầm như mực. Chỉ bớt rực ở màu xanh vừa tối vừa rực.
@@ -173,12 +197,14 @@ enum Grade {
             return c - lum(c)
         }
         let S = tintOf(p.sc), H = tintOf(p.hc), bt = f.bt.map { SIMD3($0[0], $0[1], $0[2]) } ?? .zero
+        // bảng film thật đã là âm bản in ra giấy: chỉ phần người dùng kéo thêm mới cộng vào
+        let scan = measured(f), neg: Float = scan ? max(0, p.neg - 0.55) + min(0.5, abs(p.push) * 0.5) : p.neg
         return { c, l in
             var o: SIMD3<Float>
-            if f.id == "goc" { o = c } else if f.bw != 0 {
+            if f.id == "goc" { o = c } else if scan { o = c + (l - c) * p.amt } else if f.bw != 0 {
                 let y = lum(c), a = max(p.amt, 0.5); o = SIMD3(repeating: y) + (l - y) * a
             } else { o = c + (l - c) * (p.amt * (1 - 0.3 * skin(c))) }
-            if p.neg != 0 && f.bw == 0 { o = negf(o, p.neg * (1 - 0.5 * skin(c)), p.push) }
+            if neg != 0 && f.bw == 0 { o = negf(o, neg * (1 - 0.5 * skin(c)), p.push) }
             if p.deep != 0 { o *= 1 - p.deep * 0.42 * pow(max(0, o.max() - o.min()), 1.4) }
             if hsl { o = mixHue(simd_clamp(o, .zero, .one), U) }
             if cm { for i in 0..<3 { o[i] = curve(min(0.9999, cl(o[i])), p.cvs.m) } }
@@ -187,7 +213,7 @@ enum Grade {
                 let y = cl(lum(o)), a = p.sa * 0.34 * (1 - y) * (1 - y) * min(1, y * 6 + 0.25), b = p.ha2 * 0.34 * y * y * min(1, (1 - y) * 6 + 0.25)
                 o += S * a + H * b
             }
-            if f.bn != 0 || f.bt != nil {
+            if !scan && (f.bn != 0 || f.bt != nil) {
                 let y = cl(lum(o)), w0 = 1 - cl(y / 0.32), w = w0 * w0, m = 1 - w * f.bn
                 o = SIMD3(repeating: y) + (o - y) * m + bt * w
             }
