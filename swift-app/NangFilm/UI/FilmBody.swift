@@ -328,7 +328,7 @@ struct Curtain: View {
             }
         }
         try? haptic?.start()
-        watch(); guard let wide else { return }
+        watch(); guard let wide, !sounds.isEmpty else { deaf = true; return }
         if !wired { wire(wide) }; if engine.isRunning { return }
         if (try? engine.start()) == nil { wire(wide); try? engine.start() }      // bộ phát hỏng thì dựng cái mới
         guard engine.isRunning else { deaf = true; return }

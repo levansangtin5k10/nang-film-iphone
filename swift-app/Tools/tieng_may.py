@@ -1,7 +1,7 @@
 """Cắt bản thu máy ảnh cơ thành các tiếng rời cho kiểu chụp Máy phim (NangFilm/Resources/may_<tên>.wav).
 Gạt cần và chụp: Zenit TTL, freesound.org/s/795797. Nấc xoay núm: Nikon FM2, freesound.org/s/412546, tác giả hmilleo.
 Cả hai giấy phép CC0 (dùng tự do, kể cả trong app bán).
-Chạy: python3 Tools/tieng_may.py <bản thu gạt và chụp> <bản thu xoay núm>   (cần ffmpeg và numpy). In ra bảng vị trí để chép vào Clack.cuts."""
+Chạy: python3 Tools/tieng_may.py <bản thu gạt và chụp> <bản thu xoay núm>   (cần ffmpeg và numpy). Mỗi tiếng ra một file."""
 import subprocess, sys, wave
 from pathlib import Path
 import numpy as np
