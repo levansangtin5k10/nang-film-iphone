@@ -111,7 +111,7 @@ enum Grade {
             if lift > 0 { o *= 1 + lift * pow(y, 1.2) }
             // vùng gần trắng của ảnh scan film thật sáng hẳn lên, không xám đục
             let y5 = y * y * y * y * y; o *= 1 + airy * y5 * (1 - y)
-            return old > 0 ? inkBlue(keepGold(c, o, old), old) : o
+            return old > 0 ? inkBlue(plainGrey(c, keepGold(c, o, old), (f.nt ?? 0) * old), old) : o
         }
     }
 
@@ -131,12 +131,23 @@ enum Grade {
     /// Giữ lại gần đủ độ đậm của màu gốc ở đúng những chỗ vàng cam vừa sáng vừa rực, chừa da người.
     private static func keepGold(_ c: SIMD3<Float>, _ o: SIMD3<Float>, _ a: Float) -> SIMD3<Float> {
         let t = c.max(), d = t - c.min()
-        if t != c.x || t < 0.55 || d < 0.3 * t { return o }
-        let s = d / t, h = 60 * (c.y - c.z) / d
-        let w = ramp(0.3, 0.5, s) * ramp(0.55, 0.8, t) * ramp(12, 25, h) * (1 - ramp(56, 66, h)) * (1 - 0.7 * skin(c)) * a
-        let m = max(o.max(), 1e-4), k = 1 + w * (min(1.6, max(1, 0.95 * s * m / max(m - o.min(), 1e-4))) - 1)
-        let v = SIMD3<Float>(repeating: lum(o)), q = v + (o - v) * k
+        if t != c.x && t != c.y || t < 0.5 || d < 0.3 * t { return o }
+        let s = d / t, h = t == c.x ? 60 * (c.y - c.z) / d : 120 + 60 * (c.z - c.x) / d
+        // da người không rực tới mức này: đồ thật rực thì không nhường cho da nữa
+        let w = ramp(0.3, 0.5, s) * ramp(0.5, 0.75, t) * ramp(12, 25, h) * (1 - ramp(64, 76, h)) * (1 - 0.7 * skin(c) * (1 - ramp(0.6, 0.8, s))) * a
+        // hoa vàng, hoa cam rất rực: film đẩy sáng quá thì hết chỗ cho màu, hoa nhạt thành kem. Giữ độ sáng và sắc của ảnh gốc.
+        let yc = max(lum(c), 1e-4), y1 = min(lum(o), yc * 1.06), k0 = 0.95 * y1 / yc
+        let b = o + (SIMD3<Float>(repeating: y1) + (c - SIMD3<Float>(repeating: yc)) * k0 - o) * (0.8 * w * ramp(0.45, 0.75, s))
+        let m = max(b.max(), 1e-4), k = 1 + w * (min(1.6, max(1, 0.95 * s * m / max(m - b.min(), 1e-4))) - 1)
+        let v = SIMD3<Float>(repeating: lum(b)), q = v + (b - v) * k
         return q - max(0, q.max() - 1)
+    }
+
+    /// Chỗ xám, trắng, đen trong ảnh film sạch màu, chỉ đồ vật mới có màu: bớt sắc ám ở chỗ nhạt, chừa da người.
+    private static func plainGrey(_ c: SIMD3<Float>, _ o: SIMD3<Float>, _ a: Float) -> SIMD3<Float> {
+        if a <= 0 { return o }
+        let v = SIMD3<Float>(repeating: lum(o))
+        return v + (o - v) * (1 - a * (1 - ramp(0.05, 0.22, o.max() - o.min())) * (1 - 0.8 * skin(c)))
     }
 
     private static func tone(_ p: Params) -> (SIMD3<Float>, SIMD3<Float>) -> SIMD3<Float> {
