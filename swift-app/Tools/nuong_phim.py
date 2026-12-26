@@ -10,11 +10,11 @@ lin=np.where(r<=.04045,r/12.92,((r+.055)/1.055)**2.4)
 P,C,V=S.KODAK_PORTRA_ENDURA,S.FUJI_CA_MAXIMA,S.KODAK_2383
 # id: âm bản, giấy, tương phản, phơi sáng, nhiệt màu cảnh, đèn in đỏ/lục/lam, độ rực, trắng giấy, đen nhấc
 T=dict(
- hanoi=(S.FUJI_C200,C,.70,.38,6600,(0,0,0),.92,.985,.010),
+ hanoi=(S.FUJI_C200,C,.70,.38,7000,(0,0,0),.92,.985,.010),
  phoco=(S.KODAK_GOLD_200,P,.74,.32,6900,(0,0,0),.95,.98,.0),
  vang200=(S.KODAK_GOLD_200,P,.80,.36,7600,(.0,0,0),1.0,.98,.0),
  cangay400=(S.KODAK_ULTRAMAX_400,P,.90,.15,6700,(0,0,0),1.02,.985,.0),
- mem160=(S.KODAK_PORTRA_160,P,.66,.42,6500,(0,0,0),.86,.985,.012),
+ mem160=(S.KODAK_PORTRA_160,P,.66,.42,6900,(0,0,0),.86,.985,.012),
  chandung=(S.KODAK_PORTRA_400,P,.72,.34,6800,(0,0,0),.92,.985,.0),
  dem800=(S.KODAK_PORTRA_800,P,.80,.30,6500,(0,0,0),.95,.98,.0),
  amban=(S.KODAK_VERICOLOR_III,P,.80,.20,6800,(0,0,0),.95,.975,.0),
@@ -38,6 +38,7 @@ T=dict(
  rungngoc=(S.FUJI_SUPERIA_REALA,C,.86,.12,5900,(0,0,0),1.05,.98,.0),
  chieu=(S.KODAK_ULTRAMAX_400,P,.80,.24,8600,(0,0,0),.95,.975,.0),
 )
+DAM=.7   # stop
 XL=dict(rungngoc=20,he98=10,duongban=12,hn88=10,hanoi=16,xanh200=16,lamchieu=12,mem160=10,phoco=10,vang200=5,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
 def la(o,d):
     # sắc lá theo ảnh film thật (góc Lab 120 đến 140); lam và đỏ rất rực thì bớt, như lớp nhuộm chặn lại
@@ -48,7 +49,9 @@ def la(o,d):
     y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787);q=np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*W@np.linalg.inv(M).T;q=np.clip(q,0,1)
     return np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)
 def mot(k):
-    ne,pr,ga,ex,K,li,ps,wh,bk=T[k];mx=lin.max(-1,keepdims=True);l2=lin/(1-.55*mx**1.5)*2**ex;y=np.maximum(l2@LW,1e-5)[...,None];l2=l2*(y/.18)**(ga-1)
+    ne,pr,ga,ex,K,li,ps,wh,bk=T[k];mx=.3*lin.max(-1,keepdims=True)+.7*(lin@LW)[...,None];l2=lin/(1-.55*mx**1.5)*2**ex;y=np.maximum(l2@LW,1e-5)[...,None];l2=l2*(y/.18)**(ga-1)
+    # đồ vật càng rực thì ăn sáng càng ít: hoa đỏ, hoa vàng giữ đậm chứ không nhạt thành kem
+    t=lin.max(-1,keepdims=True);q=np.clip(((t-lin.min(-1,keepdims=True))/np.maximum(t,1e-6)-.62)/.33,0,1);l2=l2*2**(-DAM*q*q*(3-2*q))
     o=film_conversion((l2@M.T).astype(np.float32),F(ne),F(pr) if pr else None,gamma_func='sRGB',exp_kelvin=6500,red_light=li[0],green_light=li[1],blue_light=li[2])
     # sắc ấm lạnh của cảnh: lệch nhiệt màu trước khi vào phim
     if K!=6500:
