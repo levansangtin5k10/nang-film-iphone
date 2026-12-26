@@ -37,7 +37,8 @@ lien)
   xcrun simctl terminate $D com.nangfilm.swift; env ${E}_SHOOT=1 ${E}_BURST=1 xcrun simctl launch --console-pty $D com.nangfilm.swift > /tmp/man/dut.log 2>&1 &
   for i in $(seq 200); do grep -q "NF_BURST b" /tmp/man/dut.log && break; sleep 1; done; sleep 4; CHO=150 shot lai ${E}_RESUME=1; grep -hE "NF_BURST|NF_LOOSE|NF_RESUME" /tmp/man/*.log ;;
 nhip)
-  may to iPhone-17-Pro; sleep 60; CHO=100 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_BENCH /tmp/man/nhip.log ;;
+  may to iPhone-17-Pro; sleep 60; CHO=5 shot nhip ${E}_BENCH=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg
+  for i in $(seq 300); do grep -q "NF_BENCH xong" /tmp/man/nhip.log && break; sleep 1; done; xcrun simctl io $D screenshot /tmp/man/nhip.png > /dev/null 2>&1; grep NF_BENCH /tmp/man/nhip.log || { echo "không có số đo sau $i giây"; pgrep -fl NangFilm.app; sleep 20; HONG=1; } ;;
 toc)
   # đo tốc độ lõi trên máy Mac, không bật máy giả lập nên không bị máy quá tải làm sai số
   swiftc -O -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift Tools/DoThu/main.swift -o /tmp/do 2>&1 | grep error: | sort -u | head -40

@@ -195,9 +195,10 @@ enum Overlay {
         return P
     }
 
+    /// Không có chữ hay viền nào phải vẽ đè lên ảnh.
+    static func bare(_ p: Params) -> Bool { !p.date && (p.frame < 2 || (p.frame == 2 && p.cap.isEmpty)) }
     static func top(_ p: Params, canvas: CGSize, rect: CGRect, source: Source, ink: DateInk?, maxSide: CGFloat, gpu: GPU) -> MTLTexture? {
-        if !p.date && p.frame < 2 { return nil }
-        if p.frame == 2 && p.cap.isEmpty && !p.date { return nil }
+        if bare(p) { return nil }
         let k = min(1, maxSide / max(canvas.width, canvas.height))
         guard let bm = Bitmap(Int((canvas.width * k).rounded()), Int((canvas.height * k).rounded())) else { return nil }
         let c = bm.c, W = Double(rect.width), H = Double(rect.height), m = min(W, H); c.scaleBy(x: k, y: k)
