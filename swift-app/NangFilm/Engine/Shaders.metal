@@ -472,7 +472,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around)));
     if (u.foam > 0.) {      // kẽ lá, giọt nắng: lòng đốm ngả kem như trên film
         float g = sparks.sample(lin, aff(in.uv, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; float3 c = pow(o, float3(2.2));
-        l += u.foam * g * g * mix(c, dot(c, L) * float3(1.07, 1., .78), .4 * (1. - saturate(u.night)));
+        l += u.foam * g * g * mix(c, dot(c, L) * float3(1.14, 1., .66), .75 * (1. - saturate(u.night)));
     }
     // Ảnh đêm: đèn cháy trắng thật ra sáng gấp nhiều lần mức máy ghi được. Trả lại phần đó thì đốm to vẫn trong và sáng, không xỉn thành xám.
     float clip = smoothstep(.9, 1., max(o.r, max(o.g, o.b)));
@@ -495,7 +495,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
         if (u.eye > 0. && length(o + eye) > 1.08) continue;
         float2 q = p + o * R / z; float r = length(o) * R;
         float4 c = back.sample(linM, q, level(lod)) * O[i].z * smoothstep(-1.5, 1.5, coc.sample(lin, q).r * u.R - r * .92 + 1.);
-        float3 e = 1. + O[i].w * float3(.35, .25, -1.);      // viền đốm ngả vàng nhẹ
+        float3 e = 1. + O[i].w * float3(.3, .3, -1.);      // viền đốm ngả vàng nhẹ
         s += float4(c.rgb * e, c.a); tone += c.a * e;
     }
     s.rgb *= max(s.a, 1e-5) / tone;      // chia lại cho đều: mảng phông phẳng giữ nguyên màu, chỉ mép đốm có viền

@@ -12,5 +12,5 @@ void blur(const float*a,int w,int h,float dx,float dy,float s,float*o){T2 t=T(a,
 int usize(){return sizeof(ColorU)/4;}
 void color(const float*u,const float*a,int w,int h,const float*lut,const float*g,int gw,int gh,const float*g1,const float*g2,int sw,int sh,const float*mask,int mw,int mh,const float*face,int fw,int fh,float*o){
  T2 t=T(a,w,h),G=T(g,gw,gh),A=T(g1,sw,sh),B=T(g2,sw,sh),M=T(mask,mw,mh),F=T(face,fw,fh);texture3d<float> L3;L3.d=lut;static float4 one=mk4(1);T2 W=T((float*)&one,1,1);const ColorU&U=*(const ColorU*)u;
- pass(o,w,h,[&](VOut v){return colorFS(v,U,t,L3,G,A,B,M,F,W,W,W);});}
+ pass(o,w,h,[&](VOut v){return colorFS(v,U,t,L3,G,A,B,M,F,W,W,W,W,W);});}
 }

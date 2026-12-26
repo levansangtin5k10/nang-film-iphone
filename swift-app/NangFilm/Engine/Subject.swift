@@ -118,33 +118,42 @@ final class Subject: @unchecked Sendable {
         let s = Near.box(v, w, h, 1), r = max(3, Int((Float(mn) * 0.014).rounded()))
         // nền không tính các điểm sáng nhỏ hơn cỡ kẽ lá; mảng sáng rộng như tường, trời thì vẫn là nền nên không bị bù
         let open = slide(slide(s, w, h, r, false), w, h, r, true), wide = Near.box(Near.box(open, w, h, r / 2), w, h, r / 2)
+        // sát mảng trời, tường sáng rộng thì là mép của mảng đó, không phải kẽ lá
+        let beside = slide(open, w, h, Int(Float(2 * r + 1) * 0.89), true)
+        // sáng so với chính bức ảnh: điểm sáng nhất mới thật rực, điểm vừa thì mờ
+        var count = [Int](repeating: 0, count: 256); for x in s { count[max(0, min(255, Int(x * 255)))] += 1 }
+        var best = 255, above = 0; while best > 1 { above += count[best]; if above * 1000 > n * 7 { break }; best -= 1 }
+        let white = Float(best) / 255
         var top = [Float](repeating: 0, count: n), lit = top
         for i in 0..<n {
-            let up: Float = s[i] - max(open[i], wide[i])
-            if up > 0.03 { top[i] = ramp(0.03, 0.22, up) * ramp(0.35, 0.8, s[i]); lit[i] = top[i] * y[i] }
+            let up: Float = s[i] - max(open[i], wide[i]); if up <= 0.03 { continue }
+            let edge: Float = 1 - 0.9 * ramp(0.6, 0.85, beside[i] / (s[i] + 0.01)), lead: Float = powf(ramp(0.45, 1, s[i] / white), 2.2)
+            top[i] = ramp(0.03, 0.22, up) * ramp(0.35, 0.8, s[i]) * edge * lead
         }
-        // chỉ giữ phần đỉnh của mỗi điểm sáng: nguồn sáng càng nhỏ thì đĩa nở ra mép càng gọn, đúng như kẽ lá trong ảnh film
+        // ưu tiên phần đỉnh của mỗi điểm sáng: nguồn sáng càng nhỏ thì đĩa nở ra mép càng gọn
         let crest = slide(s, w, h, max(2, Int((Float(max(w, h)) * 0.005).rounded())), true), soft = slide(s, w, h, 1, true)
         // nẹp cửa, mép bàn, gọng kính sáng kéo dài hai phía: nở ra sẽ thành chuỗi hạt giả nên bỏ
         var steps: [(Int, Int)] = []
         for k in 0..<8 { for d in [Float(0.011), 0.02, 0.03] { let t = Float(k) * Float.pi / 8, q = Float(mn) * d; steps.append((Int((q * cos(t)).rounded()), Int((q * sin(t)).rounded()))) } }
         func at(_ x: Int, _ y: Int) -> Float { soft[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
         for i in 0..<n where top[i] > 0 {
-            let peak: Float = 1 - (crest[i] - s[i]) / (top[i] * 0.25 + 0.06); top[i] *= ramp(0.5, 1, peak)
-            if top[i] < 0.004 { top[i] = 0; lit[i] = 0; continue }
+            let peak: Float = 1 - (crest[i] - s[i]) / (top[i] * 0.25 + 0.06); top[i] *= 0.3 + 0.7 * ramp(0.5, 1, peak)
+            if top[i] < 0.0005 { top[i] = 0; continue }
             let x = i % w, z = i / w, up: Float = max(0.03, s[i] - open[i]); var run: Float = 0
             for k in 0..<8 {
                 var low: Float = 9
                 for j in 0..<3 { let o = steps[k * 3 + j]; low = min(low, at(x + o.0, z + o.1), at(x - o.0, z - o.1)) }
                 run = max(run, (low - open[i]) / up)
             }
-            top[i] *= 1 - 0.9 * ramp(0.25, 0.6, run); lit[i] = top[i] * y[i]
+            top[i] *= 1 - 0.9 * ramp(0.25, 0.6, run)
         }
-        // chỗ nào đốm dày đặc (bụi cây nắng, bãi cỏ) thì mỗi đốm bù ít đi, vùng đó không bị cháy trắng
-        let R = max(3, mn / 20), dense = Near.box(Near.box(lit, w, h, R), w, h, R), base = Near.box(Near.box(y, w, h, R), w, h, R)
+        // chỗ dày đặc chỉ giữ điểm sáng nhất trong mỗi khoảng để từng đốm còn tách nhau, và mỗi đốm bù ít đi để không cháy trắng
+        let R = max(3, mn / 20), full = Near.box(Near.box(top, w, h, R), w, h, R), rival = slide(s, w, h, max(2, Int(Float(mn) * 0.016)), true)
+        for i in 0..<n where top[i] > 0 { let d: Float = ramp(0.015, 0.05, full[i]); top[i] *= 1 - d + d * ramp(0.4, 1, 1 - (rival[i] - s[i]) / 0.12); lit[i] = top[i] * y[i] }
+        let dense = Near.box(Near.box(lit, w, h, R), w, h, R), base = Near.box(Near.box(y, w, h, R), w, h, R)
         return (0..<n).map { (i: Int) -> UInt8 in
             if top[i] <= 0 { return 0 }
-            let share: Float = dense[i] / (base[i] + 0.02), k: Float = min(1, 0.55 / (120 * share + 1e-4))
+            let share: Float = dense[i] / (base[i] + 0.02), k: Float = min(1, 0.5 / (200 * share + 1e-4))
             return UInt8(max(0, min(255, (top[i] * k).squareRoot() * 255)))      // lưu căn bậc hai để giữ được các mức rất nhỏ
         }
     }
