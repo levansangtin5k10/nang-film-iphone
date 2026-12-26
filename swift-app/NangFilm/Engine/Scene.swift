@@ -338,7 +338,7 @@ enum Auto {
         case .sky: [("hanoi", 1, 0.35), ("vang200", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
         case .green: [("hanoi", 1, 0.35), ("vang200", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
         case .indoor: [("vang200", 1, 0.25), ("mem160", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
-        case .grey: [("hanoi", 1, 0.3), ("lamchieu", 1, 0.3), ("nauam", 1, 0.35), ("bac", 0.9, 0.35)]
+        case .grey: [("xanh400", 1, 0.3), ("mem160", 1, 0.3), ("nauam", 1, 0.35), ("bac", 0.9, 0.35)]
         case .day: [("vang200", 1, 0.25), ("mem160", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
         }
     }
