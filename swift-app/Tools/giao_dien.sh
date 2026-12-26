@@ -78,6 +78,8 @@ cat)
   may to iPhone-17-Pro; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
   # máy giả lập vừa tạo còn bận sắp xếp dữ liệu, thử ngay thì chậm gấp mấy lần hoặc không mở nổi bài thử
   for i in $(seq 10); do sleep 15; L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $i -gt 2 ] && [ $L -lt $(($(sysctl -n hw.ncpu) + 2)) ] && break; done; echo "chờ $((i * 15)) giây, tải $L"
+  # ghi lại app đang làm gì mỗi 100 giây, để khi bài thử chờ quá lâu còn biết là chậm hay kẹt
+  ( n=0; while sleep 100; do P=$(pgrep -f 'NangFilm.app/NangFilm' | head -1); [ -z "$P" ] || { n=$((n + 1)); sample $P 2 -file /tmp/tay/app_$n.txt > /dev/null 2>&1; }; done ) & CANH=$!
   for t in $PHAN; do
     NOW=$(date +%s); for lan in 1 2; do
       TEST_RUNNER_NF_OUT=/tmp/tay perl -e 'alarm 1080; exec @ARGV' xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 && break
@@ -85,6 +87,6 @@ cat)
     done
     grep -q 'TEST SUCCEEDED' /tmp/tay/$t.log || HONG=1
     grep -E '^TAY|error:|TEST (SUCC|FAIL)' /tmp/tay/$t.log | sort -u | head -14; echo "$t $(( $(date +%s) - NOW )) giay"
-  done ;;
+  done; kill $CANH 2>/dev/null ;;
 esac
 cp ~/Library/Logs/DiagnosticReports/NangFilm* /tmp/man/ 2>/dev/null; ls /tmp/man | grep -i ips; exit ${HONG:-0}     # bài chạm hỏng thì việc này phải báo đỏ

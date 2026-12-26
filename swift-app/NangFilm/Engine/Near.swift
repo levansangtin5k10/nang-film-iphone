@@ -129,21 +129,28 @@ enum Near {
 
     /// Trung bình trong ô vuông cạnh 2r+1.
     static func box(_ s: [Float], _ w: Int, _ h: Int, _ r: Int) -> [Float] {
-        var t = s, o = s
+        var t = s, o = s; let band = 64
         s.withUnsafeBufferPointer { s in t.withUnsafeMutableBufferPointer { t in
-            for y in 0..<h {
-                let k = y * w; var c: Double = 0, m = 0
-                for x in 0..<min(w, r) { c += Double(s[k + x]); m += 1 }
-                for x in 0..<w { if x + r < w { c += Double(s[k + x + r]); m += 1 }; if x - r - 1 >= 0 { c -= Double(s[k + x - r - 1]); m -= 1 }; t[k + x] = Float(c / Double(m)) }
-            }
+            let s = Grade.UnsafeSendable(UnsafeMutablePointer(mutating: s.baseAddress!)), t = Grade.UnsafeSendable(t.baseAddress!)
+            DispatchQueue.concurrentPerform(iterations: (h + 15) / 16) { j in for y in j * 16..<min(h, j * 16 + 16) {
+                let a = s.p + y * w, b = t.p + y * w; var c: Double = 0, m = 0
+                for x in 0..<min(w, r) { c += Double(a[x]); m += 1 }
+                for x in 0..<w { if x + r < w { c += Double(a[x + r]); m += 1 }; if x - r - 1 >= 0 { c -= Double(a[x - r - 1]); m -= 1 }; b[x] = Float(c / Double(m)) }
+            } }
         } }
         t.withUnsafeBufferPointer { t in o.withUnsafeMutableBufferPointer { o in
-            var c = [Double](repeating: 0, count: w), m = 0
-            for y in 0..<min(h, r) { for x in 0..<w { c[x] += Double(t[y * w + x]) }; m += 1 }
-            for y in 0..<h {
-                if y + r < h { for x in 0..<w { c[x] += Double(t[(y + r) * w + x]) }; m += 1 }
-                if y - r - 1 >= 0 { for x in 0..<w { c[x] -= Double(t[(y - r - 1) * w + x]) }; m -= 1 }
-                for x in 0..<w { o[y * w + x] = Float(c[x] / Double(m)) }
+            let t = Grade.UnsafeSendable(UnsafeMutablePointer(mutating: t.baseAddress!)), o = Grade.UnsafeSendable(o.baseAddress!)
+            DispatchQueue.concurrentPerform(iterations: (w + band - 1) / band) { j in
+                let x0 = j * band, n = min(band, w - x0), a = t.p + x0, b = o.p + x0; var m = 0
+                withUnsafeTemporaryAllocation(of: Double.self, capacity: n) { c in
+                    c.initialize(repeating: 0)
+                    for y in 0..<min(h, r) { let q = a + y * w; for x in 0..<n { c[x] += Double(q[x]) }; m += 1 }
+                    for y in 0..<h {
+                        if y + r < h { let q = a + (y + r) * w; for x in 0..<n { c[x] += Double(q[x]) }; m += 1 }
+                        if y - r - 1 >= 0 { let q = a + (y - r - 1) * w; for x in 0..<n { c[x] -= Double(q[x]) }; m -= 1 }
+                        let q = b + y * w, d = Double(m); for x in 0..<n { q[x] = Float(c[x] / d) }
+                    }
+                }
             }
         } }
         return o

@@ -255,17 +255,25 @@ final class Subject: @unchecked Sendable {
             return UInt8(max(0, min(255, (top[i] * k).squareRoot() * 255)))      // lưu căn bậc hai để giữ được các mức rất nhỏ
         }
     }
-    private static func slide(_ a: [Float], _ w: Int, _ h: Int, _ r: Int, _ most: Bool) -> [Float] {
-        var o = a; let k = 2 * r + 1, sign: Float = most ? 1 : -1
-        func line(_ count: Int, _ start: Int, _ step: Int, _ f: inout [Float], _ g: inout [Float], _ o: inout [Float]) {
-            let m = count + 2 * r
-            for i in 0..<m { let x = sign * o[start + min(count - 1, max(0, i - r)) * step]; f[i] = i % k == 0 ? x : max(f[i - 1], x); g[i] = x }
-            for i in stride(from: m - 2, through: 0, by: -1) where i % k != k - 1 { g[i] = max(g[i], g[i + 1]) }
-            for i in 0..<count { o[start + i * step] = sign * max(g[i], f[i + k - 1]) }
+    /// Lớn nhất (hay nhỏ nhất) trong ô vuông bán kính r, số phép tính không phụ thuộc r. Chia cho các nhân của máy, mỗi lượt một dải để máy đọc bộ nhớ liền mạch.
+    static func slide(_ a: [Float], _ w: Int, _ h: Int, _ r: Int, _ most: Bool) -> [Float] {
+        var o = a; let k = 2 * r + 1, sign: Float = most ? 1 : -1, band = 32
+        // `cw` hàng (hay cột) cạnh nhau làm cùng lúc: `step` là khoảng cách giữa hai điểm liền nhau trên một đường, `next` là giữa hai đường
+        func lines(_ o: UnsafeMutablePointer<Float>, _ count: Int, _ step: Int, _ next: Int, _ cw: Int) {
+            let m = count + 2 * r, room = UnsafeMutablePointer<Float>.allocate(capacity: 2 * m * cw), f = room, g = room + m * cw; defer { room.deallocate() }
+            for i in 0..<m {
+                let q = o + min(count - 1, max(0, i - r)) * step, F = f + i * cw, G = g + i * cw
+                for c in 0..<cw { G[c] = sign * q[c * next] }
+                if i % k == 0 { F.update(from: G, count: cw) } else { let p = F - cw; for c in 0..<cw { F[c] = p[c] > G[c] ? p[c] : G[c] } }
+            }
+            for i in stride(from: m - 2, through: 0, by: -1) where i % k != k - 1 { let G = g + i * cw, p = G + cw; for c in 0..<cw { G[c] = G[c] > p[c] ? G[c] : p[c] } }
+            for i in 0..<count { let q = o + i * step, G = g + i * cw, F = f + (i + k - 1) * cw; for c in 0..<cw { q[c * next] = sign * (G[c] > F[c] ? G[c] : F[c]) } }
         }
-        var f = [Float](repeating: 0, count: max(w, h) + 2 * r), g = f
-        for y in 0..<h { line(w, y * w, 1, &f, &g, &o) }
-        for x in 0..<w { line(h, x, w, &f, &g, &o) }
+        o.withUnsafeMutableBufferPointer { b in
+            let p = Grade.UnsafeSendable(b.baseAddress!)
+            DispatchQueue.concurrentPerform(iterations: (h + 7) / 8) { j in lines(p.p + j * 8 * w, w, 1, w, min(8, h - j * 8)) }
+            DispatchQueue.concurrentPerform(iterations: (w + band - 1) / band) { j in lines(p.p + j * band, h, w, 1, min(band, w - j * band)) }
+        }
         return o
     }
     private static func ramp(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }

@@ -203,12 +203,7 @@ enum Matting {
     }
 
     /// Giá trị lớn nhất trong ô vuông bán kính r quanh mỗi điểm.
-    private static func peak(_ a: [Float], _ w: Int, _ h: Int, _ r: Int) -> [Float] {
-        var t = a, o = a
-        for y in 0..<h { for x in 0..<w { var m: Float = 0; for u in max(0, x - r)...min(w - 1, x + r) { m = max(m, a[y * w + u]) }; t[y * w + x] = m } }
-        for y in 0..<h { for x in 0..<w { var m: Float = 0; for v in max(0, y - r)...min(h - 1, y + r) { m = max(m, t[v * w + x]) }; o[y * w + x] = m } }
-        return o
-    }
+    private static func peak(_ a: [Float], _ w: Int, _ h: Int, _ r: Int) -> [Float] { Subject.slide(a, w, h, r, true) }
 
     /// Khoảng cách gần đúng tới điểm gần nhất thỏa điều kiện.
     static func distance(_ w: Int, _ h: Int, _ hit: (Int) -> Bool) -> [Float] {
