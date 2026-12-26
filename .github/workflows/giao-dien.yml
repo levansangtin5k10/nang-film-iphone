@@ -20,7 +20,7 @@ jobs:
       matrix:
         v:
           - { ten: cham4, phan: test4BeGai }
-          - { ten: mayphim, phan: mayphim }
+          - { ten: caphe, phan: test2CaPhe }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

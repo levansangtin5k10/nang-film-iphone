@@ -10,7 +10,7 @@ struct LensPanel: View {
                 ForEach(m.tools) { t in Button { m.pick(t); Haptic.tick() } label: { Chip(t: t.name, on: t == m.tool) }.buttonStyle(.plain) }
                 Spacer(minLength: 0)
                 if m.now.bx >= 0 || !m.now.bs.isEmpty { Button { m.focusAuto() } label: { Chip(t: "Tự chọn", on: false, icon: "viewfinder") }.buttonStyle(.plain) }
-                else { Text(tr(hint)).font(.system(size: 12)).opacity(0.6).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.85) }
+                else { Text(tr(hint)).font(.system(size: 12, weight: .medium)).opacity(0.85).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.85) }
             }.padding(.horizontal, 14).frame(height: 34)
             Dial()
             ScrollViewReader { sv in
