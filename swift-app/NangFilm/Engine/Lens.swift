@@ -26,6 +26,8 @@ struct Lens: Identifiable {
 
     static let all: [Lens] = [
         Lens(id: 0, name: "Tròn mềm", shape: .disc, eye: 0.5, glow: 0.6, bulb: 0.55, core: 0.55, edging: 0.1, foam: 0.35, warm: 0.2, line: 0.1),
+        // theo ảnh chụp bằng ống 50 mm khẩu 1.4 đời cũ: lòng đốm phẳng, mép ngả vàng, rìa ảnh hơi mềm
+        Lens(id: 11, name: "Ống cổ", shape: .disc, rim: 0.1, eye: 0.85, glow: 0.5, size: 1.15, haze: 0.15, fall: 1.5, bend: 0.12, bulb: 0.75, core: 0.62, edging: 0.08, foam: 0.5, warm: 0.4, line: 0.12),
         Lens(id: 7, name: "Kem mịn", shape: .disc, rim: -0.6, eye: 0.45, glow: 0.35, size: 1.4, haze: 0.12, bulb: 0.5, core: 0.62, edging: 0),
         Lens(id: 8, name: "Mơ màng", shape: .disc, rim: 0.15, eye: 1.2, glow: 0.6, size: 1.55, haze: 0.6, fall: 1.9, bend: 0.15, bulb: 0.7, core: 0.5, edging: 0.14, foam: 0.4, warm: 0.2, line: 0.1),
         Lens(id: 1, name: "Bong bóng", shape: .disc, rim: 0.6, eye: 0.6, glow: 0.2, size: 1.35, bulb: 1, core: 0.5, edging: 0.26, foam: 0.8, warm: 0.2, line: 0.09),
