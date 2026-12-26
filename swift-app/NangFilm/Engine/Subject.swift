@@ -500,6 +500,7 @@ final class Subject: @unchecked Sendable {
     /// Lá cây, cành, đồ vật nằm lửng ngang tầm chủ thể: độ gần của chúng lướt qua mặt nét, nên mở khẩu lớn thì mẩu nét mẩu mờ, trông vỡ vụn.
     /// Càng xa chủ thể thì cho lùi ra sau mặt nét một chút để cả vật cùng mềm đi. Mặt đất ngang chân và người khác trong ảnh để yên.
     private func loose(_ d: [Float], _ m: [Float], _ d0: Float, _ far: Float, _ foot: Float, _ lead: Float) -> [Float] {
+        if still && green() < 0.05 { return d }      // khay đồ ăn, bàn làm việc: ly tách đặt ngang chủ thể phải nét như chủ thể
         let away = Matting.distance(dw, dh) { m[$0] > 0.5 }, long = Float(max(dw, dh)), low = min(foot, 1.5); var o = d
         for y in 0..<dh {
             let air = 1 - Subject.ramp(low - 0.14, low - 0.04, Float(y) / Float(dh)); if air <= 0 { break }
