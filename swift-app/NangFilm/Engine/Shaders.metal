@@ -516,6 +516,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
         float4 c = back.sample(linM, q, level(lod)) * O[i].z * smoothstep(-1.5, 1.5, rq - r * .92 + 1.);
         // điểm mờ hơn hẳn chỗ này thì ánh sáng của nó trải ra một đĩa rộng hơn, phần rơi vào đây ít đi: đốm nắng phía sau không gặm vào song cửa, cành cây ở lớp giữa
         full += c.a; float thin = min(1., 1.2 * R / max(rq, .5)); c *= thin * thin;
+        if (thin < .95) { float top = max(c.r, max(c.g, c.b)), most = c.a * mix(1., 12., smoothstep(.6, .95, thin)); if (top > most) c.rgb *= most / top; }      // và không mang theo độ chói của đốm
         float3 e = 1. + O[i].w * float3(.3, .3, -1.);      // viền đốm ngả vàng nhẹ
         s += float4(c.rgb * e, c.a); tone += c.a * e;
     }
