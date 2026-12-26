@@ -213,4 +213,16 @@ final class Tay: XCTestCase {
         app.terminate(); app.launch(); XCTAssertTrue(two.waitForExistence(timeout: 180)); sleep(3)
         pick("Chụp chồng"); shutter.tap(); sleep(3); shutter.tap(); XCTAssertTrue(gone(), "ghép chồng xong mà không mở ảnh"); idle(); sleep(2); shot("chong")
     }
+
+    /// Tờ in thử: xếp nhiều ảnh, khoanh, đổi khung, đổi film rồi lưu.
+    func test13ToInThu() {
+        let f = ["danglong1", "pho0", "caphe0", "neon0", "treem0", "dem0", "danglong0", "caphe1", "pho1", "treem1", "neon1", "dem1"].map { "/tmp/anh/\($0).jpg" }.joined(separator: ",")
+        bai = "14to"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_TO": f]; app.launch()
+        let save = app.buttons["luuto"].firstMatch; XCTAssertTrue(save.waitForExistence(timeout: 180))
+        func ready() { for _ in 0..<120 { if save.isEnabled { return }; sleep(1) }; XCTFail("chờ lên màu quá lâu") }
+        ready(); sleep(1); shot("to"); app.buttons["Ảnh 1"].firstMatch.tap(); sleep(1); XCTAssertEqual(app.buttons["Ảnh 1"].firstMatch.value as? String, "Đã khoanh")
+        app.buttons["Khung ngang"].firstMatch.tap(); sleep(1); shot("ngang"); app.buttons["Kỷ Niệm"].firstMatch.tap(); sleep(1); ready(); shot("doimau")
+        save.tap(); let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if ok.waitForExistence(timeout: 12) { ok.tap() }
+        XCTAssertTrue(app.buttons["Chia sẻ"].firstMatch.waitForExistence(timeout: 90), "không lưu được tờ in"); shot("luu")
+    }
 }

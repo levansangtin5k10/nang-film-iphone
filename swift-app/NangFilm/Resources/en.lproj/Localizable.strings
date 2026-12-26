@@ -350,3 +350,16 @@
 "Giờ chụp tấm thứ hai" = "Now take the second shot";
 "Chụp nửa thứ nhất" = "Take the first half";
 "Giờ chụp nửa thứ hai" = "Now take the second half";
+"Tờ in thử" = "Contact sheet";
+"Tờ in thử, nhiều ảnh trên một tờ" = "Contact sheet from many photos";
+"Đang mở ảnh, còn %ld" = "Opening photos, %ld left";
+"Đang lên màu film…" = "Developing…";
+"Chạm ảnh để khoanh bút sáp đỏ, giữ để bỏ ra" = "Tap a photo to circle it, hold to remove it";
+"Thêm ảnh" = "Add photos";
+"Khung dọc" = "Portrait";
+"Khung ngang" = "Landscape";
+"Bỏ ảnh này" = "Remove this photo";
+"Ảnh %ld" = "Photo %ld";
+"Đã khoanh" = "Circled";
+"Chưa khoanh" = "Not circled";
+"Đang in tờ phim…" = "Printing the sheet…";

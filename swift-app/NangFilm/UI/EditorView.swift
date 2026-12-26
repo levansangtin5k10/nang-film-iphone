@@ -8,6 +8,7 @@ struct EditorView: View {
     @State private var files = false
     @State private var share = false
     @State private var shoot = false
+    @State private var proof = false       // tờ in thử
     @AppStorage("coach") private var coached = false
     @Environment(\.scenePhase) private var phase
 
@@ -29,9 +30,10 @@ struct EditorView: View {
             if let k = try? Editor.keep(u) { m.open(k) } else { m.flash("Không đọc được file này.") }
         }
         .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam, portrait in shoot = false; if let url { m.open(url, camera: cam, portrait: portrait) } } library: { shoot = false; Task { try? await Task.sleep(for: .seconds(0.55)); library = true } } }
+        .fullScreenCover(isPresented: $proof) { ProofScreen(start: m.cam) { proof = false } }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
         .sheet(isPresented: Bindable(m).about) { AboutSheet { coached = false } }
-        .sheet(isPresented: Binding(get: { Store.shared.showing && !shoot }, set: { if !shoot { Store.shared.showing = $0 } })) { ProSheet() }      // màn hình mua Pro, mở khi tính năng cần Pro (Store.need)
+        .sheet(isPresented: Binding(get: { Store.shared.showing && !shoot && !proof }, set: { if !shoot && !proof { Store.shared.showing = $0 } })) { ProSheet() }      // màn hình mua Pro, mở khi tính năng cần Pro (Store.need)
         .sheet(isPresented: Bindable(m).dating) { DaySheet().presentationDetents([.height(500)]).presentationDragIndicator(.visible) }
         .onChange(of: m.tab) { if !coached && m.hasPhoto && !m.isSample { withAnimation(.easeOut(duration: 0.25)) { coached = true } } }     // đã tự bấm vào mục khác thì khỏi che ảnh nữa
         .onChange(of: phase) { _, v in if v == .inactive { m.rest() } }
@@ -43,7 +45,7 @@ struct EditorView: View {
         .onAppear {
             m.start()
             #if DEBUG
-            Demo.run(m)
+            Demo.run(m); if ProcessInfo.processInfo.environment["NF_TO"] != nil { Task { await Demo.settle(m); proof = true; try? await Task.sleep(for: .seconds(12)); print("NF_SAN") } }
             if let v = ProcessInfo.processInfo.environment["NF_LONG"], let n = Int(v) { UserDefaults.standard.set(n, forKey: "phoilau") }
             if ProcessInfo.processInfo.environment["NF_SHOOT"] != nil {
                 let d = UserDefaults.standard; d.set(ProcessInfo.processInfo.environment["NF_PHIM"] != nil, forKey: "mayphim"); d.set(36, forKey: "cuonphim"); d.set(true, forKey: "dalenphim"); d.set(false, forKey: "tulenphim")
@@ -65,6 +67,7 @@ struct EditorView: View {
                 Button { library = true } label: { Label("Thư viện Ảnh", systemImage: "photo.on.rectangle") }
                 Button { files = true } label: { Label("Tệp, ảnh RAW", systemImage: "folder") }
                 Button { films = true } label: { Label("Video thành ảnh phơi sáng", systemImage: "video") }
+                Button { proof = true } label: { Label("Tờ in thử, nhiều ảnh trên một tờ", systemImage: "rectangle.grid.3x2") }
                 Button { m.about = true } label: { Label("Cài đặt", systemImage: "gearshape") }
             } label: { Image(systemName: "photo.badge.plus").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) } primaryAction: { library = true }
                 .accessibilityLabel("Mở ảnh")
