@@ -181,11 +181,12 @@ enum Matting {
     /// Tóc và lông có nhiều điểm nửa trong nửa đục quanh nhau, nên nhận ra được và để yên.
     private static func trim(_ x: inout [Float], _ open: [Bool], _ tress: [Float], _ w: Int, _ h: Int, _ k: Float) -> [Float] {
         let n = x.count, y = x, r = max(1, Int((2 * k).rounded())), wide = max(3, Int(7 * k))
+        let fine = Near.box(y, w, h, max(1, Int(k.rounded())))
         let hair = Near.box(Near.fill(n) { 4 * y[$0] * (1 - y[$0]) }, w, h, wide), soft = Near.box(Near.box(y, w, h, r), w, h, r)
         var out = [Float](repeating: 1, count: n)     // 1 là tóc, 0 là mép liền
         for i in 0..<n where open[i] {
             let low = 0.34 - 0.2 * tress[i], t = max(0, min(1, (hair[i] - low) / 0.14)), keep = t * t * (3 - 2 * t)
-            x[i] = y[i] * keep + max(0, min(1, (soft[i] - 0.5) * 2 + 0.5)) * (1 - keep); out[i] = keep
+            let lone = fine[i] + (y[i] - fine[i]) * (1 - 0.6 * tress[i]); x[i] = lone * keep + max(0, min(1, (soft[i] - 0.5) * 2 + 0.5)) * (1 - keep); out[i] = keep
         }
         return out
     }
