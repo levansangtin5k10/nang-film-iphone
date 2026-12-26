@@ -24,11 +24,11 @@ struct Lens: Identifiable {
     var line: Float = 0.03       // bề dày viền sáng, so với bán kính đốm
 
     static let all: [Lens] = [
-        Lens(id: 0, name: "Tròn mềm", shape: .disc, eye: 0.5, glow: 0.6, bulb: 0.55, core: 0.55, edging: 0.14, foam: 0.4, line: 0.05),
+        Lens(id: 0, name: "Tròn mềm", shape: .disc, eye: 0.5, glow: 0.6, bulb: 0.55, core: 0.55, edging: 0.1, foam: 0.5, line: 0.1),
         Lens(id: 7, name: "Kem mịn", shape: .disc, rim: -0.6, eye: 0.45, glow: 0.35, size: 1.4, haze: 0.12, bulb: 0.5, core: 0.62, edging: 0),
-        Lens(id: 8, name: "Mơ màng", shape: .disc, rim: 0.15, eye: 1.2, glow: 0.6, size: 1.55, haze: 0.6, fall: 1.9, bend: 0.15, bulb: 0.7, core: 0.5, edging: 0.2, foam: 0.3, line: 0.05),
-        Lens(id: 1, name: "Bong bóng", shape: .disc, rim: 1.2, eye: 0.35, glow: 0.12, size: 1.1, bulb: 1, core: 0.36, edging: 0.42, foam: 0.52, line: 0.055),
-        Lens(id: 2, name: "Xoáy", shape: .disc, rim: 0.6, eye: 2, glow: 0.3, size: 1.5, fall: 1.4, bend: 0.4, bulb: 0.85, core: 0.42, edging: 0.35, foam: 0.22, line: 0.045),
+        Lens(id: 8, name: "Mơ màng", shape: .disc, rim: 0.15, eye: 1.2, glow: 0.6, size: 1.55, haze: 0.6, fall: 1.9, bend: 0.15, bulb: 0.7, core: 0.5, edging: 0.14, foam: 0.4, line: 0.1),
+        Lens(id: 1, name: "Bong bóng", shape: .disc, rim: 0.7, eye: 0.35, glow: 0.2, size: 1.35, bulb: 1, core: 0.5, edging: 0.26, foam: 0.8, line: 0.09),
+        Lens(id: 2, name: "Xoáy", shape: .disc, rim: 0.6, eye: 2, glow: 0.3, size: 1.5, fall: 1.4, bend: 0.4, bulb: 0.85, core: 0.42, edging: 0.35, foam: 0.35, line: 0.07),
         Lens(id: 3, name: "Điện ảnh", shape: .disc, wide: 0.56, rim: 0.3, eye: 0, glow: 0.4, size: 1.3, bulb: 0.85, core: 0.5, edging: 0.3),
         Lens(id: 4, name: "Lục giác", shape: .hexagon, rim: 0.4, eye: 0, glow: 0.3, size: 1.15, bulb: 0.85, core: 0.45, edging: 0.35),
         Lens(id: 5, name: "Trái tim", shape: .heart, eye: 0, glow: 0.4, size: 1.25, bulb: 1, core: 0.7, edging: 0.2),

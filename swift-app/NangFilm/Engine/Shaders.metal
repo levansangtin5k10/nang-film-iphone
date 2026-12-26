@@ -546,7 +546,7 @@ fragment float4 bulbFS(BulbOut in [[stage_in]], constant FocusU &u [[buffer(0)]]
     float e = in.edge * 1.04; if (u.eye > .01) e = max(e, length(in.at + in.eye) / 1.08);      // ra góc ảnh đốm bị ống kính cắt thành mắt mèo
     float w = max(fwidth(in.edge), 1e-4), g = max(in.line, w * .7);
     float3 x = e * float3(1.012, 1., .988), y = (x - 1. + 1.5 * g) / g;                                  // viền ngả màu rất nhẹ như thấu kính thật
-    float3 a = (in.core * (.8 + .35 * e * e) + in.rim * exp(-y * y)) * (1. - smoothstep(float3(1. - w), float3(1. + w), x));
+    float3 a = (in.core * (.8 + .35 * e * e) + in.rim * exp(-y * y) * float3(1.05, 1., .8)) * (1. - smoothstep(float3(1. - w - in.line), float3(1. + w), x));      // mép đốm tan dần, viền ngả vàng nhẹ như ảnh film
     return float4(in.c * a * smoothstep(.1, .6, coc.sample(lin, in.uv).r / max(in.k, 1e-3)), 0.);
 }
 

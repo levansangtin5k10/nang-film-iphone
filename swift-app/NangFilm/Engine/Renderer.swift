@@ -251,7 +251,7 @@ final class Renderer {
                 let q = g.fromSource(CGFloat(b.x), CGFloat(b.y)), here = SIMD2<Float>(Float(q.x) * W, Float(q.y) * H)
                 var blur: Float = 1
                 if sub.depth != nil { let d: Float = sub.depth(at: CGPoint(x: CGFloat(b.x), y: CGFloat(b.y))); blur = max(0.1, min(1, abs(d0 - d) / far * 0.85)) }
-                let apart: Float = j < lamps ? 0.35 : 0.6, near: Float = R * blur * apart, wide: Float = max(1, R * blur * apart); var show: Float = 1
+                let apart: Float = j < lamps ? 0.35 : 0.42, near: Float = R * blur * apart, wide: Float = max(1, R * blur * apart); var show: Float = 1
                 for k in kept {
                     let gap: Float = simd_distance(SIMD2<Float>(k.x, k.y), here); if gap >= near + wide { continue }
                     show *= 1 - k.z * (1 - max(0, gap - near) / wide); if show < 0.02 { break }
