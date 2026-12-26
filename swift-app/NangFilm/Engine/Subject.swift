@@ -229,7 +229,7 @@ final class Subject: @unchecked Sendable {
         for k in 0..<8 { for d in [Float(0.011), 0.02, 0.03] { let t = Float(k) * Float.pi / 8, q = Float(mn) * d; steps.append((Int((q * cos(t)).rounded()), Int((q * sin(t)).rounded()))) } }
         func at(_ x: Int, _ y: Int) -> Float { soft[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
         for i in 0..<n where top[i] > 0 {
-            let peak: Float = 1 - (crest[i] - s[i]) / (top[i] * 0.25 + 0.06); top[i] *= 0.3 + 0.7 * ramp(0.5, 1, peak)
+            let peak: Float = 1 - (crest[i] - s[i]) / (top[i] * 0.25 + 0.06); top[i] *= 0.08 + 0.92 * ramp(0.65, 1, peak)
             if top[i] < 0.0005 { top[i] = 0; continue }
             let x = i % w, z = i / w, up: Float = max(0.03, s[i] - open[i]); var run: Float = 0
             for k in 0..<8 {
@@ -244,10 +244,13 @@ final class Subject: @unchecked Sendable {
         for i in 0..<n where top[i] > 0 { let d: Float = 0.5 * ramp(0.015, 0.05, full[i]); top[i] *= 1 - d + d * ramp(0.4, 1, 1 - (rival[i] - s[i]) / 0.12); lit[i] = top[i] * y[i] }
         // độ sáng mà đĩa sẽ có sau khi nở: không vượt mức ánh sáng thật ở chỗ đó, nguồn yếu thì đĩa mờ, nên mỗi đốm mạnh nhẹ khác nhau
         let q = max(2, Int((Float(mn) * 0.0105).rounded())), disc = Near.box(Near.box(lit, w, h, q / 2), w, h, q - q / 2), base = Near.box(Near.box(y, w, h, R), w, h, R), own = slide(lead, w, h, q, true)
+        // mặt đường, tường xám: chỗ lóe là sạn, vết sơn chứ không phải nắng lọt qua lá, nên đĩa mờ hơn hẳn
+        let cr = Near.box(Near.box(lr, w, h, R), w, h, R), cg = Near.box(Near.box(lg, w, h, R), w, h, R), cb = Near.box(Near.box(lb, w, h, R), w, h, R)
         return (0..<n).map { (i: Int) -> UInt8 in
             if top[i] <= 0 { return 0 }
-            let around: Float = base[i], rank: Float = 0.25 + 0.75 * own[i] * own[i], room: Float = max(0.1, min(1, 1.2 - 1.2 * around))
-            let most: Float = (0.08 + 3 * around) * rank * room, cap: Float = max(0.001, min(0.9, most)), over: Float = max(0, disc[i]) * 450 / cap
+            let around: Float = base[i], rank: Float = 0.12 + 0.88 * own[i] * own[i], room: Float = max(0.1, min(1, 1.2 - 1.2 * around))
+            let hi: Float = max(cr[i], cg[i], cb[i]), lo: Float = min(cr[i], cg[i], cb[i]), leafy: Float = 0.35 + 0.65 * ramp(0.2, 0.5, (hi - lo) / (hi + 0.02))
+            let most: Float = (0.08 + 5 * around) * rank * room, cap: Float = max(0.001, min(1.4, most * leafy)), over: Float = max(0, disc[i]) * 450 / cap
             let k: Float = powf(1 + powf(over, 1.5), -0.6667)
             return UInt8(max(0, min(255, (top[i] * k).squareRoot() * 255)))      // lưu căn bậc hai để giữ được các mức rất nhỏ
         }
