@@ -620,7 +620,7 @@ struct CameraScreen: View {
     @ViewBuilder private var pairItems: some View {
         if first != nil { Button(role: .destructive) { Haptic.tick(); drop1(); note = tr("Đã bỏ tấm thứ nhất, chụp lại"); fade(1.2) } label: { Label("Chụp lại tấm thứ nhất", systemImage: "arrow.uturn.backward") } }
         Button { setPair(.over) } label: { Text("Chụp chồng"); Text("Hai cảnh đè lên nhau"); Image(systemName: "square.on.square") }
-        Button { setPair(.half) } label: { Text("Nửa khung"); Text("Hai ảnh dọc nằm cạnh nhau"); Image(systemName: "rectangle.split.2x1") }
+        Button { setPair(.half) } label: { Text("Nửa khung"); Text("Hai ảnh dọc cạnh nhau"); Image(systemName: "rectangle.split.2x1") }
         if twice { Button { setPair(.off) } label: { Label("Tắt, chụp từng ảnh", systemImage: "xmark") } }
     }
     private var twiceButton: some View {
