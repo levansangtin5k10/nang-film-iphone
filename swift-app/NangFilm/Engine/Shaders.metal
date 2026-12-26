@@ -446,7 +446,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
                        texture2d<float> coc [[texture(1)]], texture2d<float> thumb [[texture(2)]]) {
     float2 z = float2(u.zx, u.zy); float mn = min(z.x, z.y), m = coc.sample(lin, in.uv).g;
     for (int i = 0; i < 8; i++) { float f = float(i) * .7854; m = max(m, coc.sample(lin, in.uv + float2(cos(f), sin(f)) * max(1., mn * .0035) / z).g); }
-    float3 o = max(t.sample(lin, in.uv).rgb, 0.); float w = (1. - smoothstep(.03, .35, m)) * (1. - .98 * coc.sample(lin, in.uv).b), hi = smoothstep(.7, .98, max(o.r, max(o.g, o.b)));
+    float3 o = max(t.sample(lin, in.uv).rgb, 0.); float w = (1. - smoothstep(.03, .35, m)) * (1. - .98 * coc.sample(lin, in.uv).b), hi = smoothstep(.7, .98, mix(mix(max(o.r, max(o.g, o.b)), dot(o, L), .5), max(o.r, max(o.g, o.b)), saturate(u.night)));      // ban ngày, cánh hoa đỏ hay vải màu rực không phải là đèn: không được chói lên
     float around = dot(thumb.sample(lin, in.uv).rgb, L);
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around)));
     // Ảnh đêm: đèn cháy trắng thật ra sáng gấp nhiều lần mức máy ghi được. Trả lại phần đó thì đốm to vẫn trong và sáng, không xỉn thành xám.

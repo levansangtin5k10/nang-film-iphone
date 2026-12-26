@@ -394,9 +394,35 @@ final class Subject: @unchecked Sendable {
             for y in stride(from: 0.3, to: 0.7, by: 0.05) { for x in stride(from: 0.3, to: 0.7, by: 0.05) { v.append(depth(at: CGPoint(x: f.minX + f.width * x, y: f.minY + f.height * y))) } }
             v.sort(); return min(1, v[v.count / 2] + 0.03)      // nhích về phía trước để vai và tay cũng nét
         }
-        if let s = standout() { return s }
+        let s = standout() ?? center()
+        return already(s) ?? s
+    }
+    private func center() -> Float {
+        var v: [Float] = []
         for y in stride(from: 0.38, to: 0.68, by: 0.01) { for x in stride(from: 0.36, to: 0.64, by: 0.01) { v.append(depth(at: CGPoint(x: x, y: y))) } }
         v.sort(); return v[v.count * 3 / 4]
+    }
+
+    /// Ảnh vốn đã xóa phông sẵn từ ống kính: chỗ nào đang nét thì phải giữ chỗ đó, làm mờ nó đi là hỏng ảnh.
+    /// So độ gắt của các mép ở từng lớp xa gần. nil = ảnh nét đều, hoặc `d0` vốn đã nằm ở lớp nét.
+    private func already(_ d0: Float) -> Float? {
+        guard let g = guide, !depthPx.isEmpty, g.w > 64, g.h > 64 else { return nil }
+        let w = g.w, h = g.h, n = w * h, bins = 12
+        var a = [Float](repeating: 0, count: n); for i in 0..<n { a[i] = Float(g.px[i * 4]) * 0.3 + Float(g.px[i * 4 + 1]) * 0.59 + Float(g.px[i * 4 + 2]) * 0.11 }
+        let b = Near.box(a, w, h, 3); var v = [[Float]](repeating: [], count: bins), all = [Int](repeating: 0, count: bins)
+        for y in 10..<(h - 10) { for x in 10..<(w - 10) {
+            let i = y * w + x, u = b[i + 4] - b[i - 4], t = b[i + 4 * w] - b[i - 4 * w], wide = (u * u + t * t).squareRoot()
+            if wide < 40 { continue }
+            let p = a[i + 1] - a[i - 1], q = a[i + w] - a[i - w]
+            v[min(bins - 1, Int(depthPx[min(dh - 1, y * dh / h) * dw + min(dw - 1, x * dw / w)] * Float(bins)))].append((p * p + q * q).squareRoot() / wide)
+        } }
+        for k in 0..<bins { all[k] = v[k].count; if all[k] > n / 500 { v[k].sort(); v[k] = [v[k][all[k] * 3 / 4]] } else { v[k] = [] } }
+        let have = v.compactMap(\.first).sorted(); if have.count < 4 { return nil }
+        guard let top = (0..<bins).max(by: { v[$0].first ?? 0 < v[$1].first ?? 0 }), let best = v[top].first, best > 0.4, have[have.count / 2] < best * 0.7 else { return nil }
+        // lớp nét thật thì lớp kề bên cũng còn khá nét. Đột ngột một lớp là hàng rào, chữ, họa tiết.
+        if max(top > 0 ? v[top - 1].first ?? 0 : 0, top < bins - 1 ? v[top + 1].first ?? 0 : 0) < best * 0.7 { return nil }
+        let mine = v[min(bins - 1, Int(d0 * Float(bins)))].first ?? 0
+        return mine < best * 0.7 ? (Float(top) + 0.5) / Float(bins) : nil
     }
 
     /// Ảnh chân dung của iPhone có kèm bản đồ độ gần.
