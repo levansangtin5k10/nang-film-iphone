@@ -239,7 +239,7 @@ final class Renderer {
         if lens.kind == .band, let o = m, o.foot < 1.5 { at.y = max(0.3, min(0.8, g.fromSource(0.5, CGFloat(o.foot)).y - 0.08)) }
         let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? sub.middle
         if spots.isEmpty || spotsOf != f.bl { spots = lens.samples(); spotsOf = f.bl }
-        let lead: Float = m?.lead ?? 0, flat = lens.kind == .band || (lens.kind == .pan && m != nil), calm: Float = m == nil && !flat ? 1 : 0, ahead: Float = flat ? 0 : sub.front(d0 + lead, calm)
+        let lead: Float = m?.lead ?? 0, flat = lens.kind == .band || (lens.kind == .pan && m != nil), calm: Float = flat ? 0 : m == nil ? 1 : sub.still ? 0.6 : 0, ahead: Float = flat ? 0 : sub.front(d0 + lead, calm)
         // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
         let zoom = Double(max(1, min(3, 1 / max(g.span.width, g.span.height))))
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)

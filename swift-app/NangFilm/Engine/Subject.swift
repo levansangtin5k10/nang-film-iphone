@@ -74,6 +74,8 @@ final class Subject: @unchecked Sendable {
 
     /// Ảnh sáng sủa chụp trong phòng, 0...1. Chăn gối, giấy, tường trắng ở đây không phải là đèn, không được nở thành bong bóng.
     private(set) var room: Float = 0
+    /// Chủ thể là đồ vật, món ăn, hoa: thứ đặt cạnh nó, gần hay xa hơn một chút, cũng còn nét.
+    var still: Bool { !scene.hasPerson && face == nil }
     /// Khẩu độ khi cả ảnh không có người và không tách được chủ thể: xóa nhẹ hơn chân dung, vì mọi thứ trong ảnh đều đáng xem.
     var open: Float { scene.hasPerson || face != nil ? 1 : 1 - 0.25 * sun }
     private func settle() {

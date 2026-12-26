@@ -31,7 +31,7 @@ final class Tay: XCTestCase {
         // ô nằm ngoài dải chưa được dựng: vuốt dải ô màu tới khi thấy
         if !b.waitForExistence(timeout: 3) {
             let row = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
-            for i in 0..<16 where !b.exists { let d: CGFloat = i < 8 ? -190 : 190; row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0))) }
+            for i in 0..<30 where !b.exists { let d: CGFloat = i < 15 ? -190 : 190; row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0))) }
         }
         if !b.exists { note("LOI: không thấy nút \(label)"); return }
         if reveal(b) { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { note("LOI: không vuốt tới được nút \(label)") }

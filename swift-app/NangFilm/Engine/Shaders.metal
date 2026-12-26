@@ -471,7 +471,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
                        texture2d<float> coc [[texture(1)]], texture2d<float> thumb [[texture(2)]], texture2d<float> sparks [[texture(3)]]) {
     float2 z = float2(u.zx, u.zy); float mn = min(z.x, z.y), m = coc.sample(lin, in.uv).g;
     for (int i = 0; i < 8; i++) { float f = float(i) * .7854; m = max(m, coc.sample(lin, in.uv + float2(cos(f), sin(f)) * max(1., mn * .0035) / z).g); }
-    float3 o = max(t.sample(lin, in.uv).rgb, 0.); float w = (1. - smoothstep(.03, .35, m)) * (1. - .98 * coc.sample(lin, in.uv).b), lit = u.calm * (1. - saturate(u.night)), hi = smoothstep(.7 + .2 * lit, .98 + .02 * lit, mix(mix(max(o.r, max(o.g, o.b)), dot(o, L), .5), max(o.r, max(o.g, o.b)), saturate(u.night)));      // ban ngày, cánh hoa đỏ hay vải màu rực không phải là đèn: không được chói lên
+    float3 o = max(t.sample(lin, in.uv).rgb, 0.); float w = (1. - smoothstep(.03, .35, m)) * (1. - .98 * coc.sample(lin, in.uv).b), lit = step(.9, u.calm) * (1. - saturate(u.night)), hi = smoothstep(.7 + .2 * lit, .98 + .02 * lit, mix(mix(max(o.r, max(o.g, o.b)), dot(o, L), .5), max(o.r, max(o.g, o.b)), saturate(u.night)));      // ban ngày, cánh hoa đỏ hay vải màu rực không phải là đèn: không được chói lên
     float around = dot(thumb.sample(lin, in.uv).rgb, L);
     // ban ngày, vệt sáng dính sát chủ thể (chân chim, khe nắng cạnh tay) là phần của vật chứ không phải đèn: chói lên sẽ thành quầng trắng quanh viền
     float by = 0.; if (hi > 0. && u.hasMatte > .5) { for (int i = 0; i < 8; i++) { float f = float(i) * .7854; by = max(by, coc.sample(lin, in.uv + float2(cos(f), sin(f)) * mn * .016 / z).g); } }
