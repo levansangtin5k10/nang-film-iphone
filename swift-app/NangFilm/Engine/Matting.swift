@@ -31,7 +31,7 @@ enum Matting {
         let deep = three[2]
         let rin = max(3, 8 * k), rout = max(2, 4 * k)
         // chân, tay, cành mảnh hơn dải viền: giữ đường giữa làm chỗ chắc chắn, kẻo cả chân bị giải nhầm thành phông khi hai bên cùng tối
-        let tress = crown(faces, w, h)
+        let tress = crown(faces, w, h).map { $0 * 0.45 }      // mạnh hơn nữa thì viền tóc xoăn bị răng cưa trên phông rối
         let widest = peak(inside, w, h, Int(rin)), thin = 3 * k
         func spine(_ i: Int) -> Bool { inside[i] > thin && inside[i] <= rin && widest[i] <= rin && inside[i] >= 0.75 * widest[i] && mask[i] > 0.9 }
         var x = mask, open = [Bool](repeating: false, count: n), slim = open, box = (x0: w, y0: h, x1: -1, y1: -1)
