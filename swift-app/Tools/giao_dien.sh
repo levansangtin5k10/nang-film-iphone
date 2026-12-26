@@ -62,7 +62,7 @@ man)
 mayphim)
   # kiểu chụp Máy phim trên máy to, máy nhỏ nhất, hai thứ tiếng
   LAU=300      # máy giả lập vừa tạo có khi mất hơn hai phút mới mở xong app
-  may to iPhone-17-Pro; shot mp_vi ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0; shot mp_gon ${E}_SHOOT=1 ${E}_LONG=0; NN=en; shot mp_en ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=8; NN=vi
+  may to iPhone-17-Pro; shot mp_vi ${E}_TIENG=1 ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0; shot mp_gon ${E}_SHOOT=1 ${E}_LONG=0; NN=en; shot mp_en ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=8; NN=vi
   xcrun simctl shutdown $D; may nho iPhone-SE-3rd-generation && shot mp_nho ${E}_SHOOT=1 ${E}_PHIM=1 ${E}_LONG=0 ;;
 nhan)
   # nhãn PRO trên ô máy, ô màu, ống kính và trong máy ảnh
