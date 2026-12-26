@@ -118,7 +118,7 @@ struct StageOverlay: View {
                 if let b = m.busy { HStack(spacing: 9) { ProgressView().tint(Theme.ink); Text(tr(b)) }.font(.system(size: 14, weight: .medium)).padding(.horizontal, 16).frame(height: 40).background(.black.opacity(0.66), in: Capsule()) }
                 else if let h = m.hud ?? (m.comparing ? tr("Ảnh gốc") : nil) { Pill(h, big: m.hud != nil) }
                 else if let t = m.toast { Pill(t) }
-                else if m.tab == .blur && m.hasPhoto && !m.isSample && m.menu == nil { FocusTip { Pill(tr("Chạm vào ảnh để chọn điểm nét")) } }
+                else if m.tab == .blur && m.hasPhoto && !m.isSample && m.menu == nil { FocusTip(ready: m.subject != nil) { Pill(tr("Chạm vào ảnh để chọn điểm nét")) } }
                 Spacer()
             }.padding(.vertical, 12)
         }.allowsHitTesting(false).animation(.easeOut(duration: 0.15), value: m.toast)
@@ -162,7 +162,7 @@ struct FocusMarks: View {
                     if r.contains(at) && all.contains(at) { Mark().position(at) }      // phóng to hay cắt mất chỗ đó thì thôi
                 }
             }
-        }.opacity(calm ? 0.5 : 1)
+        }.opacity(calm ? 0.8 : 1)
         .task(id: L) { calm = false; try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.6)) { calm = true } } }
         .accessibilityHidden(true)
     }
@@ -170,12 +170,14 @@ struct FocusMarks: View {
         @State private var on = false
         var body: some View {
             ZStack {
-                Path { p in
-                    let a: CGFloat = 40, k: CGFloat = 10
+                let edge = Path { p in
+                    let a: CGFloat = 40, k: CGFloat = 11
                     for (x, y, i, j) in [(0, 0, 1, 1), (a, 0, -1, 1), (0, a, 1, -1), (a, a, -1, -1)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] { p.move(to: CGPoint(x: x + i * k, y: y)); p.addLine(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x, y: y + j * k)) }
-                }.stroke(Theme.sun, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                }
+                edge.stroke(.black.opacity(0.5), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))      // viền tối để nổi trên cả nền sáng lẫn nền vàng
+                edge.stroke(Theme.sun, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 Circle().fill(Theme.sun).frame(width: 4, height: 4)
-            }.frame(width: 40, height: 40).shadow(color: .black.opacity(0.55), radius: 1.5).scaleEffect(on ? 1 : 1.5)
+            }.frame(width: 40, height: 40).scaleEffect(on ? 1 : 1.5)
             .onAppear { withAnimation(.snappy(duration: 0.22)) { on = true } }
         }
     }
@@ -183,12 +185,13 @@ struct FocusMarks: View {
 
 /// Dòng nhắc chạm để chọn điểm nét: hiện vài giây mỗi lần mở mục Xóa phông, chạm được một lần rồi thì không nhắc nữa.
 struct FocusTip<T: View>: View {
+    let ready: Bool      // chưa tìm xong chủ thể thì chưa bắt đầu đếm giây
     @AppStorage("danet") private var knows = false
     @State private var show = true
     @ViewBuilder let tip: () -> T
     var body: some View {
         ZStack { if show && !knows { tip().transition(.opacity) } }
-            .task { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.4)) { show = false } } }
+            .task(id: ready) { if !ready { return }; try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.4)) { show = false } } }
     }
 }
 
