@@ -10,27 +10,27 @@ lin=np.where(r<=.04045,r/12.92,((r+.055)/1.055)**2.4)
 P,C,V=S.KODAK_PORTRA_ENDURA,S.FUJI_CA_MAXIMA,S.KODAK_2383
 # id: âm bản, giấy, tương phản, phơi sáng, nhiệt màu cảnh, đèn in đỏ/lục/lam, độ rực, trắng giấy, đen nhấc
 T=dict(
- hanoi=(S.FUJI_C200,C,.70,.38,7000,(0,0,0),.92,.985,.010),
- phoco=(S.KODAK_GOLD_200,P,.74,.32,6900,(0,0,0),.95,.98,.0),
- vang200=(S.KODAK_GOLD_200,P,.80,.36,7600,(.0,0,0),1.0,.98,.0),
- cangay400=(S.KODAK_ULTRAMAX_400,P,.90,.15,6700,(0,0,0),1.02,.985,.0),
- mem160=(S.KODAK_PORTRA_160,P,.66,.42,6900,(0,0,0),.86,.985,.012),
- chandung=(S.KODAK_PORTRA_400,P,.72,.34,6800,(0,0,0),.92,.985,.0),
+ hanoi=(S.FUJI_C200,C,.68,.48,7000,(0,0,0),.92,.998,.010),
+ phoco=(S.KODAK_GOLD_200,P,.72,.40,6900,(0,0,0),.95,.98,.0),
+ vang200=(S.KODAK_GOLD_200,P,.82,.34,8400,(0,0,0),1.05,.98,.0),
+ cangay400=(S.KODAK_ULTRAMAX_400,P,.90,.15,6700,(0,0,0),1.02,.998,.0),
+ mem160=(S.KODAK_PORTRA_160,P,.60,.95,6700,(0,0,0),.84,.998,.012),
+ chandung=(S.KODAK_PORTRA_400,P,.72,.34,6800,(0,0,0),.92,.998,.0),
  dem800=(S.KODAK_PORTRA_800,P,.80,.30,6500,(0,0,0),.95,.98,.0),
  amban=(S.KODAK_VERICOLOR_III,P,.80,.20,6800,(0,0,0),.95,.975,.0),
- thiennhien=(S.KODAK_EKTAR_100,P,.82,.18,6500,(0,0,0),1.0,.985,.0),
- xanh400=(S.FUJI_SUPERIA_XTRA_400,C,.86,.18,6100,(0,0,0),1.0,.985,.0),
- xanh200=(S.FUJI_SUPERIA_REALA,C,.78,.26,6200,(0,0,0),.95,.985,.0),
+ thiennhien=(S.KODAK_EKTAR_100,P,.82,.18,6500,(0,0,0),1.0,.998,.0),
+ xanh400=(S.FUJI_SUPERIA_XTRA_400,C,.86,.18,6100,(0,0,0),1.0,.998,.0),
+ xanh200=(S.FUJI_SUPERIA_REALA,C,.78,.26,6200,(0,0,0),.95,.998,.0),
  pho=(S.AGFA_VISTA_100,P,.82,.12,6700,(0,0,0),.88,.97,.012),
- nauam=(S.KODAK_5207,V,.86,.35,7800,(0,0,0),.92,.95,.022),
- lamchieu=(S.KODAK_5219,V,.84,.30,5000,(0,0,0),.92,.96,.022),
- demngoc=(S.KODAK_5219,V,.78,.35,6000,(0,0,0),1.0,.97,.012),
+ nauam=(S.KODAK_5207,V,.86,.12,10500,(0,0,0),.92,.95,.022),
+ lamchieu=(S.KODAK_5219,V,.84,.18,4100,(0,0,0),.95,.96,.022),
+ demngoc=(S.KODAK_5219,V,.80,.35,5500,(0,0,0),1.0,.97,.012),
  phimtruong=(S.KODAK_5213,V,.72,.35,6300,(0,0,0),.80,.95,.025),
  dienanh50=(S.KODAK_5203,V,.84,.30,6700,(0,0,0),1.0,.97,.012),
  hophach=(S.KODAK_ULTRAMAX_400,P,.88,.12,9400,(0,0,0),.95,.965,.0),
  he98=(S.FUJI_NATURA_1600,C,.72,.34,7600,(0,0,0),.80,.965,.045),
  dem=(S.KODAK_5207,V,.90,.34,5900,(0,0,0),1.14,.97,.010),
- duongban=(S.FUJI_PROVIA_100F,None,.74,-.05,6500,(0,0,0),.92,.985,.0),
+ duongban=(S.FUJI_PROVIA_100F,None,.74,-.05,6500,(0,0,0),.92,.998,.0),
  hn88=(S.KODAK_5247_II,V,.76,.36,8000,(0,0,0),.80,.945,.040),
  xua=(S.KODAK_5250,V,.70,.34,13500,(0,0,0),.80,.94,.075),
  lien=(S.FUJI_INSTAX_COLOR,None,.68,.08,6300,(0,0,0),.80,.95,.035),
@@ -39,13 +39,15 @@ T=dict(
  chieu=(S.KODAK_ULTRAMAX_400,P,.80,.24,8600,(0,0,0),.95,.975,.0),
 )
 DAM=.7   # stop
-XL=dict(rungngoc=20,he98=10,duongban=12,hn88=10,hanoi=16,xanh200=16,lamchieu=12,mem160=10,phoco=10,vang200=5,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
+XL=dict(rungngoc=20,he98=10,duongban=12,hn88=10,hanoi=16,xanh200=16,lamchieu=12,mem160=10,phoco=10,vang200=0,chieu=2,nauam=4)   # xoay lá về lục ngọc (độ)
 def la(o,d,va):
     # sắc lá theo ảnh film thật (góc Lab 120 đến 140); lam và đỏ rất rực thì bớt, như lớp nhuộm chặn lại
     f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);W=M.sum(1)
     li=np.where(o<=.04045,o/12.92,((o+.055)/1.055)**2.4);X=f((li@M.T)/W);L=116*X[...,1]-16;a=500*(X[...,0]-X[...,1]);b=200*(X[...,1]-X[...,2])
     h=np.degrees(np.arctan2(b,a))%360;C=np.hypot(a,b);dd=lambda c,w:np.exp(-(((h-c+180)%360-180)/w)**2)
     h2=np.radians(h+d*dd(118,22)-14*dd(292,20)+va*dd(80,13)*np.clip((C-34)/20,0,1));C=C*(1-.18*dd(32,22)*np.clip((C-25)/30,0,1))*(1-.28*dd(285,32)*np.clip((C-14)/22,0,1))*(1+.14*dd(82,16)*np.clip((C-34)/16,0,1));a,b=C*np.cos(h2),C*np.sin(h2)
+    # da sáng: kéo về sắc da đo trên ảnh film thật (khoảng 57 độ), không ngả vàng
+    G=lambda x,u,v:(lambda z:z*z*(3-2*z))(np.clip((x-u)/(v-u),0,1));w=G(L,50,68)*G(C,5,10)*(1-G(C,30,42))*G(h,25,40)*(1-G(h,88,104));h2=h2+np.radians((57-h)*.6*w);a,b=C*np.cos(h2),C*np.sin(h2)
     y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787);q=np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*W@np.linalg.inv(M).T;q=np.clip(q,0,1)
     return np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)
 def mot(k):
@@ -58,9 +60,9 @@ def mot(k):
         from spectral_film_lut.core.color_processing import CCT_to_XYZ
         w=np.linalg.inv(M)@(CCT_to_XYZ(6500*6500/K,1.)/CCT_to_XYZ(6500,1.)*M.sum(1));w=w/(w@LW)
         o=film_conversion(((l2*w)@M.T).astype(np.float32),F(ne),F(pr) if pr else None,gamma_func='sRGB',exp_kelvin=6500)
-    o=np.clip(np.asarray(o,float),0,1);v=(o@LW)[...,None];o=v+(o-v)*ps;o=la(o,XL.get(k,8),0 if K>=8000 else 10);w=o[-1,0];wy=w@LW
+    o=np.clip(np.asarray(o,float),0,1);v=(o@LW)[...,None];o=v+(o-v)*ps;o=la(o,XL.get(k,8),0 if K>=8000 else 10);d0=o[0,0]@LW;o=np.maximum(o-d0*.72*(1-o)**5,0);w=o[-1,0];wy=w@LW
     y=np.clip((o@LW)[...,None]/wy,0,1);ch=(o.max(-1)-o.min(-1))[...,None];pl=1-np.clip(ch/.3,0,1)
-    o=o-(w-wy)*.8*y**3*pl;o=o*(1+(wh/wy-1)*y**1.5);d=o[0,0]@LW;o=np.maximum(o,0)
+    o=o-(w-wy)*.95*y**2.2*pl;o=o*(1+(wh/wy-1)*y**1.5);o=np.maximum(o,0)
     o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
 if __name__=='__main__':
     # ghi phim.bin (lam, lục, đỏ; đỏ chạy nhanh nhất) theo số thứ tự "ph" trong looks.json
