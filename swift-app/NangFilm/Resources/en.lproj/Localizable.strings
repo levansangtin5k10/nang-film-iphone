@@ -363,3 +363,4 @@
 "Đã khoanh" = "Circled";
 "Chưa khoanh" = "Not circled";
 "Đang in tờ phim…" = "Printing the sheet…";
+"Có %ld ảnh không đọc được" = "%ld photos could not be opened";

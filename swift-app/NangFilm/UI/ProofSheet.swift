@@ -11,7 +11,8 @@ import Vision
 struct SheetPlan {
     let n: Int, tall: Bool
     static let gap: CGFloat = 10, rim: CGFloat = 46, edge: CGFloat = 44, space: CGFloat = 16
-    var cols: Int { n <= 4 ? min(2, max(1, n)) : n <= 9 ? 3 : n <= 20 ? 4 : 6 }
+    /// Số cột sao cho tờ hơi cao hơn rộng, vừa màn hình điện thoại cầm dọc nên từng ảnh to nhất.
+    var cols: Int { min(max(1, n), max(1, Int((CGFloat(n) * (strip + Self.space) / (cell.width + Self.gap) / 1.3).squareRoot().rounded()))) }
     var rows: Int { max(1, (n + cols - 1) / cols) }
     var cell: CGSize { tall ? CGSize(width: 200, height: 267) : CGSize(width: 300, height: 200) }
     var strip: CGFloat { cell.height + 2 * Self.rim }
@@ -80,6 +81,7 @@ struct SheetPlan {
     var saving = false
     var note: String?
     @ObservationIgnored private var job: Task<Void, Never>?
+    @ObservationIgnored private var missed = 0      // ảnh hỏng hoặc chưa tải được từ iCloud
     var isTall: Bool { tall ?? (shots.filter { $0.raw.height > $0.raw.width }.count * 2 > shots.count) }
     var plan: SheetPlan { SheetPlan(n: shots.count, tall: isTall) }
     var ready: Bool { !shots.isEmpty && loading == 0 && shots.allSatisfy { $0.done != nil } }
@@ -94,7 +96,10 @@ struct SheetPlan {
         let r = (q.results ?? []).map(\.boundingBox).filter { $0.height > 0.04 }.reduce(CGRect.null) { $0.union($1) }
         return Shot(raw: g, at: r.isNull ? CGPoint(x: 0.5, y: 0.42) : CGPoint(x: r.midX, y: 1 - r.midY))
     }
-    func add(_ s: Shot?) { loading = max(0, loading - 1); if let s, shots.count < Self.most { shots.append(s) }; if loading == 0 { tidy(); develop() } }
+    func add(_ s: Shot?) { 
+        loading = max(0, loading - 1); if s == nil { missed += 1 }; if let s, shots.count < Self.most { shots.append(s) }
+        if loading == 0 { if missed > 0 { say(tr("Có %ld ảnh không đọc được", missed)); missed = 0 }; tidy(); develop() }
+    }
     func remove(_ i: Int) { guard shots.indices.contains(i) else { return }; shots.remove(at: i); tidy() }
     func wear(_ id: String) { cam = id; for i in shots.indices { shots[i].done = nil }; develop() }
     func tidy() { saved = nil; base = shots.isEmpty ? nil : plan.draw(pairs, film: film, rings: [], pixels: 3e6).map { UIImage(cgImage: $0) } }
