@@ -296,7 +296,7 @@
 "Hai ảnh dọc sẽ nằm cạnh nhau trên một tấm." = "Two tall photos will sit side by side in one frame.";
 "Tấm đầu đang hiện mờ để bạn canh. Chụp xong app tự ghép." = "The first photo shows faintly so you can line up. They then merge by themselves.";
 "Hai cảnh đè lên nhau" = "Two scenes on top of each other";
-"Hai ảnh dọc nằm cạnh nhau" = "Two tall photos side by side";
+"Hai ảnh dọc cạnh nhau" = "Two tall photos side by side";
 "Thử tiếng máy" = "Test camera sound";
 "Đang phát tiếng máy. Âm lượng %ld%%, ra %@" = "Playing camera sound. Volume %ld%%, through %@";
 "Bộ phát tiếng lỗi, đang dùng tiếng hệ thống. Âm lượng %ld%%, ra %@" = "Sound player failed, using system sound. Volume %ld%%, through %@";
