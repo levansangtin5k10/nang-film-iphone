@@ -250,6 +250,13 @@ final class Editor {
 
     private(set) var subject: Subject?
     private(set) var focusRing: CGPoint?              // vòng báo chỗ vừa chạm, theo ảnh gốc
+    @ObservationIgnored private var touched: [Int: CGPoint] = [:]      // vật nào được chọn bằng cách chạm thì dấu nằm đúng chỗ chạm
+    /// Các chỗ đang nét, theo ảnh gốc. Rỗng khi chưa tìm xong chủ thể.
+    var marks: [CGPoint] {
+        if let q = focusRing { return [q] }
+        let p = now; if p.bx >= 0 { return [CGPoint(x: CGFloat(p.bx), y: CGFloat(p.by))] }
+        return subject.map { s in s.spots(p.bs).prefix(5).map { touched[$0.id] ?? $0.at } } ?? []
+    }
     @ObservationIgnored private var finding: Task<Void, Never>?
     /// Việc tính sẵn chủ thể lúc rảnh, chạy ở mức nhường máy. Ai cần kết quả ngay thì `await` nó: hệ thống sẽ đẩy nó lên chạy nhanh.
     @ObservationIgnored private var early: Task<Void, Never>?
@@ -267,24 +274,24 @@ final class Editor {
     /// Chạm lấy nét. `q` tính theo ảnh gốc.
     func focus(at q: CGPoint) {
         guard let s = source else { return }
-        focusRing = q; Haptic.tap(); let old = p.bs
+        focusRing = q; UserDefaults.standard.set(true, forKey: "danet"); Haptic.tap(); let old = p.bs
         Task {
             await early?.value
-            let r = await Task.detached(priority: .userInitiated) { () -> (Subject, [Int]?) in
+            let r = await Task.detached(priority: .userInitiated) { () -> (Subject, [Int]?, Int?) in
                 let sub = s.focusSubject()
-                guard let i = sub.instance(at: q) else { return (sub, nil) }
+                guard let i = sub.instance(at: q) else { return (sub, nil, nil) }
                 // chạm thêm vật khác thì giữ nét cả hai, chạm lại vật đang nét thì bỏ ra
                 var L = old.isEmpty ? sub.auto : old
                 if let k = L.firstIndex(of: i) { if L.count > 1 { L.remove(at: k) } } else { L.append(i) }
-                _ = sub.matte(L.sorted()); return (sub, L.sorted())
+                _ = sub.matte(L.sorted()); return (sub, L.sorted(), i)
             }.value
             guard s === source else { return }
-            subject = r.0
+            subject = r.0; if let i = r.2 { touched[i] = r.1?.contains(i) == true ? q : nil }
             edit { if let L = r.1 { $0.bs = L == r.0.auto ? [] : L; $0.bx = -1; $0.by = -1 } else { $0.bx = Float(q.x); $0.by = Float(q.y) }; if $0.bo < 0.005 { $0.bo = 0.55 } }
             try? await Task.sleep(for: .seconds(0.7)); if focusRing == q { focusRing = nil }
         }
     }
-    func focusAuto() { edit { $0.bs = []; $0.bx = -1; $0.by = -1; if $0.bo < 0.005 { $0.bo = 0.55 } }; Haptic.tap() }
+    func focusAuto() { touched = [:]; edit { $0.bs = []; $0.bx = -1; $0.by = -1; if $0.bo < 0.005 { $0.bo = 0.55 } }; Haptic.tap() }
 
     func use(lens i: Int) { edit { $0.bl = i; if $0.bo < 0.005 { $0.bo = 0.55 } }; Haptic.tap() }
 
@@ -334,7 +341,7 @@ final class Editor {
                 let s = try await work.value
                 guard id == loadID else { return }
                 if !sample { Self.clean(keeping: held.union([url.lastPathComponent])) }; loose = camera != nil || fresh
-                source = s; early = nil; shotOf = nil; beautyTurn = -1; subject = nil; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
+                source = s; early = nil; shotOf = nil; beautyTurn = -1; subject = nil; touched = [:]; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
                 // đặt ngay thông số của ảnh mới, để ảnh không hiện tạm theo khung cắt của ảnh trước

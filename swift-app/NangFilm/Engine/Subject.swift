@@ -35,6 +35,7 @@ final class Subject: @unchecked Sendable {
     private static let human = 100            // số từ 100 trở lên là người trong "folk"
     private var person: [Float]?, guide: (px: [UInt8], w: Int, h: Int)?
     private var mattes: [[Int]: Matte] = [:], tried: Set<[Int]> = []
+    private var marks: [[Int]: [(id: Int, at: CGPoint)]] = [:]
     private let quick = NSLock()              // chỉ giữ trong lúc đọc ghi bảng trên, nên màn hình hỏi được ngay cả khi đang tách
     private let lock = NSLock(), source: MTLTexture, scene: Scene, face: CGRect?      // mặt lớn nhất trong ảnh
     var hasSubject: Bool { !auto.isEmpty || person != nil }
@@ -378,6 +379,37 @@ final class Subject: @unchecked Sendable {
         if let t = near(things) { return t }
         guard let q = near(people) else { return nil }
         return whole.first { $0.value.contains(q) }?.key ?? q + Subject.human
+    }
+    /// Chỗ đặt dấu nét của kiểu chọn này, tính theo ảnh gốc: mỗi vật một điểm, có mặt thì đặt ở mặt. Chỉ để vẽ lên màn hình, không đổi gì tới độ mờ.
+    func spots(_ pick: [Int]) -> [(id: Int, at: CGPoint)] {
+        let ids = pick.isEmpty ? auto : pick
+        quick.lock(); let had = marks[ids]; quick.unlock(); if let had { return had }
+        var out: [(id: Int, at: CGPoint)] = []; let head = face.map { CGPoint(x: $0.midX, y: $0.midY) }
+        for i in ids {
+            if let head, instance(at: head) == i { out.append((i, head)); continue }
+            let l = i > Subject.human ? people : things, n = i > Subject.human ? i - Subject.human : i
+            if let q = Subject.heart(l.w, l.h, { Int(l.v[$0]) == n }) { out.append((i, q)) }
+        }
+        if out.isEmpty, let head { out = [(0, head)] }
+        if out.isEmpty, let v = person, let q = Subject.heart(256, 256, { v[$0] > 0.5 }) { out = [(0, q)] }
+        if out.isEmpty, !depthPx.isEmpty {      // không có chủ thể: chỗ gần giữa ảnh nhất mà nằm đúng lớp đang nét
+            var best = Float.infinity, q = CGPoint(x: 0.5, y: 0.5)
+            for y in stride(from: 0.1, to: 0.9, by: 0.02) { for x in stride(from: 0.1, to: 0.9, by: 0.02) {
+                let p = CGPoint(x: x, y: y), off = abs(depth(at: p) - middle) * 8 + Float(hypot(x - 0.5, y - 0.55)); if off < best { best = off; q = p }
+            } }
+            out = [(0, q)]
+        }
+        quick.lock(); marks[ids] = out; quick.unlock(); return out
+    }
+    /// Điểm nằm chắc trong vật, hơi chếch lên trên. Vật cong hay thủng giữa thì lấy điểm gần nhất còn thuộc vật.
+    private static func heart(_ w: Int, _ h: Int, _ has: (Int) -> Bool) -> CGPoint? {
+        var xs = [Int](repeating: 0, count: w), ys = [Int](repeating: 0, count: h), n = 0
+        for y in 0..<h { for x in 0..<w where has(y * w + x) { xs[x] += 1; ys[y] += 1; n += 1 } }
+        if n == 0 { return nil }
+        func at(_ a: [Int], _ part: Double) -> Int { var s = 0; for (i, k) in a.enumerated() { s += k; if Double(s) >= Double(n) * part { return i } }; return a.count - 1 }
+        let mx = at(xs, 0.5), my = at(ys, 0.4); var best = Int.max, q = (mx, my)
+        for y in 0..<h { for x in 0..<w where has(y * w + x) { let d = (x - mx) * (x - mx) + (y - my) * (y - my); if d < best { best = d; q = (x, y) } } }
+        return CGPoint(x: (CGFloat(q.0) + 0.5) / CGFloat(w), y: (CGFloat(q.1) + 0.5) / CGFloat(h))
     }
     func depth(at p: CGPoint) -> Float {
         if depthPx.isEmpty { return 0 }
