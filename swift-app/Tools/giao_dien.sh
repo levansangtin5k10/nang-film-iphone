@@ -7,14 +7,14 @@
 #   test...    các bài chạm, cách nhau bằng dấu cách
 A=$(uname -m); mkdir -p /tmp/man /tmp/tay; xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1
 RT=$(xcrun simctl list runtimes | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+' | sort -V | tail -1); echo "$RT $A"
-# bài chạm: bật máy giả lập ngay từ đầu, để nó tự sắp xếp dữ liệu trong lúc app đang được dịch
-case "$PHAN" in test*) D0=$(xcrun simctl create to com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$RT") && xcrun simctl boot $D0;; esac
+# Không bật máy giả lập trong lúc dịch: hai việc giành nhau 4 nhân, dịch mất 18 tới 27 phút thay vì 6 phút rưỡi (đo ngày 26-12-2026).
+sudo mdutil -a -i off > /dev/null 2>&1      # máy Mac thôi lập chỉ mục tìm kiếm các tệp vừa dịch
 xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds ARCHS=$A SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1 || { grep error: /tmp/sim.log | sort -u | head -40; exit 1; }
-# Engine còn được dịch cho macOS để dựng ảnh thử: có hàm chỉ iPhone mới có nên phải kiểm cả hai. Một máy kiểm là đủ.
-[[ "$PHAN" == *CaPhe* || "$PHAN" == *PhoDem* ]] || swiftc -typecheck -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift > /tmp/man/mac.log 2>&1 || { echo "LOI: Engine không dịch được cho macOS"; grep error: /tmp/man/mac.log | sort -u | head -40; exit 1; }
+# Engine còn được dịch cho macOS để dựng ảnh thử: có hàm chỉ iPhone mới có nên phải kiểm cả hai. Một máy kiểm là đủ, nhánh giao-dien thì đã có dich-nhanh.yml kiểm.
+[[ "$PHAN" == *CaPhe* || "$PHAN" == *PhoDem* || "$GITHUB_REF_NAME" == giao-dien* ]] || swiftc -typecheck -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift > /tmp/man/mac.log 2>&1 || { echo "LOI: Engine không dịch được cho macOS"; grep error: /tmp/man/mac.log | sort -u | head -40; exit 1; }
 echo "dịch xong sau $SECONDS giây"
 APP=/tmp/ds/Build/Products/Debug-iphonesimulator/NangFilm.app
-may() { if [ -n "$D0" ]; then D=$D0; else D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; fi; xcrun simctl bootstatus $D -b > /dev/null; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; }
+may() { D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; }
 E=SIMCTL_CHILD_NF; NN=vi
 # Chụp khi app báo màn hình đã yên (NF_SAN), hoặc sau đúng CHO giây nếu có đặt.
 shot() {

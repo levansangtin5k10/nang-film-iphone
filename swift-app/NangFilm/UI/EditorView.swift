@@ -101,7 +101,7 @@ struct StageOverlay: View {
     var body: some View {
         ZStack {
             if m.tab == .spot && m.hasPhoto { SpotRing(rev: m.spotRev + m.rev) }
-            if m.tab == .blur, let q = m.focusRing { FocusRing(at: q) }
+            if m.tab == .blur && m.hasPhoto { FocusMarks().opacity(m.busy == nil && m.hud == nil && m.menu == nil && !m.comparing ? 1 : 0) }
             if m.tab == .crop && m.hasPhoto { CropFrame(rect: m.photoRect, box: m.cropBox) }
             if m.tab == .crop && m.hasPhoto && m.cropBox == nil { CropGrid(parts: m.tilting ? 9 : 3).stroke(.white.opacity(m.tilting ? 0.3 : 0.38), lineWidth: 0.6).frame(width: m.photoRect.width, height: m.photoRect.height).position(x: m.photoRect.midX, y: m.photoRect.midY) }
             if let i = m.menu {
@@ -118,6 +118,7 @@ struct StageOverlay: View {
                 if let b = m.busy { HStack(spacing: 9) { ProgressView().tint(Theme.ink); Text(tr(b)) }.font(.system(size: 14, weight: .medium)).padding(.horizontal, 16).frame(height: 40).background(.black.opacity(0.66), in: Capsule()) }
                 else if let h = m.hud ?? (m.comparing ? tr("Ảnh gốc") : nil) { Pill(h, big: m.hud != nil) }
                 else if let t = m.toast { Pill(t) }
+                else if m.tab == .blur && m.hasPhoto && !m.isSample && m.menu == nil { FocusTip { Pill(tr("Chạm vào ảnh để chọn điểm nét")) } }
                 Spacer()
             }.padding(.vertical, 12)
         }.allowsHitTesting(false).animation(.easeOut(duration: 0.15), value: m.toast)
@@ -147,17 +148,47 @@ struct DaySheet: View {
     }
 }
 
-struct FocusRing: View {
+/// Khung nhỏ ở đúng chỗ đang nét. Hiện rõ lúc mở mục hay vừa chạm, vài giây sau dịu đi cho dễ nhìn ảnh.
+struct FocusMarks: View {
     @Environment(Editor.self) private var m
-    let at: CGPoint
-    @State private var on = false
+    @State private var calm = false
     var body: some View {
-        let r = m.photoRect
-        if let s = m.source {
-            let u = Geometry(m.p, source: s.size, maxSide: 1000).fromSource(at.x, at.y)
-            RoundedRectangle(cornerRadius: 14).stroke(Theme.sun, lineWidth: 1.6).frame(width: 72, height: 72).scaleEffect(on ? 1 : 1.35)
-                .position(x: r.minX + u.x * r.width, y: r.minY + u.y * r.height).onAppear { withAnimation(.snappy(duration: 0.22)) { on = true } }.id("\(at.x)-\(at.y)")
+        let r = m.photoRect, L = m.marks
+        GeometryReader { g in
+            if let s = m.source, r.width > 1 {
+                let geo = Geometry(m.p, source: s.size, maxSide: 1000), all = CGRect(origin: .zero, size: g.size)
+                ForEach(L, id: \.debugDescription) { q in
+                    let u = geo.fromSource(q.x, q.y), at = CGPoint(x: r.minX + u.x * r.width, y: r.minY + u.y * r.height)
+                    if r.contains(at) && all.contains(at) { Mark().position(at) }      // phóng to hay cắt mất chỗ đó thì thôi
+                }
+            }
+        }.opacity(calm ? 0.5 : 1)
+        .task(id: L) { calm = false; try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.6)) { calm = true } } }
+        .accessibilityHidden(true)
+    }
+    private struct Mark: View {
+        @State private var on = false
+        var body: some View {
+            ZStack {
+                Path { p in
+                    let a: CGFloat = 40, k: CGFloat = 10
+                    for (x, y, i, j) in [(0, 0, 1, 1), (a, 0, -1, 1), (0, a, 1, -1), (a, a, -1, -1)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] { p.move(to: CGPoint(x: x + i * k, y: y)); p.addLine(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x, y: y + j * k)) }
+                }.stroke(Theme.sun, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                Circle().fill(Theme.sun).frame(width: 4, height: 4)
+            }.frame(width: 40, height: 40).shadow(color: .black.opacity(0.55), radius: 1.5).scaleEffect(on ? 1 : 1.5)
+            .onAppear { withAnimation(.snappy(duration: 0.22)) { on = true } }
         }
+    }
+}
+
+/// Dòng nhắc chạm để chọn điểm nét: hiện vài giây mỗi lần mở mục Xóa phông, chạm được một lần rồi thì không nhắc nữa.
+struct FocusTip<T: View>: View {
+    @AppStorage("danet") private var knows = false
+    @State private var show = true
+    @ViewBuilder let tip: () -> T
+    var body: some View {
+        ZStack { if show && !knows { tip().transition(.opacity) } }
+            .task { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.4)) { show = false } } }
     }
 }
 

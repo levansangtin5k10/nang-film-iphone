@@ -67,10 +67,10 @@ final class Tay: XCTestCase {
         if let look { press("Film"); usleep(700_000); press(look); sleep(1); shot("film") }
         press("Xóa phông"); sleep(1)
         for _ in 0..<40 where app.staticTexts["Đang đo xa gần…"].exists { sleep(1) }
-        let t0 = Date(); press(lens); sleep(2); note("đổi ống kính \(String(format: "%.1f", Date().timeIntervalSince(t0))) giây")
+        shot("daunet"); let t0 = Date(); press(lens); sleep(2); note("đổi ống kính \(String(format: "%.1f", Date().timeIntervalSince(t0))) giây")
         shot("ongkinh")
         dial(open); sleep(2); shot("mokhau")
-        if let focus { app.coordinate(withNormalizedOffset: focus).tap(); sleep(4); shot("laynet") }
+        if let focus { app.coordinate(withNormalizedOffset: focus).tap(); sleep(2); shot("laynet"); sleep(3) }
         press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
         if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: không thấy báo đã lưu") }
         shot("luu")
