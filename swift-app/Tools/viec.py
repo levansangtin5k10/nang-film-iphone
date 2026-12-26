@@ -67,7 +67,7 @@ for f in sorted(os.listdir(a)):
 for n in ('caphe0', 'hoa1', 'pho0', 'xe1', 'khinhkhi0', 'treem0', 'cho0'):
     if os.path.exists(f'{a}/{n}.jpg'):
         for l in json.load(open(os.path.join(here, '../NangFilm/Resources/looks.json'))): J.append({'in': f'{a}/{n}.jpg', 'out': f"{o}/{n}_F{l['id']}.png", 'look': l['id'], 'auto': True, 'side': 480, 'p': {'date': False, 'dust': 0, 'lks': 0}})
-LA = ('cogai', 'ongcu', 'dachau', 'embe', 'giadinh', 'nguoitrong', 'bacsi', 'dem', 'chobuoitoi', 'monan', 'phongkhach', 'hoa', 'cho', 'damcuoi')     # bộ ảnh lạ: chỉ để chấm, không chỉnh theo
+LA = ('cogai', 'ongcu', 'dachau', 'embe', 'giadinh', 'nguoitrong', 'bacsi', 'dem', 'chobuoitoi', 'monan', 'phongkhach', 'hoa', 'cho', 'damcuoi', 'toanthan', 'aodai', 'nonla', 'capdoi', 'kinh', 'mu', 'nhayday', 'xemay', 'meoden', 'chim', 'caycanh', 'trasua', 'banhmi', 'dandan', 'bongtoi', 'tocbay')     # bộ ảnh lạ: chỉ để chấm, không chỉnh theo
 if os.environ.get('LA'):
     J = []
     for f in sorted(os.listdir(a)):
