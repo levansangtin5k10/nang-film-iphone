@@ -77,6 +77,11 @@ if os.environ.get('LA'):
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mo0.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'matte': f'{o}/{n}_matte.png'})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_mozoom.png', 'look': 'goc', 'scene': True, 'p': dict(goc, bo=.6), 'side': 6000, 'crop': [.3, .1]})
         J.append({'in': f'{a}/{f}', 'out': f'{o}/{n}_motd.png', 'scene': True, 'beauty': 0, 'side': 1200, 'p': {'date': False, 'bo': .66}})
+    if os.environ.get('ONG'):     # soi bong bóng trên ảnh ngoài trời nhiều lá (các ảnh này đã dùng để chỉnh, không còn là ảnh lạ)
+        K = [f'{n}{i}' for n in ('dandan', 'trasua', 'meoden', 'hoahong', 'caycanh', 'aodai', 'chochay', 'dachau', 'rung') for i in (0, 1)]
+        J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, **k} for n in K if os.path.exists(f'{a}/{n}.jpg') for t, k in (
+            ('0goc', dict(look='goc', p=goc)), ('ong1', dict(look='goc', p=dict(goc, bo=.4, bl=1))), ('ongmax1', dict(look='goc', p=dict(goc, bo=.7, bl=1))), ('ong0', dict(look='goc', p=dict(goc, bo=.4))),
+            ('phim1', dict(look='hanoi', p=dict(goc, bo=.4, bl=1, amt=.85, grain=.18))), ('motd', dict(beauty=0, p={'date': False, 'bo': .4})))]
     json.dump(J, sys.stdout); sys.exit()
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = sorted((j for j in J if mo(j) == (sys.argv[3] == 'mo')), key=lambda j: '_F' not in j['out'])     # phần xóa phông dựng trước để xem sớm
