@@ -70,7 +70,15 @@ struct SheetPlan {
 @MainActor @Observable final class Proof {
     struct Shot: Identifiable { let id = UUID(); let raw: CGImage, at: CGPoint; var done: CGImage?; var ring = false }
     static let most = 36
-    var shots: [Shot] = [], cam = "nang", tall: Bool?, base: UIImage?, loading = 0, saved: URL?, saving = false, note: String?
+    // @Observable chỉ nhận mỗi dòng một biến
+    var shots: [Shot] = []
+    var cam = "nang"
+    var tall: Bool?             // nil: tự chọn theo số ảnh nhiều hơn
+    var base: UIImage?
+    var loading = 0
+    var saved: URL?
+    var saving = false
+    var note: String?
     @ObservationIgnored private var job: Task<Void, Never>?
     var isTall: Bool { tall ?? (shots.filter { $0.raw.height > $0.raw.width }.count * 2 > shots.count) }
     var plan: SheetPlan { SheetPlan(n: shots.count, tall: isTall) }
