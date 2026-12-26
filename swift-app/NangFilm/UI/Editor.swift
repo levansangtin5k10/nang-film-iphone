@@ -79,7 +79,8 @@ enum Occasion: String, CaseIterable, Identifiable {
 /// chỉ vẽ lại ảnh trên GPU, không dựng lại giao diện.
 @MainActor @Observable
 final class Editor {
-    @ObservationIgnored var p = Params()
+    /// `lk` bắt đầu ngẫu nhiên: vệt lọt sáng, bụi và số tấm không lặp lại y hệt ở mỗi lần mở app.
+    @ObservationIgnored var p: Params = { var q = Params(); q.lk = .random(in: 1...99_999); return q }()
     @ObservationIgnored private var last = Params()
     @ObservationIgnored private var past: [Params] = []
     @ObservationIgnored private var ahead: [Params] = []      // các bước đã hoàn tác, để làm lại
