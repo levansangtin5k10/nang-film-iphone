@@ -37,6 +37,7 @@ final class Subject: @unchecked Sendable {
     private var mattes: [[Int]: Matte] = [:], tried: Set<[Int]> = []
     private let quick = NSLock()              // chỉ giữ trong lúc đọc ghi bảng trên, nên màn hình hỏi được ngay cả khi đang tách
     private let lock = NSLock(), source: MTLTexture, scene: Scene, face: CGRect?      // mặt lớn nhất trong ảnh
+    private var pets: [CGRect] = []
     var hasSubject: Bool { !auto.isEmpty || person != nil }
 
     init(_ s: Source) {
@@ -55,10 +56,11 @@ final class Subject: @unchecked Sendable {
             do { try h.perform([q]) } catch { print("Tách chủ thể:", error.localizedDescription) }
             do { try h.perform([aq]) } catch { print("Tìm thú cưng:", error.localizedDescription) }
             if s.scene.hasPerson { do { try h.perform([pq]) } catch { print("Tách từng người:", error.localizedDescription) } }
+            pets = (aq.results ?? []).map { let b = $0.boundingBox; return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height) }
             if let o = pq.results?.first, !o.allInstances.isEmpty { handler = h; folk = o; people = Subject.labels(o) }
             if let o = q.results?.first, !o.allInstances.isEmpty {
                 handler = h; found = o; things = Subject.labels(o); link()
-                auto = choose(o, s.scene, (aq.results ?? []).map { let b = $0.boundingBox; return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height) })
+                auto = choose(o, s.scene, pets)
             }
         }
         side.wait(); bulbs = lights.bulbs; sun = lights.sun; sparks = lights.sparks; dropGaps()
@@ -428,7 +430,7 @@ final class Subject: @unchecked Sendable {
         // giải viền và gỡ độ gần của phông không phụ thuộc nhau, làm cùng lúc cho nhanh
         var r = Matting.Result(coef: [], alpha: []), rear: [UInt8] = [], far: Float = 1
         DispatchQueue.concurrentPerform(iterations: 2) { k in
-            if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h, faces: scene.faces.map(\.box)) }
+            if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h, faces: scene.faces.map(\.box), pets: pets) }
             else if !depthPx.isEmpty { let q = mask(dw, dh), d = Near.behind(depthPx, q, dw, dh); far = reach(d, q, depth); rear = loose(d, q, depth, far, foot, lean).map { UInt8($0 * 255) } }
         }
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
