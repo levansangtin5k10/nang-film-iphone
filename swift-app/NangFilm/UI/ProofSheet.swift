@@ -11,7 +11,8 @@ import Vision
 struct SheetPlan {
     let n: Int, tall: Bool
     static let gap: CGFloat = 10, rim: CGFloat = 46, edge: CGFloat = 44, space: CGFloat = 16
-    var cols: Int { n <= 4 ? min(2, max(1, n)) : n <= 9 ? 3 : n <= 20 ? 4 : 6 }
+    /// Số cột sao cho tờ hơi cao hơn rộng, vừa màn hình điện thoại cầm dọc nên từng ảnh to nhất.
+    var cols: Int { min(max(1, n), max(1, Int((CGFloat(n) * (strip + Self.space) / (cell.width + Self.gap) / 1.3).squareRoot().rounded()))) }
     var rows: Int { max(1, (n + cols - 1) / cols) }
     var cell: CGSize { tall ? CGSize(width: 200, height: 267) : CGSize(width: 300, height: 200) }
     var strip: CGFloat { cell.height + 2 * Self.rim }

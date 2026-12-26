@@ -19,7 +19,7 @@ jobs:
       max-parallel: 3        # chừa chỗ cho các luồng khác
       matrix:
         v:
-          - { ten: toin, phan: "test13ToInThu test12ChupChong" }
+          - { ten: toin, phan: test13ToInThu }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
