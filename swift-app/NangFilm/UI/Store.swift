@@ -60,7 +60,7 @@ enum ProPlan: String, CaseIterable, Identifiable {
         showing = true; return false
     }
     /// Ống kính xóa phông thuộc Pro (id trong Lens.all). Miễn phí: 0 Tròn mềm, 3 Điện ảnh.
-    static let proLenses: Set<Int> = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11]
+    static let proLenses: Set<Int> = [1, 2, 4, 5, 6, 7, 8, 9, 10]
     /// Màu film do nút Tự động chọn cho ảnh nào (Editor.loadID). Tự động là miễn phí, nên màu Pro nó chọn
     /// vẫn được lưu miễn phí trên chính ảnh đó; người dùng tự chọn màu Pro khác thì mới hỏi mua.
     var autoGift: (photo: Int, look: String)?
