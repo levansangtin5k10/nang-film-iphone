@@ -217,7 +217,7 @@ struct ToolPanel: View {
         VStack(spacing: m.shelf == .tone ? 2 : 10) {
             Group { ToolChips(); ToolSlider() }.disabled(noSkin).opacity(noSkin ? 0.35 : 1)
             HStack {
-                Text(tr(hint)).font(.system(size: 12.5)).opacity(0.6).lineLimit(m.tab == .spot ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                Text(tr(hint)).font(.system(size: 12.5, weight: .medium)).opacity(0.85).lineLimit(m.tab == .spot ? 2 : 1).minimumScaleFactor(0.8).multilineTextAlignment(.center)
                 if m.tab == .spot, m.now.rex != 0 || m.now.rwm != 0 || m.now.rsat != 0 {
                     Button { m.edit { $0.rinv.toggle() } } label: { Chip(t: "Bên ngoài", on: m.now.rinv) }.buttonStyle(.plain)
                     Button { m.edit { $0.rex = 0; $0.rwm = 0; $0.rsat = 0; $0.rinv = false } } label: { Chip(t: "Bỏ", on: false) }.buttonStyle(.plain)

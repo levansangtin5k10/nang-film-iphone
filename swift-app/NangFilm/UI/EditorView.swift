@@ -118,7 +118,8 @@ struct StageOverlay: View {
                 if let b = m.busy { HStack(spacing: 9) { ProgressView().tint(Theme.ink); Text(tr(b)) }.font(.system(size: 14, weight: .medium)).padding(.horizontal, 16).frame(height: 40).background(.black.opacity(0.66), in: Capsule()) }
                 else if let h = m.hud ?? (m.comparing ? tr("Ảnh gốc") : nil) { Pill(h, big: m.hud != nil) }
                 else if let t = m.toast { Pill(t) }
-                else if m.tab == .blur && m.hasPhoto && !m.isSample && m.menu == nil { FocusTip(ready: m.subject != nil) { Pill(tr("Chạm vào ảnh để chọn điểm nét")) } }
+                else if m.tab == .blur && m.hasPhoto && !m.isSample && m.menu == nil { FocusTip(ready: m.subject != nil, "danet") { Pill(tr("Chạm vào ảnh để chọn điểm nét")) } }
+                else if m.tab == .spot && m.hasPhoto && !m.isSample { FocusTip(ready: true, "davung") { Pill(tr("Chạm vào ảnh để đặt vùng sáng")) } }
                 Spacer()
             }.padding(.vertical, 12)
         }.allowsHitTesting(false).animation(.easeOut(duration: 0.15), value: m.toast)
@@ -183,12 +184,13 @@ struct FocusMarks: View {
     }
 }
 
-/// Dòng nhắc chạm để chọn điểm nét: hiện vài giây mỗi lần mở mục Xóa phông, chạm được một lần rồi thì không nhắc nữa.
+/// Dòng nhắc chạm lên ảnh: hiện vài giây mỗi lần mở mục Xóa phông hay Điểm sáng, chạm được một lần rồi thì không nhắc nữa.
 struct FocusTip<T: View>: View {
     let ready: Bool      // chưa tìm xong chủ thể thì chưa bắt đầu đếm giây
-    @AppStorage("danet") private var knows = false
+    @AppStorage private var knows: Bool
     @State private var show = true
-    @ViewBuilder let tip: () -> T
+    let tip: () -> T
+    init(ready: Bool, _ key: String, @ViewBuilder tip: @escaping () -> T) { self.ready = ready; self.tip = tip; _knows = AppStorage(wrappedValue: false, key) }
     var body: some View {
         ZStack { if show && !knows { tip().transition(.opacity) } }
             .task(id: ready) { if !ready { return }; try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.4)) { show = false } } }
@@ -200,10 +202,10 @@ struct SpotRing: View {
     let rev: Int
     var body: some View {
         let r = m.photoRect, p = m.p, on = p.rex != 0 || p.rwm != 0 || p.rsat != 0
-        if on && r.width > 1 {
+        if r.width > 1 {      // chưa đặt thì vẫn hiện mờ ở giữa, để thấy ngay là có vùng này
             let d = CGFloat(p.rr == 0 ? 0.45 : p.rr) * min(r.width, r.height) * 2
             ZStack { Circle().stroke(.white.opacity(0.75), style: StrokeStyle(lineWidth: 1.2, dash: [6, 5])).frame(width: d, height: d); Circle().fill(Theme.sun).frame(width: 13, height: 13).overlay { Circle().stroke(.white, lineWidth: 2) } }
-                .position(x: r.minX + CGFloat(p.rx) * r.width, y: r.minY + CGFloat(p.ry) * r.height)
+                .opacity(on ? 1 : 0.6).position(x: r.minX + CGFloat(p.rx) * r.width, y: r.minY + CGFloat(p.ry) * r.height)
         }
     }
 }

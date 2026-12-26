@@ -292,7 +292,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private func place(_ q: CGPoint) {
         let r = model.photoRect; if r.width < 1 { return }
         model.p.rx = Float(min(1, max(0, (q.x - r.minX) / r.width))); model.p.ry = Float(min(1, max(0, (q.y - r.minY) / r.height)))
-        if model.p.rr == 0 { model.p.rr = 0.45 }; if model.p.rex == 0 && model.p.rwm == 0 && model.p.rsat == 0 { model.p.rex = 0.35; Haptic.tap() }
+        if model.p.rr == 0 { model.p.rr = 0.45 }; if !UserDefaults.standard.bool(forKey: "davung") { UserDefaults.standard.set(true, forKey: "davung") }; if model.p.rex == 0 && model.p.rwm == 0 && model.p.rsat == 0 { model.p.rex = 0.35; Haptic.tap() }
         model.syncLive(); model.spotMoved(); changed()
     }
 
