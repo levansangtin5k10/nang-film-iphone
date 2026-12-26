@@ -247,7 +247,9 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         if (m > S0) {
             float a = (W - S0) / (1. - S0) - 1., t0 = min(1., (m - S0) / (W - S0)), nm = S0 + (1. - S0) * t0 * (1. + a) / (1. + a * t0);
             float d1 = max(0., m - .8);      // ngả trắng từ từ, đèn xanh dương đậm vẫn giữ màu
-            l = mix(l * nm / m, float3(nm), .35 * d1 * d1 / (d1 + .3) / (m + .2) * smoothstep(0., .22, dot(l, L) / m));
+            // vàng rực thuần (hoa hướng dương, áo dài vàng): chỉ cần pha chút trắng là kênh xanh vọt lên, hoa thành màu kem
+            float lo = min(l.r, min(l.g, l.b)) / m, md = (l.r + l.g + l.b) / m - 1. - lo, gold = smoothstep(.35, .6, md) * (1. - smoothstep(.02, .14, lo)) * smoothstep(0., .2, (l.r - l.b) / m);
+            l = mix(l * nm / m, float3(nm), .35 * d1 * d1 / (d1 + .3) / (m + .2) * smoothstep(0., .22, dot(l, L) / m) * (1. - .85 * gold));
         }
     }
     q = pow(clamp(l, 0., 1.), float3(1. / 2.2));
