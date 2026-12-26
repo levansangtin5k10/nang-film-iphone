@@ -16,3 +16,4 @@ for f in sorted(os.listdir(a)):
     if n in VIEN: J.append({'in': p, 'out': f'{o}/{n}_vien.png', 'scene': True, 'beauty': 0, 'side': 900, 'p': {'date': False, 'frame': 5}})
     for c in MAY: J.append({'in': p, 'out': f'{o}/{n}_M{c}.png', 'cam': c, 'auto': True, 'side': 600, 'p': {'date': False}})
 json.dump(J, sys.stdout)
+
