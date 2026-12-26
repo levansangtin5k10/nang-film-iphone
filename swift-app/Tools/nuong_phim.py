@@ -45,7 +45,7 @@ def la(o,d):
     f=lambda t:np.where(t>.008856,np.cbrt(np.maximum(t,1e-9)),7.787*t+16/116);W=M.sum(1)
     li=np.where(o<=.04045,o/12.92,((o+.055)/1.055)**2.4);X=f((li@M.T)/W);L=116*X[...,1]-16;a=500*(X[...,0]-X[...,1]);b=200*(X[...,1]-X[...,2])
     h=np.degrees(np.arctan2(b,a))%360;C=np.hypot(a,b);dd=lambda c,w:np.exp(-(((h-c+180)%360-180)/w)**2)
-    h2=np.radians(h+d*dd(118,22)-14*dd(292,20));C=C*(1-.18*dd(32,22)*np.clip((C-25)/30,0,1))*(1-.28*dd(285,32)*np.clip((C-14)/22,0,1));a,b=C*np.cos(h2),C*np.sin(h2)
+    h2=np.radians(h+d*dd(118,22)-14*dd(292,20)+9*dd(72,14)*np.clip((C-38)/18,0,1));C=C*(1-.18*dd(32,22)*np.clip((C-25)/30,0,1))*(1-.28*dd(285,32)*np.clip((C-14)/22,0,1));a,b=C*np.cos(h2),C*np.sin(h2)
     y=(L+16)/116;g=lambda t:np.where(t>.206893,t**3,(t-16/116)/7.787);q=np.stack([g(y+a/500),g(y),g(y-b/200)],-1)*W@np.linalg.inv(M).T;q=np.clip(q,0,1)
     return np.where(q<=.0031308,q*12.92,1.055*q**(1/2.4)-.055)
 def mot(k):
