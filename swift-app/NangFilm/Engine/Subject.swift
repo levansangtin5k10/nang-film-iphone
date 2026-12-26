@@ -181,7 +181,7 @@ final class Subject: @unchecked Sendable {
             let big = max(x1 - x0, y1 - y0); if big < long / 16 || area.count < long * long / 1200 { continue }
             for i in area { let dx = Float(2 * (i % w) - x0 - x1), dy = Float(2 * (i / w) - y0 - y1); if dx * dx + dy * dy > Float(big * big) * 0.12 { rimmed[i] = true } }
         }
-        pick.removeAll { rimmed[$0.i] }
+        if rimmed.contains(true) { let near = Near.box(rimmed.map { $0 ? 1 : 0 }, w, h, max(2, long / 70)); pick.removeAll { near[$0.i] > 1e-4 } }
         // mỗi vùng nhỏ chỉ giữ một đèn sáng nhất
         let gap = max(5, long / 60); var used = [Bool](repeating: false, count: n)
         for q in pick where !used[q.i] {
@@ -204,14 +204,24 @@ final class Subject: @unchecked Sendable {
         R = Near.box(R, w, h, r); G = Near.box(G, w, h, r); B = Near.box(B, w, h, r)
         var pick: [(i: Int, p: Float)] = []; let m = max(2, long / 160), t0 = Float(long) / 55
         let arms: [(Int, Int)] = (0..<24).map { (k: Int) -> (Int, Int) in let t = Float(k % 8) * Float.pi / 8, q = t0 * [0.55, 1, 1.7][k / 8]; return (Int((q * cos(t)).rounded()), Int((q * sin(t)).rounded())) }
+        let blot = Near.box(lum, w, h, max(3, long / 90)), t1 = Float(long) / 22
+        let broad: [(Int, Int)] = (0..<8).map { (k: Int) -> (Int, Int) in let t = Float(k) * Float.pi / 8; return (Int((t1 * cos(t)).rounded()), Int((t1 * sin(t)).rounded())) }
+        func wide(_ x: Int, _ y: Int) -> Float { blot[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
         func v2(_ x: Int, _ y: Int) -> Float { s[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
         for y in m..<(h - m) { for x in m..<(w - m) {
             let i = y * w + x, v = s[i], c = (v - a[i]) / (a[i] + 0.12); if c < 0.12 || v < 0.12 { continue }
             if v < s[i - m] || v < s[i + m] || v < s[i - m * w] || v < s[i + m * w] { continue }
+            // phải sáng hơn gần hết mọi phía, như kẽ lá hay chỗ lóe. Vữa tường, mép bàn chỉ hơn một phía thì thôi.
+            var pop: Float = 0
+            for k in [0, 8] { let v8 = (0..<8).flatMap { j -> [Float] in let o = arms[k + j]; return [v2(x + o.0, y + o.1), v2(x - o.0, y - o.1)] }.sorted(); pop = max(pop, (v - v8[12]) / (a[i] + 0.12)) }
+            if pop < 0.03 { continue }
             // khung tranh, mép bàn, thanh cửa sáng kéo dài một chiều: nở ra sẽ thành chuỗi hạt đều tăm tắp, bỏ
             var run: Float = 0
             for o in arms { run = max(run, min(v2(x + o.0, y + o.1), v2(x - o.0, y - o.1)) - max(v2(x + o.1, y - o.0), v2(x - o.1, y + o.0))) }
-            let p: Float = Subject.ramp(0.12, 0.8, c) * (0.1 + 0.9 * Subject.ramp(0.3, 0.9, v / top)) * (1 - Subject.ramp(0.5, 0.8, a[i])) * (1 - 0.97 * Subject.ramp(0.08, 0.35, run / (v - a[i] + 0.03)))
+            // cả một dải sáng (góc tường, viền tranh, mép rèm) sáng hơn hẳn hai bên
+            var strip: Float = 0
+            for o in broad { strip = max(strip, min(wide(x + o.0, y + o.1), wide(x - o.0, y - o.1)) - max(wide(x + o.1, y - o.0), wide(x - o.1, y + o.0))) }
+            let p: Float = (1 - 0.97 * Subject.ramp(0.06, 0.2, strip / (blot[i] + 0.05))) * Subject.ramp(0.12, 0.8, c) * Subject.ramp(0.03, 0.25, pop) * (0.1 + 0.9 * Subject.ramp(0.3, 0.9, v / top)) * (1 - Subject.ramp(0.5, 0.8, a[i])) * (1 - 0.97 * Subject.ramp(0.08, 0.35, run / (v - a[i] + 0.03)))
             if p > 0.03 { pick.append((i, p)) }
         } }
         pick.sort { $0.p > $1.p }
