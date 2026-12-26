@@ -34,14 +34,17 @@ final class Tay: XCTestCase {
             for i in 0..<16 where !b.exists { let d: CGFloat = i < 8 ? -190 : 190; row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0))) }
         }
         if !b.exists { note("LOI: không thấy nút \(label)"); return }
-        // nút nằm ngoài màn hình: vuốt dải chứa nó
+        if reveal(b) { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { note("LOI: không vuốt tới được nút \(label)") }
+    }
+    /// Nút nằm ngoài màn hình: vuốt dải chứa nó tới khi thấy.
+    private func reveal(_ b: XCUIElement) -> Bool {
         func seen() -> Bool { let r = b.frame; return r.width > 1 && r.midX > 24 && r.midX < app.frame.width - 24 }
         let row = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: b.frame.height > 1 ? b.frame.midY : app.frame.height * 0.76))
         for _ in 0..<10 where !seen() {
             let d: CGFloat = b.frame.midX > app.frame.midX ? -170 : 170
             row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: d, dy: 0)))
         }
-        if seen() { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { note("LOI: không vuốt tới được nút \(label)") }
+        return seen()
     }
     private func start(_ photo: String?) {
         app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = photo.map { ["NF_PHOTO": $0] } ?? [:]
@@ -139,7 +142,7 @@ final class Tay: XCTestCase {
         press("Film"); sleep(1); press("Tinh chỉnh"); sleep(1); shot("tinhchinh"); press("Hạt film"); sleep(1); press("Xong tinh chỉnh"); sleep(1); let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lấy Liền'")).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: 20)); let pin = app.buttons["Ghim lên đầu"].firstMatch
         // dải film còn đang trôi thì lần giữ đầu chỉ thành chạm: giữ lại như người dùng thật, ghi số lần để biết
-        var times = 0; while times < 3 && !pin.exists { times += 1; sleep(2); cell.press(forDuration: 1.5); _ = pin.waitForExistence(timeout: 6) }
+        var times = 0; while times < 3 && !pin.exists { times += 1; sleep(2); XCTAssertTrue(reveal(cell)); sleep(1); cell.press(forDuration: 1.5); _ = pin.waitForExistence(timeout: 6) }
         print("TAY 8dihet giữ để ghim \(times) lần"); shot("menughim"); XCTAssertTrue(pin.exists); pin.tap(); sleep(2); shot("daghim")
         press("Dịp chụp"); sleep(2); shot("dip"); let street = app.buttons["Đường phố"].firstMatch; XCTAssertTrue(street.waitForExistence(timeout: 15)); street.tap(); sleep(2); shot("duongpho"); press("Bụi Phố 400"); sleep(2); shot("buipho")
         // giữ kiểu đang dùng, sang máy ảnh khác rồi lấy lại
