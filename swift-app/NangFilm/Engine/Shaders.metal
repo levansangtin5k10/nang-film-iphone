@@ -212,9 +212,12 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     q = max(q, 0.);
     if (u.lop > 0.) {      // chủ thể sáng nhất, cảnh xa lùi vào tối và nhạt màu dần, vật sát máy cũng trầm xuống: mắt thấy ảnh có nhiều lớp
         float d = xa.sample(lin, sp).r, me = own.sample(lin, sp).r, y = dot(min(q, 1.), L);
-        float far = smoothstep(.15, .8, (u.near0 - d) / max(u.near0, .15)) * (1. - me), fore = smoothstep(.25, .6, d - u.near0) * (1. - me);
-        float ev = 1.2 * (.13 * (1. - far) * (1. - fore) - .42 * far * (1. - smoothstep(.55, .95, y)) - .2 * fore);
-        float3 l = pow(q, float3(2.2)) * exp2(u.lop * ev); l = mix(l, float3(dot(l, L)), u.lop * .24 * far);
+        // tóc xoăn, mép áo: màu tường cũ còn lẫn trong viền chủ thể, phải nhạt theo phông, không thì thành một đường viền vàng
+        float in8 = 0., low = d; { float2 sz = float2(own.get_width(), own.get_height()); float r = .016 * min(sz.x, sz.y); for (int i = 0; i < 8; i++) { float t = float(i) * .7854; float2 g = float2(cos(t), sin(t)) * r / sz; in8 += own.sample(lin, sp + g).r / 8.; low = min(low, xa.sample(lin, sp + g * 1.8).r); } }
+        float away = smoothstep(.15, .8, (u.near0 - d) / max(u.near0, .15)), rim = me * (1. - smoothstep(.6, 1., in8)) * smoothstep(.15, .8, (u.near0 - low) / max(u.near0, .15));
+        float far = away * (1. - me), fore = smoothstep(.25, .6, d - u.near0) * (1. - me);
+        float ev = 1.2 * (.13 * (1. - far) * (1. - fore) - .42 * (far + .4 * rim) * (1. - smoothstep(.55, .95, y)) - .2 * fore);
+        float3 l = pow(q, float3(2.2)) * exp2(u.lop * ev); l = mix(l, float3(dot(l, L)), u.lop * .24 * (far + 1.4 * rim));
         q = pow(max(mix(l, float3(.42, .5, .6), u.lop * .12 * u.haze * far), 0.), float3(1. / 2.2));
     }
     q = mix(q, pow(q, float3(1. / (1. + .45 * u.bright))), k);
