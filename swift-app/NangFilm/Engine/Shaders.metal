@@ -457,6 +457,10 @@ fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], te
         if (hi > u.d0 && lo < u.d0) k = max(k, min(lensCoc(u.d0, hi, u.lead, u.far, u.calm), lensCoc(u.d0, lo, u.lead, u.far, u.calm)));
         // cột, song cửa đứng trước mặt nét: dải chuyển ở mép không thuộc chủ thể, chia hẳn về cột hoặc về phông để không sót vụn nét
         if (u.hasMatte > .5) {
+            for (int i = 0; i < 12; i++) {        // mép cột rất gần máy trải rộng, phải với xa hơn mới thấy đủ hai bên, nếu không còn sót vụn đen li ti dọc mép
+                float t = float(i) * .5236; float2 q = p + float2(cos(t), sin(t)) * mn * .035 / z;
+                float v = depth.sample(lin, aff(q, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; hi = max(hi, v); lo = min(lo, v);
+            }
             float on = smoothstep(.07, .17, hi - u.d0 - u.lead) * smoothstep(.12, .25, hi - lo) * step(lo, u.d0);
             side = on * smoothstep(.3, .6, (d - lo) / max(hi - lo, 1e-3)); k = max(k, on * lensCoc(u.d0, lo, u.lead, u.far, u.calm) * (1. - side));
         }

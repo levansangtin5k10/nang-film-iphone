@@ -88,7 +88,10 @@ cat)
   ( n=0; while sleep 100; do P=$(pgrep -f 'NangFilm.app/NangFilm' | head -1); [ -z "$P" ] || { n=$((n + 1)); sample $P 2 -file /tmp/tay/app_$n.txt > /dev/null 2>&1; }; done ) & CANH=$!
   for t in $PHAN; do
     NOW=$(date +%s); for lan in 1 2; do
-      TEST_RUNNER_NF_OUT=/tmp/tay perl -e 'alarm 1080; exec @ARGV' xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 && break
+      # có lần máy giả lập đứng hẳn, 18 phút không mở nổi bài thử: 7 phút chưa bắt đầu thì ngắt, khởi động lại máy giả lập rồi thử lại
+      rm -f /tmp/dung; ( sleep 420; grep -q 'Test Case.*started' /tmp/tay/$t.log || { touch /tmp/dung; pkill -x xcodebuild; } ) & GAC=$!
+      TEST_RUNNER_NF_OUT=/tmp/tay perl -e 'alarm 1080; exec @ARGV' xcodebuild test -project Tools/DungThu/DungThu.xcodeproj -scheme Tay -destination "id=$D" -derivedDataPath /tmp/dt -only-testing:Tay/Tay/$t > /tmp/tay/$t.log 2>&1 && { kill $GAC 2>/dev/null; break; }
+      kill $GAC 2>/dev/null; if [ -f /tmp/dung ] && [ $lan = 1 ]; then echo "$t: máy giả lập đứng, khởi động lại"; cp /tmp/tay/$t.log /tmp/tay/$t-hong.log; xcrun simctl shutdown $D; xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; sleep 40; continue; fi
       echo "$t chua dat"; grep -qE 'Failed to initialize for UI testing|Error received: Connection interrupted' /tmp/tay/$t.log || break; cp /tmp/tay/$t.log /tmp/tay/$t-hong.log      # chỉ thử lại khi chính bộ thử không mở được hoặc bị đứt giữa chừng
     done
     grep -q 'TEST SUCCEEDED' /tmp/tay/$t.log || HONG=1
