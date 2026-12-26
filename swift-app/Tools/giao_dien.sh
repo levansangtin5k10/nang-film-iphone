@@ -81,7 +81,9 @@ cat)
 *)
   may to iPhone-17-Pro; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
   # máy giả lập vừa tạo còn bận sắp xếp dữ liệu, thử ngay thì chậm gấp mấy lần hoặc không mở nổi bài thử
-  for i in $(seq 10); do sleep 15; L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $i -gt 2 ] && [ $L -lt $(($(sysctl -n hw.ncpu) + 2)) ] && break; done; echo "chờ $((i * 15)) giây, tải $L"; ps -Aro %cpu,comm | head -14 | sed 's|/.*/||'      # việc nào đang chiếm máy
+  # tắt các việc nền hay gọi mạng của hệ thống trong máy giả lập: app không dùng tới mà chúng chiếm gần hết máy sau khi bật
+  for d in apsd triald amsengagementd mobileassetd coreidvd; do xcrun simctl spawn $D launchctl bootout system/com.apple.$d > /dev/null 2>&1 && echo "đã tắt $d" || echo "không tắt được $d"; done
+  for i in $(seq 10); do sleep 10; L=$(top -l 2 -n 0 | awk '/CPU usage/ { n = int($7) } END { print n }'); [ $i -gt 1 ] && [ "${L:-0}" -ge 30 ] && break; done; echo "chờ $i lượt tới giây $SECONDS, máy rảnh $L%"; ps -Aro %cpu,comm | head -14 | sed 's|/.*/||'      # việc nào đang chiếm máy
   # ghi lại app đang làm gì mỗi 100 giây, để khi bài thử chờ quá lâu còn biết là chậm hay kẹt
   ( n=0; while sleep 100; do P=$(pgrep -f 'NangFilm.app/NangFilm' | head -1); [ -z "$P" ] || { n=$((n + 1)); sample $P 2 -file /tmp/tay/app_$n.txt > /dev/null 2>&1; }; done ) & CANH=$!
   for t in $PHAN; do

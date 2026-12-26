@@ -384,7 +384,8 @@ final class Subject: @unchecked Sendable {
     func spots(_ pick: [Int]) -> [(id: Int, at: CGPoint)] {
         let ids = pick.isEmpty ? auto : pick
         quick.lock(); let had = marks[ids]; quick.unlock(); if let had { return had }
-        var out: [(id: Int, at: CGPoint)] = []; // mặt nhỏ xíu ở xa không phải chỗ lấy nét (xem findMiddle), khung mặt bị mép ảnh cắt thì có khi nằm ngoài ảnh
+        var out: [(id: Int, at: CGPoint)] = []
+        // mặt nhỏ xíu ở xa không phải chỗ lấy nét (xem findMiddle), khung mặt bị mép ảnh cắt thì có khi nằm ngoài ảnh
         let head = face.flatMap { f -> CGPoint? in let q = CGPoint(x: f.midX, y: f.midY); return f.height > 0.06 && CGRect(x: 0.02, y: 0.02, width: 0.96, height: 0.96).contains(q) ? q : nil }
         for i in ids {
             if let head, instance(at: head) == i { out.append((i, head)); continue }
@@ -393,7 +394,8 @@ final class Subject: @unchecked Sendable {
         }
         if out.isEmpty, let head { out = [(0, head)] }
         if out.isEmpty, let v = person, let q = Subject.heart(256, 256, { v[$0] > 0.5 }) { out = [(0, q)] }
-        if out.isEmpty, !depthPx.isEmpty {      // không có chủ thể: chỗ gần giữa ảnh nhất mà nằm đúng lớp đang nét
+        if out.isEmpty && depthPx.isEmpty { out = [(0, CGPoint(x: 0.5, y: 0.5))] }      // không đo được xa gần thì ống kính lấy nét ở giữa ảnh
+        if out.isEmpty {      // không có chủ thể: chỗ gần giữa ảnh nhất mà nằm đúng lớp đang nét
             var best = Float.infinity, q = CGPoint(x: 0.5, y: 0.5)
             for y in stride(from: 0.1, to: 0.9, by: 0.02) { for x in stride(from: 0.1, to: 0.9, by: 0.02) {
                 let p = CGPoint(x: x, y: y), off = abs(depth(at: p) - middle) * 8 + Float(hypot(x - 0.5, y - 0.55)); if off < best { best = off; q = p }
