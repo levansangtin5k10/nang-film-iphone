@@ -17,14 +17,14 @@ struct Stage: UIViewRepresentable {
 final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private unowned let model: Editor
     private var rA = Renderer(), rB = Renderer()
-    private func renderer() -> Renderer { let r = Renderer(); r.live = true; r.baked = { [weak self] in self?.dirty = true; self?.wake() }; return r }
+    private func renderer() -> Renderer { let r = Renderer(); r.live = true; r.baked = { [weak self] in self?.dirty = true; self?.stale = true; self?.wake() }; return r }
     /// Tay đang kéo hay ảnh đang lật: việc phụ phía sau nên nhường máy.
     var handling: Bool { active || flip != nil }
     private var source: Source?
     private var current: Layer?, previous: Layer?, coming: Layer?, plain: Layer?
     private var plainKey: Params?
     private var peeking = false                   // đang hiện bản xem trước của ảnh sắp mở, chưa theo thông số nào
-    private var dirty = false, wantFade = false, fadeStart: CFTimeInterval = 0
+    private var dirty = false, stale = false, wantFade = false, fadeStart: CFTimeInterval = 0
     private var active = false, awakeUntil: CFTimeInterval = 0
     private let gate = DispatchSemaphore(value: 2)
     // phóng ảnh
@@ -121,6 +121,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             dirty = false
             if rA.waiting { rA.waiting = false; model.prepareFocus(model.p.bs) }
         }
+        if stale { stale = false; if let f = flip, let n = coming { let q = model.params(for: f.id); coming = rB.encode(cb, s, q, maxSide: side(s, q), into: n) ?? n } }      // bụi của màu đang lật tới vừa vẽ xong
         guard let d = currentDrawable, let rp = currentRenderPassDescriptor, let e = cb.makeRenderCommandEncoder(descriptor: rp) else { cb.commit(); gate.signal(); return }
         e.setRenderPipelineState(GPU.shared.layer8)
         let shown = model.comparing ? plain : current

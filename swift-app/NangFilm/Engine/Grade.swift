@@ -197,6 +197,16 @@ enum Grade {
 
     /// RGBA16Float, đỏ chạy nhanh nhất. Chia đều cho các nhân CPU, khoảng 1 đến 3 ms trên iPhone.
     static func table(_ p: Params) -> [Float16] {
+        lock.lock(); let ready = warmed.first { $0.key == p.lutKey }?.px; lock.unlock()
+        return ready ?? build(p)
+    }
+    /// Tính trước bảng màu của hai màu nằm cạnh, để vuốt sang là có ngay.
+    nonisolated(unsafe) private static var warmed: [(key: Params.LutKey, px: [Float16])] = []
+    static func warm(_ p: Params) {
+        let k = p.lutKey; lock.lock(); let had = warmed.contains { $0.key == k }; lock.unlock(); if had { return }
+        let t = build(p); lock.lock(); warmed.append((k, t)); if warmed.count > 6 { warmed.removeFirst() }; lock.unlock()
+    }
+    private static func build(_ p: Params) -> [Float16] {
         let G = after(p), N = N, F = film(p.look)
         var out = [Float16](repeating: 1, count: N * N * N * 4)
         out.withUnsafeMutableBufferPointer { buf in
@@ -216,7 +226,7 @@ enum Grade {
     /// thì lúc dựng dải ô màu các film khác đẩy mất film đang dùng và tay kéo bị khựng. Máy thiếu bộ nhớ thì `forget`.
     private static let lock = NSLock()
     nonisolated(unsafe) private static var films: [String: [SIMD3<Float>]] = [:]
-    static func forget() { lock.lock(); films = [:]; lock.unlock() }
+    static func forget() { lock.lock(); films = [:]; warmed = []; lock.unlock() }
     private static func film(_ id: String) -> [SIMD3<Float>] {
         lock.lock(); let kept = films[id]; lock.unlock()
         if let kept { return kept }

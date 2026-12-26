@@ -92,7 +92,7 @@ final class Editor {
     private(set) var rev = 0                          // tăng khi một chỉnh sửa đã chốt
     private(set) var canUndo = false
     private(set) var canRedo = false
-    var tab: Tab = .cam { didSet { if tab != oldValue { visited[shelf] = tab; toolID[.cam] = nil; toolID[.film] = nil; stage?.tabChanged(); if tab == .blur { findSubject() } } } }
+    var tab: Tab = .cam { didSet { if tab != oldValue { visited[shelf] = tab; toolID[.cam] = nil; toolID[.film] = nil; stage?.tabChanged(); warm(); if tab == .blur { findSubject() } } } }
     var shelf: Shelf { Shelf.of(tab) }
     @ObservationIgnored private var visited: [Shelf: Tab] = [:]      // phần xem gần nhất trong mỗi mục
     func open(shelf s: Shelf) { if s != shelf { go(visited[s] ?? s.tabs[0]) } }
@@ -172,12 +172,20 @@ final class Editor {
         Task {
             let v = await Task.detached(priority: .userInitiated) { () -> Float in var r = q; Auto.skin(&r, s, Renderer()); return r.sk }.value
             guard s === source, p.look == q.look, p.cam == q.cam, abs(p.sk - v) > 0.02 else { return }
-            let still = p == last; p.sk = v; if still { last = p; persist() }; stage?.refresh()
+            let still = p == last; p.sk = v; if still { last = p; persist() }; stage?.refresh(); warm()
         }
     }
     private func publish() {
         if cam != p.cam { cam = p.cam }; if look != p.look { look = p.look }
-        if canUndo == past.isEmpty { canUndo.toggle() }; if canRedo == ahead.isEmpty { canRedo.toggle() }; rev += 1; syncLive()
+        if canUndo == past.isEmpty { canUndo.toggle() }; if canRedo == ahead.isEmpty { canRedo.toggle() }; rev += 1; syncLive(); warm()
+    }
+    @ObservationIgnored private var warming: Task<Void, Never>?
+    /// Đang ở dải máy ảnh hay film: tính sẵn bảng màu của hai màu hai bên.
+    private func warm() {
+        warming?.cancel(); guard hasPhoto, tab == .cam || tab == .film else { return }
+        let L = strip, i = stripIndex; guard L.count > 1 else { return }
+        let q = [1, L.count - 1].map { params(for: L[(i + $0) % L.count]) }
+        warming = Task.detached(priority: .utility) { try? await Task.sleep(for: .milliseconds(150)); for p in q where !Task.isCancelled { Grade.warm(p) } }
     }
     func undo() {
         guard let q = past.popLast() else { return }

@@ -124,18 +124,20 @@ final class Renderer {
     private var prot: (geo: Geometry, src: UUID, map: Protect)?
     private var dust: (key: String, name: String, tex: MTLTexture)?
     private let bake = Bake()
-    /// Màn hình gắn vào để được gọi (luồng chính) khi lớp bụi đủ nét đã vẽ xong ở luồng nền.
+    /// Màn hình gắn vào để được gọi (luồng chính) khi lớp bụi đã vẽ xong ở luồng nền.
     var baked: (() -> Void)?
-    /// Lớp bụi đủ nét vẽ bằng CPU mất cả chục mili giây, nên lúc nhấc tay thì vẽ ở luồng nền, tạm hiện bản nhỏ.
+    /// Lớp bụi vẽ bằng CPU mất cả chục mili giây nên không vẽ trên luồng màn hình.
     private final class Bake: @unchecked Sendable {
-        private let lock = NSLock(); private var want = "", got: MTLTexture?
-        func take(_ key: String) -> MTLTexture? { lock.lock(); defer { lock.unlock() }; return want == key ? got : nil }
-        func start(_ key: String, _ make: @escaping () -> MTLTexture?, _ done: (() -> Void)?) {
-            lock.lock(); let same = want == key; want = key; if !same { got = nil }; lock.unlock(); if same { return }
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let t = make(); guard let self else { return }
-                self.lock.lock(); let still = self.want == key; if still { self.got = t }; self.lock.unlock()
-                if still && t != nil { DispatchQueue.main.async { done?() } }
+        typealias Made = (key: String, name: String, tex: MTLTexture)
+        private let lock = NSLock(); private var busy = false, bad = "", got: Made?
+        /// Bản vừa vẽ xong, lấy một lần.
+        func poll() -> Made? { lock.lock(); defer { got = nil; lock.unlock() }; return got }
+        /// Mỗi lúc chỉ vẽ một bản. Đang vẽ dở thì thôi, xong sẽ gọi `done` để màn hình xin tiếp bản mới nhất.
+        func start(_ key: String, _ name: String, _ make: @escaping () -> MTLTexture?, _ done: (() -> Void)?) {
+            lock.lock(); let skip = busy || key == bad; if !skip { busy = true }; lock.unlock(); if skip { return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let t = make(); self.lock.lock(); self.busy = false; if let t { self.got = (key, name, t) } else { self.bad = key }; self.lock.unlock()
+                DispatchQueue.main.async { done?() }
             }
         }
     }
@@ -359,15 +361,14 @@ final class Renderer {
             }
         }
         if p.dust > 0 && !plainFX {
-            // đang kéo tay thì vẽ bụi ở cỡ nhỏ cho kịp, thả tay mới vẽ đủ nét. Đã có sẵn bản đủ nét thì dùng luôn.
+            // trên màn hình thì bụi vẽ ở luồng nền: đang kéo vẽ cỡ nhỏ cho kịp, thả tay mới vẽ đủ nét
             let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(Overlay.dustCount(p.dust))|\(p.lk)|\(g.width)x\(g.height)|", key = name + "\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|\(full)", low = min(full, 900 / long)
-            func draw(_ k: CGFloat, _ key: String) { dust = Overlay.dust(p, W * k, H * k, pm, gpu).map { (key, name, $0) } }
+            if let g = bake.poll() { dust = g }
             if dust?.key != key {
-                if let t = bake.take(key) { dust = (key, name, t) }
-                else if rough || (live && low < full) {
-                    if dust?.name != name { draw(low, low == full ? key : name) }      // nghiêng hay dời khung thì bụi vẫn nằm yên trên tấm phim
-                    if !rough, dust?.key != key { let gpu = gpu; bake.start(key, { Overlay.dust(p, W * full, H * full, pm, gpu) }, baked) }
-                } else { draw(full, key) }
+                if !live { dust = Overlay.dust(p, W * full, H * full, pm, gpu).map { (key, name, $0) } }
+                else if !rough || dust?.name != name {      // nghiêng hay dời khung thì bụi vẫn nằm yên trên tấm phim
+                    let k = rough ? low : full, gpu = gpu; bake.start(rough && low < full ? name : key, name, { Overlay.dust(p, W * k, H * k, pm, gpu) }, baked)
+                }
             }
             u.hasDust = dust == nil ? 0 : 1
         }
