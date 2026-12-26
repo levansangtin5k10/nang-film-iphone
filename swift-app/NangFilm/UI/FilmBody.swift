@@ -244,39 +244,56 @@ struct Curtain: View {
         guard let u = Bundle.main.url(forResource: "tieng_may", withExtension: "wav"), let f = try? AVAudioFile(forReading: u), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)), (try? f.read(into: b)) != nil else { return nil }
         return b
     }()
+    /// Tiếng để sẵn hai kênh trái phải như nhau, để bộ trộn khỏi tự hạ mức khi chia một kênh ra hai loa.
+    private static let wide = tape.flatMap { AVAudioFormat(standardFormatWithSampleRate: $0.format.sampleRate, channels: 2) }
     private static let sounds: [String: AVAudioPCMBuffer] = {
-        guard let tape, let s = tape.floatChannelData?[0] else { return [:] }
+        guard let tape, let wide, let s = tape.floatChannelData?[0] else { return [:] }
         return cuts.compactMapValues { at, n in
-            guard at + n <= Int(tape.frameLength), let b = AVAudioPCMBuffer(pcmFormat: tape.format, frameCapacity: AVAudioFrameCount(n)), let o = b.floatChannelData?[0] else { return nil }
-            b.frameLength = AVAudioFrameCount(n); o.update(from: s + at, count: n); return b
+            guard at + n <= Int(tape.frameLength), let b = AVAudioPCMBuffer(pcmFormat: wide, frameCapacity: AVAudioFrameCount(n)), let o = b.floatChannelData else { return nil }
+            b.frameLength = AVAudioFrameCount(n); for c in 0..<2 { o[c].update(from: s + at, count: n) }; return b
         }
     }()
+    /// Âm lượng iPhone đang nhỏ. Ở kiểu Máy phim nút âm lượng là nút chụp, nên người dùng khó tự nhận ra.
+    static var faint: Bool { on && AVAudioSession.sharedInstance().outputVolume < 0.45 }
+    #if DEBUG
+    /// Đo mức tiếng thật sự ra khỏi bộ trộn, không cần loa.
+    static func gauge() {
+        let e = AVAudioEngine(), n = AVAudioPlayerNode(); guard let wide, let f = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2), (try? e.enableManualRenderingMode(.offline, format: f, maximumFrameCount: 4096)) != nil else { return }
+        e.attach(n); e.connect(n, to: e.mainMixerNode, format: wide); guard (try? e.start()) != nil, let out = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: 4096) else { return }
+        n.play()
+        for k in ["fire", "back", "tick0"] {
+            guard let b = sounds[k] else { continue }; n.scheduleBuffer(b); var top: Float = 0, sum: Float = 0
+            for _ in 0..<8 { guard (try? e.renderOffline(4096, to: out)) == .success, let d = out.floatChannelData else { break }; for i in 0..<Int(out.frameLength) { top = max(top, abs(d[0][i])); sum += d[0][i] * d[0][i] } }
+            print("NF_TIENG", k, "dinh", top, "nang luong", 10 * log10(sum / 48000))
+        }
+    }
+    #endif
     private static let strokeKnocks: [(Double, Float, Float)] = {
-        var k: [(Double, Float, Float)] = []; for i in 0..<9 { k.append((0.02 + Double(i) * 0.029, 0.45, 0.8)) }
-        k.append((0.43, 0.45, 0.7)); k.append((0.47, 0.55, 0.7)); k.append((0.529, 1, 0.5)); k.append((0.546, 0.8, 0.5)); return k      // cần trả về đập vào chốt
+        var k: [(Double, Float, Float)] = []; for i in 0..<9 { k.append((0.02 + Double(i) * 0.029, 0.7, 0.7)) }
+        k.append((0.43, 0.7, 0.7)); k.append((0.47, 0.8, 0.6)); k.append((0.529, 1, 0.45)); k.append((0.56, 0.9, 0.45)); return k      // cần trả về đập vào chốt
     }()
     /// Mỗi nhịp gõ: lúc nào (giây), mạnh bao nhiêu, đanh bao nhiêu.
     private static let knocks: [String: [(Double, Float, Float)]] = [
-        "tick": [(0, 0.72, 0.9)], "cog": [(0, 0.5, 0.8)], "lock": [(0, 0.9, 0.55)], "back": [(0.02, 0.45, 0.7), (0.06, 0.55, 0.7), (0.104, 1, 0.5), (0.121, 0.8, 0.5)],
+        "tick": [(0, 0.9, 0.8)], "cog": [(0, 0.75, 0.7)], "lock": [(0, 1, 0.5)], "back": [(0.02, 0.7, 0.6), (0.06, 0.8, 0.6), (0.104, 1, 0.45), (0.135, 0.9, 0.45)],
         "stroke": strokeKnocks,
-        "fire": [(0.005, 0.7, 0.85), (0.047, 0.9, 0.5), (0.069, 1, 0.3), (0.102, 0.8, 0.4), (0.2, 0.75, 0.45), (0.227, 0.55, 0.5)],      // chốt nhả, gương lật lên cùng màn trập, gương sập xuống
-        "soft": [(0.005, 0.45, 0.9), (0.069, 0.45, 0.4)],      // tốc độ chậm: rung nhẹ để khỏi nhòe ảnh, phơi xong mới rung mạnh ("drop")
-        "drop": [(0, 1, 0.3), (0.03, 0.7, 0.45)],
-        "shut": [(0.02, 1, 0.3), (0.055, 0.8, 0.45)], "dead": [(0, 0.6, 0.2)], "up": [(0, 0.35, 0.6)]]
+        "fire": [(0.005, 0.9, 0.7), (0.047, 1, 0.45), (0.105, 1, 0.35), (0.2, 1, 0.4), (0.24, 0.8, 0.4)],      // chốt nhả, gương lật lên cùng màn trập, gương sập xuống
+        "soft": [(0.005, 0.7, 0.8), (0.069, 0.6, 0.4)],      // tốc độ chậm: rung nhẹ để khỏi nhòe ảnh, phơi xong mới rung mạnh ("drop")
+        "drop": [(0, 1, 0.4), (0.05, 1, 0.35), (0.11, 0.8, 0.4)],
+        "shut": [(0.02, 1, 0.4), (0.07, 1, 0.4)], "dead": [(0, 0.8, 0.3)], "up": [(0, 0.5, 0.6)]]
     static func start() {
         let a = AVAudioSession.sharedInstance(); try? a.setCategory(.ambient, options: .mixWithOthers); try? a.setPreferredIOBufferDuration(0.005); try? a.setActive(true)
         if haptic == nil, CHHapticEngine.capabilitiesForHardware().supportsHaptics, let h = try? CHHapticEngine() {
             h.playsHapticsOnly = true; h.isAutoShutdownEnabled = true; h.resetHandler = { Task { @MainActor in haptic = nil; beats = [:]; if engine.isRunning { start() } } }; haptic = h
             beats = knocks.compactMapValues { k in
                 var e = k.map { CHHapticEvent(eventType: .hapticTransient, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: $0.1), CHHapticEventParameter(parameterID: .hapticSharpness, value: $0.2)], relativeTime: $0.0) }
-                // cú đập mạnh có thêm một nhịp rung ngắn đi kèm, tay cảm được sức nặng của gương
-                for h in k where h.1 >= 0.9 { e.append(CHHapticEvent(eventType: .hapticContinuous, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: h.1 * 0.85), CHHapticEventParameter(parameterID: .hapticSharpness, value: h.2 * 0.7)], relativeTime: h.0, duration: 0.035)) }
+                // một nhịp gõ đơn đã hết cỡ thì không mạnh hơn được nữa. Muốn tay cảm thấy mạnh hơn thì phải kéo dài: mỗi cú đập nối thêm một nhịp rung hết cỡ.
+                for h in k where h.1 >= 0.9 { e.append(CHHapticEvent(eventType: .hapticContinuous, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: 1), CHHapticEventParameter(parameterID: .hapticSharpness, value: h.2)], relativeTime: h.0, duration: k.count == 1 ? 0.02 : 0.05)) }
                 return (try? CHHapticPattern(events: e, parameters: [])).flatMap { try? h.makePlayer(with: $0) }
             }
         }
         try? haptic?.start()
-        guard let tape else { return }
-        if !wired { wired = true; for n in nodes { engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: tape.format) } }
+        guard let wide else { return }
+        if !wired { wired = true; for n in nodes { engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: wide) } }
         guard !engine.isRunning, (try? engine.start()) != nil else { return }; nodes.forEach { $0.play() }
     }
     static func stop() { if engine.isRunning { nodes.forEach { $0.stop() }; engine.stop() }; haptic?.stop() }

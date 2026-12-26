@@ -218,7 +218,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
 
     /// Máy cho phép tắt tiếng chụp của iOS thì app dùng tiếng màn trập của mình. Nơi luật bắt buộc có tiếng thì iOS giữ tiếng gốc.
     /// Cửa trập đang mở lâu tới mức rung tay cũng nhòe.
-    var slow: Bool { (device?.exposureDuration.seconds ?? 0) > 1 / 45.0 }
+    var slow: Bool { (device?.exposureDuration.seconds ?? 0) > 1 / 18.0 }
     var onTaken: (() -> Void)?               // đã phơi xong tấm ảnh, chưa xử lý
     func photoOutput(_ o: AVCapturePhotoOutput, didCapturePhotoFor r: AVCaptureResolvedPhotoSettings) { DispatchQueue.main.async { self.onTaken?() } }
     var canHush: Bool { if #available(iOS 18.0, *) { return photo.isShutterSoundSuppressionSupported }; return false }
@@ -379,6 +379,7 @@ struct CameraScreen: View {
             shooter.onFrame = { s, b in let f = Frame(s: s, b: b); DispatchQueue.main.async { v.show(f.s, f.b) } }
             shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait && long == 0); shooter.setLong(long > 0); shooter.onLong = { if exposed != nil { exposed = $0 } }; readyFilm(); shooter.onMeter = { ev = $0 }; shooter.onFocus = { sharp = !$0; finder.apart = $0 ? 9 : 0 }; shooter.onZoom = { zoom = $0; note = String(format: "%.1fx", $0); if !pinching { fade() } }
             #if DEBUG
+            if ProcessInfo.processInfo.environment["NF_TIENG"] != nil { Clack.gauge() }
             if let s = Demo.source { stops = [0.5, 1, 2, 5]; canDepth = true; Task { while !Task.isCancelled { v.show(s, nil); try? await Task.sleep(for: .milliseconds(250)) } }; return }
             #endif
             shooter.start { ok in DispatchQueue.main.async { denied = !ok } }
@@ -466,7 +467,7 @@ struct CameraScreen: View {
     /// Đặt máy ảnh theo kiểu chụp đang dùng.
     private func readyFilm() {
         finder.snappy = film; finder.split = film ? FocusScreen.hole : nil; finder.apart = 0; Clack.on = sound
-        shooter.speed(film && long == 0 && speed > 0 ? 1 / (Double(SpeedDial.marks[speed]) ?? 60) : nil); if film { Clack.start() } else { Clack.stop() }
+        shooter.speed(film && long == 0 && speed > 0 ? 1 / (Double(SpeedDial.marks[speed]) ?? 60) : nil); if film { Clack.start(); if Clack.faint { note = tr("Âm lượng iPhone đang nhỏ, vuốt mở Trung tâm điều khiển để tăng"); fade(2.5) } } else { Clack.stop() }
     }
     @discardableResult private func setDial(_ i: Int) -> Bool {
         turning = nil; let was = long
@@ -545,7 +546,7 @@ struct CameraScreen: View {
     private func step(_ d: Int) {
         let L = Catalog.cams, i = L.firstIndex { $0.id == cam } ?? 0; pick(L[(i + d + L.count) % L.count].id); Haptic.tap(); note = Catalog.cam(cam)?.title; fade()
     }
-    private func fade() { fading?.cancel(); fading = Task { try? await Task.sleep(for: .seconds(0.8)); if !Task.isCancelled { note = nil } } }
+    private func fade(_ s: Double = 0.8) { fading?.cancel(); fading = Task { try? await Task.sleep(for: .seconds(s)); if !Task.isCancelled { note = nil } } }
     private var zoomBar: some View {
         let near = stops.last { $0 <= zoom + 0.02 } ?? stops[0]
         return HStack(spacing: 4) {
@@ -625,7 +626,7 @@ struct CameraScreen: View {
             return
         }
         busy = true; let own = film && sound && shooter.canHush
-        if film { curtain += 1; let soft = speed > 4 || shooter.slow; shooter.onTaken = soft ? { Clack.drop() } : nil; Clack.shutter(sound: own, soft: soft) } else { Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false } }
+        if film { curtain += 1; let soft = speed == 6 || shooter.slow; shooter.onTaken = soft ? { Clack.drop() } : nil; Clack.shutter(sound: own, soft: soft) } else { Haptic.done(); blink = true; withAnimation(.easeOut(duration: 0.22)) { blink = false } }
         shooter.shoot(flash: flash, hush: own) { u in DispatchQueue.main.async { busy = false; if let u { took(u, portrait && canDepth) } else { note = tr("Chưa chụp được, thử lại nhé"); fade() } } }
     }
 }
