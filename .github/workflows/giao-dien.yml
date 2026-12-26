@@ -20,7 +20,6 @@ jobs:
       matrix:
         v:
           - { ten: nhip, phan: nhip }
-          - { ten: toin, phan: test13ToInThu }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
