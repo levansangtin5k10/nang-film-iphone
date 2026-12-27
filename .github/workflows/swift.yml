@@ -129,10 +129,10 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, '[mo]') && !contains(github.event.head_commit.message, '[giao dien]') && !contains(github.event.head_commit.message, '[mau cu]') }}      # [mau cu]: màu giữ nguyên như bản đã duyệt, khỏi dựng lại
     runs-on: macos-15-intel
     timeout-minutes: 75
-    strategy:      # [mau] = ảnh quen, [mau][moi] = ảnh lạ, [mau][hai bo] = cả hai
+    strategy:      # [mau] = ảnh quen, [mau][moi] = ảnh lạ, [mau][hai bo] = cả hai, [mau][mu] = ảnh quen và bộ đoán mù
       fail-fast: false
-      matrix: { bo: "${{ fromJSON(contains(github.event.head_commit.message, '[hai bo]') && '[\"anh_mau\",\"anh_moi\"]' || contains(github.event.head_commit.message, '[moi]') && '[\"anh_moi\"]' || '[\"anh_mau\"]') }}" }
-    env: { BO: "${{ matrix.bo }}", TEN: "${{ matrix.bo == 'anh_moi' && 'mau-moi' || 'mau' }}" }
+      matrix: { bo: "${{ fromJSON(contains(github.event.head_commit.message, '[mu]') && '[\"anh_mau\",\"anh_mu\"]' || contains(github.event.head_commit.message, '[hai bo]') && '[\"anh_mau\",\"anh_moi\"]' || contains(github.event.head_commit.message, '[moi]') && '[\"anh_moi\"]' || '[\"anh_mau\"]') }}" }
+    env: { BO: "${{ matrix.bo }}", TEN: "${{ matrix.bo == 'anh_moi' && 'mau-moi' || matrix.bo == 'anh_mu' && 'mau-mu' || 'mau' }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4      # có mô hình xa gần thì chiều sâu mới hiện trong ảnh màu

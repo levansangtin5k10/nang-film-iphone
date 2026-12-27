@@ -436,13 +436,16 @@ enum Auto {
         let s = src.scene, m = mood(s), mono = p.look == "bac", close = (s.faces.map { Double($0.box.height) }.max() ?? 0) > 0.12
         p.lk += 1
         // chân dung gần: hạt mịn hơn, để da không lấm tấm. Đêm và đen trắng: hạt to, như film độ nhạy cao
-        p.grain = close ? 0.24 : mono ? 0.4 : m == .night ? 0.36 : 0.3; p.gz = close ? 0.4 : 0.5
+        p.grain = close ? 0.2 : mono ? 0.36 : m == .night ? 0.3 : 0.24; p.gz = close ? 0.4 : 0.5
+        // ảnh quét từ phim dịu hơn ảnh điện thoại: bớt tương phản, bỏ phần làm nổi từng mảng
+        p.con *= 0.3; p.depth = min(p.depth, 0.05); p.bk = max(p.bk, 0.1)
+        if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
         p.ana = 0.6; p.shp = min(p.shp, 0.05); p.fringe = mono ? 0 : 0.12
-        p.vig = m == .night ? 0.3 : close ? 0.34 : 0.42       // ảnh đêm vốn đã tối ở góc
+        p.vig = m == .night ? 0.22 : close ? 0.24 : 0.28       // ảnh đêm vốn đã tối ở góc
         p.hal = mono ? 0 : m == .night ? 0.45 : max(0.2, p.hal); p.bm = max(p.bm, 0.16)
-        // film đen trắng và ảnh đêm ít khi lọt sáng; hoàng hôn đã rực cam thì chỉ cần nhẹ
-        p.lks = mono ? 0 : m == .night ? 0.12 : m == .golden ? 0.22 : close ? 0.26 : 0.38
-        p.dust = mono ? 0.35 : close ? 0.12 : 0.2
+        // vệt lọt sáng chỉ thỉnh thoảng có, khoảng bốn tấm một lần, như cuộn phim thật. Đen trắng thì không, đêm và hoàng hôn thì nhẹ
+        p.lks = mono || p.lk % 4 != 0 ? 0 : m == .night ? 0.12 : m == .golden ? 0.22 : close ? 0.26 : 0.38
+        p.dust = mono ? 0.12 : 0.04
         p.date = !mono; p.ds = 0; p.day = -1       // ngày chụp thật của ảnh, in cam ở góc
         if p.frame == 0 { p.frame = 5 }
     }
