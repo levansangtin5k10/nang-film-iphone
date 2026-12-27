@@ -343,7 +343,7 @@ final class Editor {
                 let s = try await work.value
                 guard id == loadID else { return }
                 if !sample { Self.clean(keeping: held.union([url.lastPathComponent])) }; loose = camera != nil || fresh
-                source = s; early = nil; shotOf = nil; beautyTurn = -1; films = restore == nil ? [] : kept; subject = nil; touched = [:]; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
+                source = s; early = nil; shotOf = nil; beautyTurn = -1; filmed = restore == nil ? [] : kept; subject = nil; touched = [:]; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
                 // đặt ngay thông số của ảnh mới, để ảnh không hiện tạm theo khung cắt của ảnh trước
@@ -503,9 +503,9 @@ final class Editor {
 
     /// Mỗi lần bật thì giữ lại thông số trước đó và thông số máy đặt, để tắt là trả đúng. `Params.phim` chỉ vào đây, nên hoàn tác và làm lại vẫn khớp.
     private struct Filmed: Codable { var old: Params, made: Params }
-    @ObservationIgnored private var films: [Filmed] = []
-    var isFilmed: Bool { now.phim > 0 && now.phim <= films.count }
-    private func unfilmed(_ q: Params) -> Params { q.phim > 0 && q.phim <= films.count ? q.without(films[q.phim - 1].made, back: films[q.phim - 1].old) : q }
+    @ObservationIgnored private var filmed: [Filmed] = []
+    var isFilmed: Bool { now.phim > 0 && now.phim <= filmed.count }
+    private func unfilmed(_ q: Params) -> Params { q.phim > 0 && q.phim <= filmed.count ? q.without(filmed[q.phim - 1].made, back: filmed[q.phim - 1].old) : q }
     /// Một chạm cho ảnh ra chất film: màu, hạt, góc tối, lọt sáng, ngày, viền, có chủ thể thì xóa phông nhẹ. Chạm lại là tắt.
     func filmify() {
         guard let s = source, busy == nil else { return }
@@ -519,7 +519,7 @@ final class Editor {
             }.value
             busy = nil; guard s === source else { return }
             var q = made.0; if let k = made.1, subject == nil { subject = k }
-            var base = old; base.phim = 0; q.phim = films.count + 1; films.append(Filmed(old: base, made: q))
+            var base = old; base.phim = 0; q.phim = filmed.count + 1; filmed.append(Filmed(old: base, made: q))
             p = q; Store.shared.autoGift = (loadID, q.look); Haptic.done(); commit(fade: true); flash("Đậm chất film. Chạm lại để tắt.")
         }
     }
@@ -591,7 +591,7 @@ final class Editor {
     }
     private func remember() {
         guard !isSample, let u = source?.url, u.path.hasPrefix(Self.folder.path) else { return }
-        let d = Session(file: u.lastPathComponent, p: p, loose: loose, films: films), out = Self.folder.appendingPathComponent("bai.json")
+        let d = Session(file: u.lastPathComponent, p: p, loose: loose, films: filmed), out = Self.folder.appendingPathComponent("bai.json")
         Task.detached(priority: .utility) { try? JSONEncoder().encode(d).write(to: out, options: .atomic) }
     }
     func start() {
