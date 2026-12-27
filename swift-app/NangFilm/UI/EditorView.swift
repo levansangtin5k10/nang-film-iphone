@@ -319,6 +319,7 @@ struct ShareSheet: UIViewControllerRepresentable {
             await settle(m); let t = FileManager.default.temporaryDirectory.appendingPathComponent("thu.mov"), old = m.source?.url; try? FileManager.default.removeItem(at: t); try? FileManager.default.copyItem(atPath: f, toPath: t.path)
             m.openFilm(t); await settle(m); print("NF_FILM", m.source?.url == old ? "LOI" : "xong", m.source?.size ?? .zero, m.toast ?? "")
         } }
+        if e["NF_DAQUEN"] != nil { UserDefaults.standard.set(true, forKey: "coach") }      // bỏ bảng hướng dẫn lần đầu
         if let t = e["NF_TAB"], let i = Int(t), Tab.allCases.indices.contains(i) { m.tab = Tab.allCases[i] }
         Task {
             await settle(m)
