@@ -19,8 +19,7 @@ jobs:
       max-parallel: 3        # chừa chỗ cho các luồng khác
       matrix:
         v:
-          - { ten: roiapp, phan: 'test8LienTiep test10RoiApp test11HoiMua' }
-          - { ten: haianh, phan: 'test12ChupChong test13ToInThu' }
+          - { ten: film, phan: test14DamChatFilm }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4

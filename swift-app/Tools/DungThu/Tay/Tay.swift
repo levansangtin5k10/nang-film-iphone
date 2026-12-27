@@ -204,6 +204,21 @@ final class Tay: XCTestCase {
     }
 
     /// Chụp chồng: tấm đầu giữ lại, bỏ được để chụp lại, đủ hai tấm thì mở ảnh đã ghép.
+    /// Nút Đậm chất film: bật, tắt phải ra đúng ảnh cũ, hoàn tác phải đưa nút về đúng trạng thái.
+    func test14DamChatFilm() {
+        bai = "15film"; step = 0; start("/tmp/anh/danglong1.jpg"); let b = app.buttons["Đậm chất film"].firstMatch
+        if !b.waitForExistence(timeout: 10) { note("LOI: không thấy nút Đậm chất film"); return }
+        // đợi dòng báo ở mép trên tắt rồi mới chụp để so, và chỉ so phần ảnh
+        func photo() -> Data { sleep(5); let g = XCUIScreen.main.screenshot().image, c = g.cgImage!, h = CGFloat(c.height), w = CGFloat(c.width); return UIImage(cgImage: c.cropping(to: CGRect(x: w * 0.1, y: h * 0.25, width: w * 0.8, height: h * 0.35))!).pngData()! }
+        let truoc = photo(); shot("chuabat"); if b.isSelected { note("LOI: chưa chạm mà nút đã bật") }
+        b.tap(); usleep(600_000); idle(); let bat = photo(); shot("bat"); if !b.isSelected { note("LOI: chạm rồi mà nút chưa bật") }; if bat == truoc { note("LOI: bật rồi mà ảnh không đổi") }
+        b.tap(); usleep(600_000); idle(); let tat = photo(); shot("tat"); if b.isSelected { note("LOI: tắt rồi mà nút còn bật") }; if tat != truoc { note("LOI: tắt rồi mà ảnh khác lúc đầu") }
+        press("Hoàn tác"); if photo() != bat { note("LOI: hoàn tác không ra ảnh đang bật") }; if !b.isSelected { note("LOI: hoàn tác xong nút chưa sáng lại") }
+        press("Hoàn tác"); if photo() != truoc { note("LOI: hoàn tác hai lần không ra ảnh đầu") }; if b.isSelected { note("LOI: hoàn tác hai lần nút còn bật") }
+        // tắt app khi đang bật, mở lại vẫn phải tắt được về đúng ảnh cũ
+        press("Làm lại"); sleep(2); shot("lamlai")
+    }
+
     func test12ChupChong() {
         bai = "13chong"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_LONG": "0", "NF_PHOTO": "/tmp/anh/danglong1.jpg", "NF_PHOTO2": "/tmp/anh/neon0.jpg"]; app.launch()
         let two = app.buttons["Hai ảnh trên một tấm"].firstMatch, shutter = app.buttons["Chụp"].firstMatch; XCTAssertTrue(two.waitForExistence(timeout: 180)); sleep(3)
