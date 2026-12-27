@@ -261,11 +261,11 @@ final class Subject: @unchecked Sendable {
         var lit = [Float](repeating: 0, count: n)
         let lead = Near.fill(n) { ramp(0.45, 1, s[$0] / white) }, red3 = (lr, lg, lb)
         let spots = Near.fill(n) { i -> Float in
-            let (lr, lg, lb) = red3, up: Float = s[i] - max(open[i], wide[i]); if up <= 0.03 { return 0 }
+            let (lr, lg, lb) = red3, up: Float = s[i] - max(open[i], wide[i]); if up <= 0.13 { return 0 }      // khói, mây, nét cọ, sóng chỉ gợn sáng hơn nền một chút: không phải nguồn sáng, nở ra thành sao giả
             let edge: Float = 1 - 0.9 * ramp(0.6, 0.85, beside[i] / (s[i] + 0.01))
             // cánh hoa, vải hồng tím sáng màu không phải là ánh sáng lọt qua kẽ lá
             let red: Float = (lr[i] + lb[i]) / 2 - lg[i], most: Float = max(lr[i], lg[i], lb[i]) + 0.02, petal: Float = 1 - 0.9 * ramp(0.02, 0.12, red / most)
-            let bright: Float = ramp(0.03, 0.22, up) * ramp(0.42, 0.85, s[i]), kind: Float = edge * petal
+            let bright: Float = ramp(0.13, 0.3, up) * ramp(0.42, 0.85, s[i]), kind: Float = edge * petal
             return bright * kind * powf(lead[i], 1.6)
         }
         // ưu tiên phần đỉnh của mỗi điểm sáng: nguồn sáng càng nhỏ thì đĩa nở ra mép càng gọn
