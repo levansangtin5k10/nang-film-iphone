@@ -22,7 +22,7 @@ final class Source: @unchecked Sendable {
     /// Chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người thì để nguyên.
     func soften(_ p: inout Params, _ bo: Float) -> Subject? {
         if scene.faces.count > 3 { return nil }
-        let k = focusSubject(); if k.isCloseUp || k.hasSubject { p.bo = bo; _ = k.matte([]) }
+        let k = focusSubject(); if k.isCloseUp || (k.hasSubject && !scene.wide) { p.bo = bo; _ = k.matte([]) }
         return k
     }
     /// Hỏi nhanh từ luồng màn hình, không bao giờ chờ: đã tách xong chủ thể cho kiểu nét này chưa.

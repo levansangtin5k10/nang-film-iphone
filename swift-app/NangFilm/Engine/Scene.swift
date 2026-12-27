@@ -17,6 +17,12 @@ struct Scene {
     /// Trong nhà tới mức nào, 0 đến 1.
     var indoor: Double { Double(max(0, min(1, (has("interior_room", "interior_shop", "restaurant", "bar", "chandelier", "candle", "lamp") - max(has("sunset_sunrise"), has("outdoor", "sky", "night_sky") * 0.8)) * 2.5))) }
 
+    /// Nhà cửa, đền tháp, phố, núi nhìn từ xa, không có người hay thú. Ống kính thật ở khoảng cách này nét gần như cả ảnh; làm mờ thì nhà phía sau nhòe đột ngột, trông như cắt dán.
+    var wide: Bool {
+        !hasPerson && faces.isEmpty && has("animal", "mammal", "bird", "dog", "cat") < 0.3
+            && has("structure", "building", "house", "tower", "castle", "bridge", "monument", "cityscape", "mountain", "hill", "sky", "blue_sky", "cloudy") > 0.3
+    }
+
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
         if mask.isEmpty || x < 0 || y < 0 || x > 1 || y > 1 { return 0 }
         let X = min(254.999, max(0, Float(x) * 256 - 0.5)), Y = min(254.999, max(0, Float(y) * 256 - 0.5)), u = Int(X), v = Int(Y), a = X - Float(u), b = Y - Float(v), j = v * 256 + u
