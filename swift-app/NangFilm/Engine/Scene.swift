@@ -439,7 +439,7 @@ enum Auto {
         p.grain = close ? 0.15 : mono ? 0.32 : m == .night ? 0.24 : 0.18
         // Mỗi cuộn phim một khác: phim nhạy thấp nét và gần như sạch hạt, phim nhạy cao mềm và hạt to. Tấm nào cũng hạt đều như nhau thì lộ là ảnh dựng.
         let stock = p.lk / 3 % 4
-        p.grain *= [0.35, 0.6, 1.5, 0.9][stock]; p.mem = [0.1, 0.2, 0.5, 0.35][stock]; p.gz = (m == .night || mono ? 0.1 : 0) + [0, 0.05, 0.3, 0.15][stock]
+        p.grain *= [0.35, 0.6, 1.1, 0.9][stock]; p.mem = [0.1, 0.2, 0.28, 0.35][stock]; p.gz = (m == .night || mono ? 0.1 : 0) + [0, 0.05, 0.22, 0.15][stock]
         // Ảnh quét từ phim gần như không có chỗ nào xám hẳn: màu đầy hơn, vùng tối và giữa ngả lục nhẹ. Mỗi cuộn, mỗi máy quét lệch một kiểu.
         // Hoàng hôn và ánh nến đã rực sẵn thì thêm rất ít. Có mặt người thì đi đường riêng: film chân dung, da hồng, không phủ vàng.
         // Da rất sẫm gần như xám nên máy quét dễ kéo lạnh: giữ màu nắng ấm của nút Tự động, không cân lại.
@@ -453,8 +453,9 @@ enum Auto {
         // Đo 80 ảnh quét thật: độ sáng giữa ảnh trải rất rộng, trung vị 47, còn nút Tự động kéo tấm nào cũng về khoảng 57. Bớt phần làm sáng, mỗi kiểu phơi sáng lệch một chút.
         // Ảnh vốn đã tối và ảnh có người thì lệch ít, để không mất chi tiết và không tối mặt.
         let person = p.smooth > 0, keep: Float = person ? 0.75 : 0.45
-        let under: Float = [-0.05, -0.35, 0.1, -0.2, -0.45, 0, -0.25][p.lk % 7] * (person ? 0.4 : 1) * max(0.3, min(1, 1 - p.exp * 1.5))
-        p.exp = (p.exp > 0 ? p.exp * keep : p.exp) + under; p.bright *= keep; p.sh *= keep; p.hi -= 0.06
+        let under: Float = [-0.05, -0.28, 0.1, -0.2, -0.32, 0, -0.25][p.lk % 7] * (m == .night ? 0 : person ? 0.4 : 1) * max(0.3, min(1, 1 - p.exp * 1.5))
+        let low = min(p.exp, person ? -0.2 : -0.35)      // ảnh Tự động đã hạ sáng rồi thì không trừ chồng thêm
+        p.exp = max(low, (p.exp > 0 ? p.exp * keep : p.exp) + under); p.bright *= keep; p.sh *= keep; p.hi -= 0.06
         // ảnh quét từ phim dịu hơn ảnh điện thoại: gỡ bớt phần điện thoại làm nổi từng mảng mây, núi, đá
         p.con = p.con * 0.3 + (face ? 0.3 : -0.08); p.depth = person ? min(p.depth, 0.05) : -0.3; p.bk = [0, 0.05, 0.14, 0.02][stock]      // film quét có đen khá sâu (độ sáng 2 tới 6), chỉ cuộn cũ mới bạc
         if !mono && !face { p.wh = 0.18; p.hi += 0.12; p.qk[5] -= 0.18; p.qk[6] -= 0.22 }      // trắng ra trắng, trời xanh bớt đậm
