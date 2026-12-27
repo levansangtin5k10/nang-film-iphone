@@ -352,7 +352,9 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             float sw = 1. - smoothstep(.15, .7, v), f1 = vn(xoay(P, .79) * 1.9 + 13.) - .5, f3 = vn(xoay(P, .27) * .47 + 57.) - .5;
             float big = smoothstep(1300., 2600., mn), f0 = (vn(xoay(P, .61) * 4.3 + 71.) - .5) * .55 + (vn(xoay(P, 1.22) * 8.1 + 19.) - .5) * .4;
             // Đo trên ảnh scan film thật: hạt có nhiều cỡ chồng nhau nên đốm to dần, đậm nhất ở vùng giữa, gần tắt ở vùng sáng.
-            float gq = (f1 * mix(.5, .25, old) + (amt > 0. ? hat(P * .8) * .85 : hat(P) * .75) + f3 * mix(.42 * sw, .5, old) + (vn(xoay(P, .52) * .24 + 83.) - .5) * .3 * old + f0 * big) * .95;
+            // Nút Đậm chất film (mem > 0): đo 120 ảnh ở chỗ phẳng, film thật ít đốm to hơn, vùng tối và vùng giữa hạt gần bằng nhau.
+            float roll = smoothstep(0., .08, u.mem), fat = 1. - .55 * roll;
+            float gq = (f1 * mix(.5, .25, old) + (amt > 0. ? hat(P * mix(.8, 1., roll)) * .85 : hat(P) * .75) + f3 * mix(.42 * sw, .5, old) * fat + (vn(xoay(P, .52) * .24 + 83.) - .5) * .3 * old * fat + f0 * big) * .95;
             float3 c3 = float3(vn(xoay(P, .35) * 1.1 + 101.), vn(xoay(P, .92) * 1.25 + 203.), vn(xoay(P, 1.31) * .9 + 307.)) - .5;
             if (old > 0.) c3 = mix(c3, c3 * .8 + (float3(vn(xoay(P, .7) * .55 + 151.), vn(xoay(P, .15) * .5 + 251.), vn(xoay(P, 1.1) * .6 + 351.)) - .5) * .55, old);
             c3 -= dot(c3, float3(.3333));
@@ -361,6 +363,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             float amp = mix(1., mix(1.38, .84, smoothstep(.22, .58, ga)) * (1. - .55 * smoothstep(.6, .9, v)), old);     // máy vốn đã nhiều hạt thì không tăng nữa
             // Đo trên ảnh film chụp bằng máy cơ: vùng tối chỉ có chừng nửa lượng hạt của vùng giữa, bóng đổ nhờ vậy sạch và êm.
             amp *= mix(1., mix(.5, 1., smoothstep(.08, .42, v)), old);
+            amp *= mix(1., mix(1.7, .85, smoothstep(.1, .4, v)), roll);
             q += no * ga * amp * .42 * (.1 + 2.6 * v * (1. - v) + dark) * pow(max(mn / 800., 1.), .15) * (1. - (.3 - .08 * old) * k);
         }
     }

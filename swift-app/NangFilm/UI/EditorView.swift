@@ -314,7 +314,7 @@ struct ShareSheet: UIViewControllerRepresentable {
     }
     static func run(_ m: Editor) {
         let e = ProcessInfo.processInfo.environment
-        if let f = e["NF_PHOTO"] { m.open(URL(fileURLWithPath: f)) }
+        if let f = e["NF_PHOTO"] { let u = URL(fileURLWithPath: f); m.open(e["NF_KEEP"] == nil ? u : (try? Editor.keep(u)) ?? u) }      // NF_KEEP: chép vào kho của app như ảnh thật, để thử mở lại bài đang làm
         if let f = e["NF_FILM"] { Task {
             await settle(m); let t = FileManager.default.temporaryDirectory.appendingPathComponent("thu.mov"), old = m.source?.url; try? FileManager.default.removeItem(at: t); try? FileManager.default.copyItem(atPath: f, toPath: t.path)
             m.openFilm(t); await settle(m); print("NF_FILM", m.source?.url == old ? "LOI" : "xong", m.source?.size ?? .zero, m.toast ?? "")
