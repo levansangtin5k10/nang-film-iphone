@@ -73,8 +73,14 @@ nhan)
   # nhãn PRO trên ô máy, ô màu, ống kính và trong máy ảnh
   LAU=300; may to iPhone-17-Pro; shot nhan_may ${E}_TAB=0 ${E}_CAM=dem; shot nhan_film ${E}_TAB=1 ${E}_CAM=dem; shot nhan_xoa ${E}_TAB=4; shot nhan_chup ${E}_SHOOT=1 ${E}_LONG=0 ;;
 nho)
-  may nho iPhone-SE-3rd-generation && for NN in vi en; do for i in 0 1 2 4 5 7 8 9; do shot nho_$NN$i ${E}_TAB=$i; done; shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8; done
-  NN=vi; may bang iPad-Air-11-inch-M3 && for i in 1 4; do shot ipad$i ${E}_TAB=$i; done ;;
+  # ảnh thật chứ không phải ảnh mẫu: ảnh mẫu ẩn các nút và dấu nổi trên ảnh. Ảnh ngang thì khung ảnh thấp, nút dễ che nhất.
+  LAU=300; may nho iPhone-SE-3rd-generation || exit 1
+  for f in /tmp/anh/{dem,pho,caphe,neon,treem}*.jpg; do set -- $(sips -g pixelWidth -g pixelHeight "$f" 2>/dev/null | awk '/pixel/ {print $2}'); [ "${1:-0}" -gt $((${2:-1} * 5 / 4)) ] && { NGANG=$(basename "$f" .jpg); break; }; done; echo "ảnh ngang: $NGANG"
+  for NN in vi en; do
+    for i in 0 1 2 4 5 7 8 9; do shot nho_$NN$i ${E}_TAB=$i ${E}_PHOTO=/tmp/anh/danglong1.jpg ${E}_DAQUEN=1; done
+    for i in 1 4; do shot ngang_$NN$i ${E}_TAB=$i ${E}_PHOTO=/tmp/anh/$NGANG.jpg ${E}_DAQUEN=1; done
+    shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8
+  done ;;
 cat)
   # cắt tự do: khung đang kéo, sau khi cắt, cắt trên ảnh nghiêng, cắt khi khóa tỉ lệ
   may to iPhone-17-Pro; for i in 1 2 3 4; do shot cat$i ${E}_TAB=8 ${E}_CROP=$i; done ;;
