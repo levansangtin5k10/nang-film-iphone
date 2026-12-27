@@ -24,7 +24,7 @@ struct Scene {
         let out = max(has("outdoor"), has("sky", "blue_sky", "ocean", "water_body", "beach", "sand", "land", "rice_field", "cityscape", "mountain", "hill"))
         if out < 0.5 || has("animal", "mammal", "bird", "food", "tableware") > 0.3 { return false }
         if hasPerson || !faces.isEmpty { return mask.reduce(0, +) < 0.025 * Float(max(1, mask.count)) && !faces.contains { $0.box.height > 0.06 } }
-        return has("building", "house", "tower", "castle", "bridge", "monument", "cityscape", "storefront", "mountain", "hill", "sky", "blue_sky", "cloudy") > 0.3
+        return has("building", "house", "tower", "castle", "bridge", "monument", "cityscape", "storefront", "mountain", "hill", "sky", "blue_sky", "cloudy", "ocean", "water_body", "beach", "sand", "rice_field", "land") > 0.3
     }
 
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
