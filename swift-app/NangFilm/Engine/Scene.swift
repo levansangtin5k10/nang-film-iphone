@@ -20,7 +20,9 @@ struct Scene {
     /// Nhà cửa, đền tháp, phố, núi nhìn từ xa, không có người hay thú, hoặc người chỉ nhỏ xíu trong cảnh. Ống kính thật ở khoảng cách này nét gần như cả ảnh; làm mờ thì nhà phía sau nhòe đột ngột, trông như cắt dán.
     /// Không hỏi nhãn "structure": máy gọi cả mặt bàn gỗ, cái ghế là structure.
     var wide: Bool {
-        if has("outdoor") < 0.5 || has("animal", "mammal", "bird", "food", "tableware") > 0.3 { return false }
+        // máy không phải lúc nào cũng gắn nhãn outdoor cho bãi biển, đồng lúa: trời, nước, cát, núi rõ thì cũng là ngoài trời
+        let out = max(has("outdoor"), has("sky", "blue_sky", "ocean", "water_body", "beach", "sand", "land", "rice_field", "cityscape", "mountain", "hill"))
+        if out < 0.5 || has("animal", "mammal", "bird", "food", "tableware") > 0.3 { return false }
         if hasPerson || !faces.isEmpty { return mask.reduce(0, +) < 0.025 * Float(max(1, mask.count)) && !faces.contains { $0.box.height > 0.06 } }
         return has("building", "house", "tower", "castle", "bridge", "monument", "cityscape", "storefront", "mountain", "hill", "sky", "blue_sky", "cloudy") > 0.3
     }
