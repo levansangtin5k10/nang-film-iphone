@@ -438,13 +438,14 @@ enum Auto {
         // chân dung gần: hạt mịn hơn, để da không lấm tấm. Đêm và đen trắng: hạt to, như film độ nhạy cao
         p.grain = close ? 0.15 : mono ? 0.32 : m == .night ? 0.24 : 0.18; p.gz = m == .night || mono ? 0.2 : 0.1       // bản quét film thật: hạt mịn, đốm to ít hơn
         // Ảnh quét từ phim gần như không có chỗ nào xám hẳn: màu đầy hơn, vùng tối và giữa ngả lục nhẹ. Mỗi cuộn, mỗi máy quét lệch một kiểu.
-        // Có mặt người thì chỉ lệch ít để da không ngả xanh; hoàng hôn và ánh nến đã rực sẵn thì thêm rất ít.
-        if !mono {
-            let g: Float = p.smooth > 0 ? 0.35 : m == .golden ? 0.2 : 1, k = p.lk % 3
-            p.sat += (p.smooth > 0 ? 0.36 : m == .golden ? 0.1 : 0.6); p.tint -= [0.6, 0.35, 0.5][k] * g; p.warm += [0.12, p.smooth > 0 ? 0 : -0.12, 0][k] * g
+        // Hoàng hôn và ánh nến đã rực sẵn thì thêm rất ít. Có mặt người thì đi đường riêng: film chân dung, da hồng, không phủ vàng.
+        let face = p.smooth > 0 && !mono, roll = p.lk % 3
+        if face { p.look = "mem160"; p.amt = 1; p.sat += 0.5; p.warm += [0.04, 0, 0][roll]; p.hi += 0.1; p.wh = 0.3 } else if !mono {
+            let g: Float = m == .golden ? 0.2 : 1
+            p.sat += (m == .golden ? 0.1 : 0.6); p.tint -= [0.6, 0.35, 0.5][roll] * g; p.warm += [0.12, -0.12, 0][roll] * g
         }
         // ảnh quét từ phim dịu hơn ảnh điện thoại: bỏ phần làm nổi từng mảng
-        p.con = p.con * 0.3 + 0.1; p.depth = min(p.depth, 0.05); p.bk = max(p.bk, 0.1)
+        p.con = p.con * 0.3 + (face ? 0.3 : 0.1); p.depth = min(p.depth, 0.05); p.bk = max(p.bk, 0.1)
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
         p.ana = 0.6; p.mem = 0.9; p.shp = 0; p.fringe = mono ? 0 : 0.12
         p.vig = m == .night ? 0.22 : close ? 0.24 : 0.28       // ảnh đêm vốn đã tối ở góc
@@ -453,7 +454,26 @@ enum Auto {
         p.lks = mono || p.lk % 4 != 0 ? 0 : m == .night ? 0.12 : m == .golden ? 0.22 : close ? 0.26 : 0.38
         p.dust = mono ? 0.12 : 0.04
         p.date = !mono && src.dated; p.ds = 0; p.day = -1       // ngày chụp thật của ảnh, in cam ở góc; ảnh không ghi ngày thì thôi, in ngày hôm nay là lộ
+        if face && m != .golden && m != .night { scan(&p, src, rd, roll) }
         if p.frame == 0 { p.frame = 5 }
+    }
+
+    /// Cân màu như máy quét phim: phần gần xám ở vùng giữa chỉ còn ấm rất nhẹ. Đo trên 20 chân dung film: vàng chỉ dư khoảng 1 tới 3 phần trăm, ảnh điện thoại dư gấp mấy lần.
+    private static func scan(_ p: inout Params, _ src: Source, _ rd: Renderer, _ roll: Int) {
+        let w0 = p.warm, t0 = p.tint, goal: Double = [0.012, 0.02, 0.03][roll]
+        for _ in 0..<3 {
+            var q = p; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.bo = 0; q.lks = 0; q.dust = 0
+            guard let t = rd.still(src, q, maxSide: 300, flat: true) else { return }
+            let f = t.floats(); var near: [(c: Double, yellow: Double, green: Double)] = [], n = 0
+            for i in stride(from: 0, to: f.w * f.h * 4, by: 8) {
+                let r = Double(f.px[i]), g = Double(f.px[i + 1]), b = Double(f.px[i + 2]), y = 0.2126 * r + 0.7152 * g + 0.0722 * b, c = max(r, g, b) - min(r, g, b); n += 1
+                if y > 0.22 && y < 0.8 && c < 0.3 { near.append((c, (r + g) / 2 - b, g - (r + b) / 2)) }
+            }
+            if near.count < max(50, n * 3 / 100) { return }
+            near.sort { $0.c < $1.c }; let few = near.prefix(near.count * 2 / 5), k = Double(few.count)
+            let yellow = few.reduce(0) { $0 + $1.yellow } / k, green = few.reduce(0) { $0 + $1.green } / k
+            p.warm = max(w0 - 0.7, min(w0 + 0.12, p.warm - Float(yellow - goal) * 3.5)); p.tint = max(t0 - 0.4, min(t0 + 0.4, p.tint + Float(green + 0.012) * 6))
+        }
     }
 
     /// Máy ảnh hợp với ảnh này.
