@@ -148,9 +148,9 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float2 dd = (p - .5) * u.fr * .009 * min(1., dot(p - .5, p - .5) * 4.);
         o.r = t.sample(lin, p + dd).r; o.b = t.sample(lin, p - dd).b;
     }
-    // ống kính cũ: chi tiết nhỏ nhất mềm đi, ra góc mềm hơn chút. Làm trên ảnh gốc, trước màu và hạt, nên hạt vẫn rõ mà cảnh không gắt như máy số
+    // ống kính cũ: chi tiết nhỏ nhất mềm đi, ra góc gần như nhau (đo 94 ảnh film: góc không mềm hơn giữa). Làm trên ảnh gốc, trước màu và hạt, nên hạt vẫn rõ mà cảnh không gắt như máy số
     if (u.mem > 0.) {
-        float2 e = (p0 - .5) * z / length(z) * 2.; float far = 1. + .7 * dot(e, e); float3 s = o * 1.6; float w = 1.6;
+        float2 e = (p0 - .5) * z / length(z) * 2.; float far = 1. + .1 * dot(e, e); float3 s = o * 1.6; float w = 1.6;
         for (int i = 0; i < 8; i++) { float f = float(i) * .7854, g = i % 2 ? .55 : 1.; s += t.sample(lin, p + float2(cos(f), sin(f)) * mn * (i % 2 ? .0023 : .0014) * far / z).rgb * g; w += g; }
         o = mix(o, s / w, min(1., u.mem));
     }
