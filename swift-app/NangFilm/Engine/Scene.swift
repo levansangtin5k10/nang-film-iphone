@@ -436,9 +436,15 @@ enum Auto {
         let s = src.scene, m = mood(s), mono = p.look == "bac", close = (s.faces.map { Double($0.box.height) }.max() ?? 0) > 0.12
         p.lk += 1
         // chân dung gần: hạt mịn hơn, để da không lấm tấm. Đêm và đen trắng: hạt to, như film độ nhạy cao
-        p.grain = close ? 0.2 : mono ? 0.36 : m == .night ? 0.3 : 0.24; p.gz = m == .night || mono ? 0.2 : 0.1       // bản quét film thật: hạt mịn, đốm to ít hơn
-        // ảnh quét từ phim dịu hơn ảnh điện thoại: bớt tương phản, bỏ phần làm nổi từng mảng
-        p.con *= 0.3; p.depth = min(p.depth, 0.05); p.bk = max(p.bk, 0.1)
+        p.grain = close ? 0.15 : mono ? 0.32 : m == .night ? 0.24 : 0.18; p.gz = m == .night || mono ? 0.2 : 0.1       // bản quét film thật: hạt mịn, đốm to ít hơn
+        // Ảnh quét từ phim gần như không có chỗ nào xám hẳn: màu đầy hơn, vùng tối và giữa ngả lục nhẹ. Mỗi cuộn, mỗi máy quét lệch một kiểu.
+        // Có mặt người thì chỉ lệch ít để da không ngả xanh; hoàng hôn và ánh nến đã rực sẵn thì thêm rất ít.
+        if !mono {
+            let g: Float = p.smooth > 0 ? 0.35 : m == .golden ? 0.2 : 1, k = p.lk % 3
+            p.sat += (p.smooth > 0 ? 0.36 : m == .golden ? 0.1 : 0.6); p.tint -= [0.6, 0.35, 0.5][k] * g; p.warm += [0.12, p.smooth > 0 ? 0 : -0.12, 0][k] * g
+        }
+        // ảnh quét từ phim dịu hơn ảnh điện thoại: bỏ phần làm nổi từng mảng
+        p.con = p.con * 0.3 + 0.1; p.depth = min(p.depth, 0.05); p.bk = max(p.bk, 0.1)
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
         p.ana = 0.6; p.mem = 0.9; p.shp = 0; p.fringe = mono ? 0 : 0.12
         p.vig = m == .night ? 0.22 : close ? 0.24 : 0.28       // ảnh đêm vốn đã tối ở góc
@@ -446,7 +452,7 @@ enum Auto {
         // vệt lọt sáng chỉ thỉnh thoảng có, khoảng bốn tấm một lần, như cuộn phim thật. Đen trắng thì không, đêm và hoàng hôn thì nhẹ
         p.lks = mono || p.lk % 4 != 0 ? 0 : m == .night ? 0.12 : m == .golden ? 0.22 : close ? 0.26 : 0.38
         p.dust = mono ? 0.12 : 0.04
-        p.date = !mono; p.ds = 0; p.day = -1       // ngày chụp thật của ảnh, in cam ở góc
+        p.date = !mono && src.dated; p.ds = 0; p.day = -1       // ngày chụp thật của ảnh, in cam ở góc; ảnh không ghi ngày thì thôi, in ngày hôm nay là lộ
         if p.frame == 0 { p.frame = 5 }
     }
 
