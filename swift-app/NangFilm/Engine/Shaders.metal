@@ -101,7 +101,7 @@ struct ColorU {
     float rr, rcx, rcy, rex, rwm, rsat, rinv, headroom;
     float hasMask, hasFace, flash, leakN, hasDust, hasProt, seed, outScale;
     float lk[24];                                         // 3 vệt sáng: cx, cy, r, a, màu rgb, trống
-    float hx, hy, hw, hh, cool, lop, near0, haze;         // chỗ của lớp xóa mụn trên ảnh gốc; cool: gỡ ám tím của màu Lam Chiều
+    float hx, hy, hw, hh, cool, lop, near0, haze, mem, x1, x2, x3;         // chỗ của lớp xóa mụn trên ảnh gốc; cool: gỡ ám tím của màu Lam Chiều
 };
 
 static float skin(float3 q) {
@@ -147,6 +147,12 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     if (u.fr > 0.) {
         float2 dd = (p - .5) * u.fr * .009 * min(1., dot(p - .5, p - .5) * 4.);
         o.r = t.sample(lin, p + dd).r; o.b = t.sample(lin, p - dd).b;
+    }
+    // ống kính cũ: chi tiết nhỏ nhất mềm đi, ra góc mềm hơn chút. Làm trên ảnh gốc, trước màu và hạt, nên hạt vẫn rõ mà cảnh không gắt như máy số
+    if (u.mem > 0.) {
+        float2 e = (p0 - .5) * z / length(z) * 2.; float far = 1. + .7 * dot(e, e); float3 s = o * 1.6; float w = 1.6;
+        for (int i = 0; i < 8; i++) { float f = float(i) * .7854, g = i % 2 ? .55 : 1.; s += t.sample(lin, p + float2(cos(f), sin(f)) * mn * (i % 2 ? .0023 : .0014) * far / z).rgb * g; w += g; }
+        o = mix(o, s / w, min(1., u.mem));
     }
     // giảm nhiễu: độ sáng nhẹ tay, nhiễu màu mạnh tay ở vùng tối
     if (u.nr > 0.) {

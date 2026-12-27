@@ -376,7 +376,7 @@ enum Auto {
     /// Một chạm chỉnh cả ảnh: sáng, màu, da, film, hạt và quầng sáng. Khung, ngày, cắt cúp và xóa phông được giữ nguyên.
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
         let s = src.scene, m = mood(s), L = choices(s, m), r = L[turn % L.count]
-        light(&p, s); p.warm = p.aw
+        light(&p, s); p.warm = p.aw; p.mem = 0
         // vùng tối kéo sáng trưng và vùng sáng ép xám là dấu vết rõ nhất của ảnh điện thoại: film để tối ra tối, trắng ra trắng
         p.sh *= 0.65; p.hi *= 0.4
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
@@ -436,11 +436,11 @@ enum Auto {
         let s = src.scene, m = mood(s), mono = p.look == "bac", close = (s.faces.map { Double($0.box.height) }.max() ?? 0) > 0.12
         p.lk += 1
         // chân dung gần: hạt mịn hơn, để da không lấm tấm. Đêm và đen trắng: hạt to, như film độ nhạy cao
-        p.grain = close ? 0.2 : mono ? 0.36 : m == .night ? 0.3 : 0.24; p.gz = close ? 0.4 : 0.5
+        p.grain = close ? 0.2 : mono ? 0.36 : m == .night ? 0.3 : 0.24; p.gz = m == .night || mono ? 0.2 : 0.1       // bản quét film thật: hạt mịn, đốm to ít hơn
         // ảnh quét từ phim dịu hơn ảnh điện thoại: bớt tương phản, bỏ phần làm nổi từng mảng
         p.con *= 0.3; p.depth = min(p.depth, 0.05); p.bk = max(p.bk, 0.1)
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
-        p.ana = 0.6; p.shp = min(p.shp, 0.05); p.fringe = mono ? 0 : 0.12
+        p.ana = 0.6; p.mem = 0.9; p.shp = 0; p.fringe = mono ? 0 : 0.12
         p.vig = m == .night ? 0.22 : close ? 0.24 : 0.28       // ảnh đêm vốn đã tối ở góc
         p.hal = mono ? 0 : m == .night ? 0.45 : max(0.2, p.hal); p.bm = max(p.bm, 0.16)
         // vệt lọt sáng chỉ thỉnh thoảng có, khoảng bốn tấm một lần, như cuộn phim thật. Đen trắng thì không, đêm và hoàng hôn thì nhẹ

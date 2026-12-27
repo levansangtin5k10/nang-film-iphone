@@ -17,7 +17,7 @@ LW=np.array([.2126,.7152,.0722],np.float32)
 looks={x['id']:x for x in json.load(open(R+'Resources/looks.json'))}
 cams={x['id']:x for x in json.load(open(R+'Resources/cams.json'))}
 ID=[0,.25,.5,.75,1]
-DEF=dict(cam='nang',look='amban',amt=.85,neg=.45,ana=.45,exp=0,con=0,hi=0,sh=0,wh=0,bk=0,warm=0,tint=0,sat=0,dh=0,nr=0,pop=0,aw=0,smooth=0,bright=0,rosy=0,even=0,heal=0,deep=0,shp=.1,depth=.5,grain=.18,vig=.24,hal=.1,push=0,bm=0,fd=0,gz=.25,leak=0,dust=.2,fringe=0,flash=0,lks=.25,fe=0,pr=0,rx=.5,ry=.45,rr=0,rex=0,rwm=0,rsat=0,rinv=False,qs=[0]*8,qk=[0]*8,ql=[0]*8,sk=0,cvs=dict(m=ID,r=ID,g=ID,b=ID),sc=.6,sa=0,hc=.1,ha2=0,pw=0,fcg=[])
+DEF=dict(cam='nang',look='amban',amt=.85,neg=.45,ana=.45,exp=0,con=0,hi=0,sh=0,wh=0,bk=0,warm=0,tint=0,sat=0,dh=0,nr=0,pop=0,aw=0,smooth=0,bright=0,rosy=0,even=0,heal=0,deep=0,shp=.1,depth=.5,grain=.18,vig=.24,hal=.1,push=0,bm=0,fd=0,gz=.25,leak=0,dust=.2,fringe=0,flash=0,lks=.25,fe=0,pr=0,rx=.5,ry=.45,rr=0,rex=0,rwm=0,rsat=0,rinv=False,qs=[0]*8,qk=[0]*8,ql=[0]*8,sk=0,cvs=dict(m=ID,r=ID,g=ID,b=ID),sc=.6,sa=0,hc=.1,ha2=0,pw=0,fcg=[],mem=0)
 HU=np.array([0,30,60,120,170,215,250,310,360],np.float32)
 lum=lambda c:c@LW
 cl=lambda x:np.clip(x,0,1)
@@ -102,7 +102,7 @@ def use(p,id,look=None):
     k=look or looks[id];p=dict(p,look=id,grain=k['gr'],vig=k['v'],hal=k['ha'],depth=k['dp']);return p
 def render(path,p,side=900,look=None,mask=None,save=None):
     p={**DEF,**p};k=look or looks[p['look']];a,g,g1,g2,icc=base(path,side);H,W=a.shape[:2]
-    U=['zx','zy','a','b','c','d','tx','ty','amt','smooth','bright','rosy','even','exp','con','hi','sh','wh','bk','warm','tint','sat','dh','nr','grain','gz','vig','hal','leak','depth','pop','shp','skp','ana','heal','fringe','fe','pr','fd','bm','rr','rx','ry','rex','rwm','rsat','rinv','headroom','hasMask','hasFace','flash','leakN','hasDust','hasProt','seed','outScale']+['']*24+['hx','hy','hw','hh','cool','','','']
+    U=['zx','zy','a','b','c','d','tx','ty','amt','smooth','bright','rosy','even','exp','con','hi','sh','wh','bk','warm','tint','sat','dh','nr','grain','gz','vig','hal','leak','depth','pop','shp','skp','ana','heal','fringe','fe','pr','fd','bm','rr','rx','ry','rex','rwm','rsat','rinv','headroom','hasMask','hasFace','flash','leakN','hasDust','hasProt','seed','outScale']+['']*24+['hx','hy','hw','hh','cool','','','','mem','','','']
     v=dict(p);v.update({'zx':W,'zy':H,'a':1,'d':1,'b':0,'c':0,'tx':0,'ty':0,'skp':k['skp'],'headroom':1,'heal':0,'hasMask':0,'hasFace':0,'leakN':0,'hasDust':0,'hasProt':0,'seed':0,'outScale':.6,'':0,'hx':0,'hy':0,'hw':1,'hh':1})
     if k['id']=='goc': v['amt']=0
     v['cool']=.85*min(1,p['amt']*1.2) if k['id']=='lamchieu' else 0

@@ -24,6 +24,7 @@ struct Params: Codable, Equatable {
     // xóa phông: độ mờ, đốm sáng, vật được chọn, điểm nét theo ảnh gốc (-1 = theo chủ thể)
     var bo: Float = 0, boh: Float = 0.5, bs: [Int] = [], bx: Float = -1, by: Float = -1
     var bl = 0                   // ống kính, xem Lens
+    var mem: Float = 0           // ống kính cũ: chi tiết nhỏ mềm đi, do nút Đậm chất film đặt
     var lop: Float = 0           // tách lớp gần, giữa, xa bằng sáng tối và màu
     // cắt
     var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
@@ -141,7 +142,7 @@ extension Params {
     mutating func use(camera c: Camera, reroll: Bool = false) {
         let d = Params(), s = c.s
         if reroll { lk += 1 }
-        cam = c.id; look = s.look
+        cam = c.id; look = s.look; mem = 0
         amt = s.amt ?? amt; grain = s.grain ?? grain; vig = s.vig ?? vig; hal = s.hal ?? hal; ana = s.ana ?? ana
         dust = s.dust ?? dust; fringe = s.fringe ?? fringe; flash = s.flash ?? flash; lks = s.lks ?? lks
         shp = max(s.shp ?? d.shp, 0.13); neg = s.neg ?? 0; even = s.even ?? 0; gz = s.gz ?? 0.25

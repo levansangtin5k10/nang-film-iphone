@@ -206,7 +206,7 @@ final class Editor {
     nonisolated private static func dress(_ q: inout Params, _ s: Params) {
         q.cam = s.cam; q.look = s.look; q.amt = s.amt; q.neg = s.neg; q.ana = s.ana; q.deep = s.deep; q.shp = s.shp; q.depth = s.depth; q.grain = s.grain; q.vig = s.vig; q.hal = s.hal
         q.push = s.push; q.bm = s.bm; q.fd = s.fd; q.gz = s.gz; q.leak = s.leak; q.dust = s.dust; q.fringe = s.fringe; q.flash = s.flash; q.lks = s.lks; q.fe = s.fe; q.pr = s.pr
-        q.date = s.date; q.ds = s.ds; q.frame = s.frame; q.qs = s.qs; q.qk = s.qk; q.ql = s.ql; q.cvs = s.cvs; q.sc = s.sc; q.sa = s.sa; q.hc = s.hc; q.ha2 = s.ha2; q.pw = s.pw
+        q.date = s.date; q.ds = s.ds; q.frame = s.frame; q.qs = s.qs; q.qk = s.qk; q.ql = s.ql; q.cvs = s.cvs; q.sc = s.sc; q.sa = s.sa; q.hc = s.hc; q.ha2 = s.ha2; q.pw = s.pw; q.mem = s.mem
         q.smooth = s.smooth; q.bright = s.bright; q.rosy = s.rosy; q.even = s.even; q.heal = s.heal; q.bo = s.bo; q.boh = s.boh; q.bl = s.bl
     }
     /// Lấy màu, hạt, hiệu ứng, khung và độ xóa phông của ảnh trước. Phần cân sáng và cắt cúp vẫn theo ảnh này.
