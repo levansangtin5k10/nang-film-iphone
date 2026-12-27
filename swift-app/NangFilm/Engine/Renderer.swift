@@ -354,7 +354,7 @@ final class Renderer {
         }
         // chỗ có người: bớt vệt sáng và bụi trên mặt
         var pm: Protect?
-        if sc.hasPerson && (p.lks > 0 || p.dust > 0) && !plainFX {
+        if (sc.hasPerson || !sc.faces.isEmpty) && (p.lks > 0 || p.dust > 0) && !plainFX {
             if let q = prot, q.geo == g, q.src == id { pm = q.map } else if let q = Protect.make(sc, g, gpu) { prot = (g, id, q); pm = q }
             u.hasProt = pm == nil ? 0 : 1
         }

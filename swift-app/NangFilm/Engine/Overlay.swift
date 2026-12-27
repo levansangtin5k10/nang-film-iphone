@@ -55,18 +55,19 @@ enum Overlay {
         guard let bm = Bitmap(Int(W), Int(H)) else { return nil }
         let c = bm.c, m = min(W, H), o = Double(p.dust), r = Renderer.rng(p.lk * 97 + 3)
         for _ in 0..<Int((o * 90).rounded()) {
-            let px = r() * W, py = r() * H, s = m * (0.0008 + pow(r(), 3) * 0.004), w = r() < 0.35, skip = r() < (pm?.at(px / W, py / H) ?? 0) * 0.92
+            let px = r() * W, py = r() * H, s = m * (0.0005 + pow(r(), 4) * 0.0013), skip = (pm?.at(px / W, py / H) ?? 0) > 0.25      // bụi trên mặt nhìn như nốt ruồi
             if skip { _ = r(); continue }
-            c.setFillColor(w ? rgb(255, 250, 240, 0.25 + r() * 0.45) : rgb(15, 10, 8, 0.3 + r() * 0.5))
-            let rx = s * (1 + r() * 1.5); c.saveGState(); c.translateBy(x: px, y: py); c.rotate(by: r() * 3.14)
+            // bụi nằm trên âm bản chắn đèn máy quét, nên trên ảnh nó là chấm trắng li ti, không bao giờ là đốm đen
+            c.setFillColor(rgb(255, 252, 246, 0.3 + r() * 0.5))
+            let rx = s * (1 + r() * 0.9); c.saveGState(); c.translateBy(x: px, y: py); c.rotate(by: r() * 3.14)
             c.fillEllipse(in: CGRect(x: -rx, y: -s, width: rx * 2, height: s * 2)); c.restoreGState()
         }
         c.setLineCap(.round)
         for _ in 0..<Int((o * 6).rounded()) {
-            let px = r() * W, py = r() * H, l = m * (0.02 + r() * 0.06), a = r() * 6.283
-            if r() < (pm?.at(px / W, py / H) ?? 0) * 0.95 { for _ in 0..<6 { _ = r() }; continue }
-            c.setStrokeColor(r() < 0.5 ? rgb(255, 250, 240, 0.25 + r() * 0.3) : rgb(15, 10, 8, 0.3 + r() * 0.35))
-            c.setLineWidth(m * (0.0006 + r() * 0.0009)); c.move(to: CGPoint(x: px, y: py))
+            let px = r() * W, py = r() * H, l = m * (0.012 + r() * 0.035), a = r() * 6.283
+            if (pm?.at(px / W, py / H) ?? 0) > 0.25 { for _ in 0..<6 { _ = r() }; continue }
+            c.setStrokeColor(rgb(255, 252, 246, 0.25 + r() * 0.35))
+            c.setLineWidth(m * (0.0005 + r() * 0.0005)); c.move(to: CGPoint(x: px, y: py))
             c.addCurve(to: CGPoint(x: px + cos(a + 0.3) * l, y: py + sin(a + 0.3) * l),
                        control1: CGPoint(x: px + cos(a) * l * 0.4 + r() * l * 0.3, y: py + sin(a) * l * 0.4),
                        control2: CGPoint(x: px + cos(a + 0.6) * l * 0.7, y: py + sin(a + 0.6) * l * 0.7))
