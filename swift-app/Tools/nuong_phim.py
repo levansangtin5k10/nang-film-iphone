@@ -67,7 +67,7 @@ def giu(o,K):
     L=L-wv*.8*np.maximum(L-Li-1,0)-wd*.4*np.maximum(L-Li-4,0)      # chỗ rực mà sáng quá thì hết chỗ cho màu
     h=h+wv*.92*dg(hi+1,h);C=C+wv*np.maximum(.9*Ci*np.clip((111-L)/30,.4,1)-C,0)
     # trời xanh nhạt và hoa hồng, đỏ không được bạc thành xám
-    wb=dd(258,34)*G(Ci,9,22)*G(Li,38,55);h=h+wb*.85*dg(np.clip(hi-6,225,262),h)*(1-.6*G(C,22,42));C=C+wb*np.maximum((.62 if K<8000 else .5)*Ci*np.clip((104-L)/26,.15,1)-C,0)
+    wb=dd(258,34)*G(Ci,9,22)*G(Li,38,55);h=h+wb*.85*dg(np.clip(hi-6,225,262),h)*(1-.6*G(C,22,42));C=C+wb*np.maximum(.48*Ci*np.clip((104-L)/26,.15,1)-C,0)
     C=C+wd*np.maximum(.86*Ci*np.clip((104-L)/30,.4,1)-C,0)
     h=h+wd*.8*np.minimum(dg(hi+4,h),0);h=h+wl*(.85*np.maximum(dg(126,h),0)+.7*np.minimum(dg(140,h),0))*(C>4)
     C=C+wl*np.maximum(np.minimum((.8 if K>5000 else .62)*Ci,24 if K>5000 else 17)*np.clip((104-L)/40,.2,1)-C,0)   # lá trên film thật: độ rực giữa 22, góc 126 đến 148
@@ -107,7 +107,7 @@ def mot(k):
     y=np.clip((o@LW)[...,None]/wy,0,1);ch=(o.max(-1)-o.min(-1))[...,None];pl=1-np.clip(ch/.3,0,1)
     # vùng sáng của giấy in rạp và giấy ảnh hơi ngả vàng: máy scan cân lại, nên gỡ sắc ám của trục xám ở nửa sáng
     tx=o.reshape(n,n,n,3)[range(n),range(n),range(n)];ly=tx@LW;cx=tx-ly[:,None];y0=o@LW;cs=np.stack([np.interp(y0,ly,cx[:,i]) for i in range(3)],-1);z=np.clip((y-.5)/.35,0,1);z=z*z*(3-2*z)
-    o=o-cs*z*pl*(.6 if k=='vang200' else 1.05 if k=='nauam' else .35 if K>=8000 and k!='nauam' else .8);w=o[-1,0];wy=w@LW
+    o=o-cs*z*pl*(1.05 if k=='vang200' else 1.05 if k=='nauam' else .35 if K>=8000 and k!='nauam' else .8);w=o[-1,0];wy=w@LW
     o=o-(w-wy)*.95*y**2.2*pl;o=o*(1+(wh/wy-1)*y**1.5);o=np.maximum(o,0)
     o=net(giu(np.clip(o,0,1),K),k);o=o+(bk*(1-np.clip(o,0,1))**6 if bk else 0);return np.clip(o,0,1).reshape(n,n,n,3).astype(np.float32)
 if __name__=='__main__':

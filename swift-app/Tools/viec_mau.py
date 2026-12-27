@@ -10,6 +10,9 @@ for f in sorted(os.listdir(a)):
     n, e = os.path.splitext(f)
     if e.lower() not in ('.jpg', '.dng', '.nef', '.cr2', '.arw', '.heic'): continue
     p = f'{a}/{f}'
+    if os.environ.get('BO') == 'anh_mu':      # đoán mù: chỉ nút Đậm chất film, bỏ ngày và viền, cùng cỡ với ảnh quét
+        J.append({'in': p, 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'scene': True, 'side': 1024, 'p': goc})
+        J.append({'in': p, 'out': f'{o}/{n}_dc0.png', 'scene': True, 'film': 0, 'side': 1024, 'p': {'date': False, 'frame': 0}}); continue
     J.append({'in': p, 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'scene': True, 'side': 900, 'p': goc, 'nhin': f'{o}/{n}_nguoi.png'})
     for i in range(2): J.append({'in': p, 'out': f'{o}/{n}_dc{i}.png', 'scene': True, 'film': i, 'side': 900})      # nút Đậm chất film
     for i in range(5): J.append({'in': p, 'out': f'{o}/{n}_td{i}.png', 'scene': True, 'beauty': i, 'side': 900, 'p': {'date': False}})
