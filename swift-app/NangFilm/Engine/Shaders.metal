@@ -306,7 +306,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float oy = dot(o, L), oc = max(o.r, max(o.g, o.b)) - min(o.r, min(o.g, o.b)), yq = dot(q, L);
         float hw = clamp((pg - .2) / .8, 0., 1.) * (1. - smoothstep(.3, .5, oy)) * (1. - smoothstep(.1, .2, oc)) * (1. - smoothstep(.35, .6, yq)) * (1. - skin(o));
         float lam = q.b - (q.r + q.g) * .5 + .012;      // để lại chút mát rất nhẹ như film chân dung
-        if (hw > .01 && lam > 0.) { q += float3(.55, .15, -.75) * lam * hw * u.x1; q += yq - dot(q, L); q = clamp(q, 0., 1.); }
+        if (hw > .01 && lam > 0.) { q += float3(.62, .08, -.75) * lam * hw * u.x1; q += yq - dot(q, L); q = clamp(q, 0., 1.); }
     }
     {   // vàng sáng nằm sát trần: hạ sáng một chút để còn chỗ cho màu, không thì bước nén dưới đây làm hoa vàng nhạt thành kem
         float mx = max(q.r, max(q.g, q.b)), gd = smoothstep(.25, .5, (mx - q.b) / max(mx, 1e-3)) * smoothstep(0., .1, min(q.r, q.g) - q.b) * smoothstep(.6, .85, q.g / max(q.r, 1e-3)) * step(.001, amt);
