@@ -3,6 +3,9 @@
 #   gui.sh <tên> <thư mục hoặc file>
 set -e
 [ -e "$2" ] || exit 0
+# nhánh khác swift-native gửi vào bản nháp riêng, không đè kết quả của nhau
+N=$1; [ "${GITHUB_REF_NAME:-swift-native}" = swift-native ] || N="$1-$GITHUB_REF_NAME"
+set -- "$N" "$2"
 F=/tmp/$1-$GITHUB_RUN_NUMBER.zip; rm -f "$F"; (cd "$(dirname "$2")" && zip -qr "$F" "$(basename "$2")")
 R=repos/$GITHUB_REPOSITORY
 # mạng của máy dựng đôi lúc đứt: thử lại vài lần

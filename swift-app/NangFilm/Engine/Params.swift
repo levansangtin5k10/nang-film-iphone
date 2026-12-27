@@ -25,6 +25,7 @@ struct Params: Codable, Equatable {
     var bo: Float = 0, boh: Float = 0.5, bs: [Int] = [], bx: Float = -1, by: Float = -1
     var bl = 0                   // ống kính, xem Lens
     var mem: Float = 0           // ống kính cũ: chi tiết nhỏ mềm đi, do nút Đậm chất film đặt
+    var toc: Float = 0           // gỡ ánh lam trên tóc đen, do nút Đậm chất film đặt khi có mặt người
     var lop: Float = 0           // tách lớp gần, giữa, xa bằng sáng tối và màu
     // cắt
     var turn = 0, flip = false, ratio = 0, ang: Float = 0, cz: Float = 1, cx: Float = 0, cy: Float = 0
