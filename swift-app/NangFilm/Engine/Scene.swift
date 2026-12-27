@@ -457,7 +457,11 @@ enum Auto {
         let deep = !mono && deepSkin(s, under: 43), face = p.smooth > 0 && !mono && !deep, roll = p.lk % 5
         if face { p.look = "mem160"; p.amt = 1; p.sat += 0.36; p.hi += 0.1; p.wh = 0.15 } else if !mono {
             if deep { p.look = "vang200"; p.amt = 1 }
-            else if turn == 0 && (p.look == "hanoi" || p.look == "vang200") { p.look = p.lk % 2 == 0 ? "vang200" : "xanh400"; p.amt = p.lk % 2 == 0 ? 1 : 0.9 }      // đoán mù: màu Hà Nội lần nào cũng lộ; nửa vàng nắng, nửa lục mát thì khó đoán hơn cả
+            else if turn == 0 && (p.look == "hanoi" || p.look == "vang200") {
+                // đoán mù vòng 9 và 10: Mềm 160 lừa được 4/7, Vàng 200 vừa, Xanh 400 chỉ 2/20. Cảnh chủ yếu dùng Mềm 160 và Vàng 200, Xanh 400 thỉnh thoảng
+                let pick = ["mem160", "vang200", "mem160", "vang200", "xanh400"][p.lk % 5]
+                p.look = pick; p.amt = pick == "xanh400" ? 0.85 : pick == "mem160" ? 0.95 : 1
+            }
             let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
             p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.52); p.tint -= [0.85, 0.35, -0.2, 0.65, 0.2][roll] * g; p.warm += (deep ? 0 : [-0.05, -0.33, -0.18, -0.4, 0.05][roll]) * g
         }
@@ -475,6 +479,13 @@ enum Auto {
         if !mono { p.qs[0] -= 0.12; p.qs[1] -= person ? 0 : 0.12 }       // đỏ và cam trên film dịu hơn
         if p.look == "xanh400" { p.con -= 0.12 }       // màu này vốn gắt hơn
         if face && p.cvs.b == Params.Curves.id { p.cvs.b = [0, 0.232, 0.495, 0.75, 1] }       // tóc đen phản trời: bớt lam ở vùng tối, da giữ nguyên
+        // Đo 140 ảnh quét: vùng tối mỗi tấm ám một kiểu theo máy quét (lục, lam, tím, ấm), đen sâu nông khác nhau; app tấm nào vùng tối cũng xám trung tính, đen như nhau
+        if !mono && !face && p.cvs.r == Params.Curves.id && p.cvs.g == Params.Curves.id && p.cvs.b == Params.Curves.id {
+            let d: [(Float, Float, Float)] = [(-0.004, 0.012, 0), (-0.006, 0, 0.014), (0.01, -0.01, 0.008), (0.012, 0.002, -0.01), (0, 0, 0)]
+            let (dr, dg, db) = d[(p.lk / 2) % 5]
+            p.cvs.r = [0, 0.25 + dr, 0.5 + dr * 0.4, 0.75, 1]; p.cvs.g = [0, 0.25 + dg, 0.5 + dg * 0.4, 0.75, 1]; p.cvs.b = [0, 0.25 + db, 0.5 + db * 0.4, 0.75, 1]
+            if (p.lk / 2) % 5 == 4 { p.bk = -0.12 }      // kiểu này đen sâu hẳn, không ám
+        }
         p.toc = person && !mono ? 1 : 0
         p.vig = m == .night ? 0.1 : 0.14
         p.hal = mono ? 0 : m == .night ? 0.45 : max(0.2, p.hal); p.bm = max(p.bm, 0.16)
