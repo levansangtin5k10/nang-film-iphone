@@ -74,7 +74,7 @@ enum Photo {
     static func open(_ url: URL) throws -> Source {
         let (i, raw) = try image(url, maxSide: previewSide)
         let s = Source(texture: try texture(i, maxSide: previewSide, mips: true, raw: raw), headroom: raw ? 2 : 1)
-        s.url = url; s.isRaw = raw; s.date = date(url)
+        s.url = url; s.isRaw = raw; if let d = date(url) { s.date = d; s.dated = true }
         return s
     }
 
@@ -123,14 +123,14 @@ enum Photo {
         } else { limit = sqrt(mp * 1e6 * 1.33) }
         let (i, raw) = try image(url, maxSide: limit)
         let f = Source(texture: try texture(i, maxSide: limit, mips: false, raw: raw), headroom: s.headroom)
-        f.scene = s.scene; f.maskTexture = s.maskTexture; f.heal = s.heal; f.share(from: s); f.date = s.date; f.url = url; return f
+        f.scene = s.scene; f.maskTexture = s.maskTexture; f.heal = s.heal; f.share(from: s); f.date = s.date; f.dated = s.dated; f.url = url; return f
     }
 
-    static func date(_ url: URL) -> Date {
+    static func date(_ url: URL) -> Date? {
         if let s = CGImageSourceCreateWithURL(url as CFURL, nil), let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any], let e = p[kCGImagePropertyExifDictionary] as? [CFString: Any], let d = e[kCGImagePropertyExifDateTimeOriginal] as? String {
             let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy:MM:dd HH:mm:ss"; if let q = f.date(from: d) { return q }
         }
-        return Date()
+        return nil
     }
 
     static func ciImage(_ t: MTLTexture) -> CIImage? {

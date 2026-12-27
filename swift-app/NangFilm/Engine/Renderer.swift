@@ -10,6 +10,7 @@ final class Source: @unchecked Sendable {
     let headroom: Float               // RAW: phần sáng còn dư trên trắng, ảnh thường = 1
     var size: CGSize { CGSize(width: texture.width, height: texture.height) }
     var date = Date()
+    var dated = false                 // ảnh có ghi ngày chụp
     var url: URL?
     var isRaw = false
     var scene = Scene()
