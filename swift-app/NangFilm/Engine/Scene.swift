@@ -436,18 +436,23 @@ enum Auto {
         let s = src.scene, m = mood(s), mono = p.look == "bac", close = (s.faces.map { Double($0.box.height) }.max() ?? 0) > 0.12
         p.lk += 1
         // chân dung gần: hạt mịn hơn, để da không lấm tấm. Đêm và đen trắng: hạt to, như film độ nhạy cao
-        p.grain = close ? 0.15 : mono ? 0.32 : m == .night ? 0.24 : 0.18; p.gz = m == .night || mono ? 0.2 : 0.1       // bản quét film thật: hạt mịn, đốm to ít hơn
+        p.grain = close ? 0.15 : mono ? 0.32 : m == .night ? 0.24 : 0.18
+        // Mỗi cuộn phim một khác: phim nhạy thấp nét và gần như sạch hạt, phim nhạy cao mềm và hạt to. Tấm nào cũng hạt đều như nhau thì lộ là ảnh dựng.
+        let stock = p.lk / 3 % 4
+        p.grain *= [0.35, 0.6, 1.5, 0.9][stock]; p.mem = [0.1, 0.2, 0.5, 0.35][stock]; p.gz = (m == .night || mono ? 0.1 : 0) + [0, 0.05, 0.3, 0.15][stock]
         // Ảnh quét từ phim gần như không có chỗ nào xám hẳn: màu đầy hơn, vùng tối và giữa ngả lục nhẹ. Mỗi cuộn, mỗi máy quét lệch một kiểu.
         // Hoàng hôn và ánh nến đã rực sẵn thì thêm rất ít. Có mặt người thì đi đường riêng: film chân dung, da hồng, không phủ vàng.
-        let face = p.smooth > 0 && !mono, roll = p.lk % 3
+        // Da rất sẫm gần như xám nên máy quét dễ kéo lạnh: giữ màu nắng ấm của nút Tự động, không cân lại.
+        let deep = deepSkin(s), face = p.smooth > 0 && !mono && !deep, roll = p.lk % 3
         if face { p.look = "mem160"; p.amt = 1; p.sat += 0.5; p.warm += [0.04, 0, 0][roll]; p.hi += 0.1; p.wh = 0.3 } else if !mono {
-            let g: Float = m == .golden ? 0.2 : 1
-            p.sat += (m == .golden ? 0.1 : 0.6); p.tint -= [0.6, 0.35, 0.5][roll] * g; p.warm += [0.12, -0.12, 0][roll] * g
+            let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
+            p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.6); p.tint -= [0.45, 0.1, 0.25][roll] * g; p.warm += [0.12, deep ? 0 : -0.12, 0][roll] * g
         }
         // ảnh quét từ phim dịu hơn ảnh điện thoại: bỏ phần làm nổi từng mảng
-        p.con = p.con * 0.3 + (face ? 0.3 : 0.1); p.depth = min(p.depth, 0.05); p.bk = max(p.bk, 0.1)
+        p.con = p.con * 0.3 + (face ? 0.3 : -0.08); p.depth = min(p.depth, 0.05); p.bk = max(p.bk, face ? 0.1 : 0.2)
+        if !mono && !face { p.wh = 0.35; p.hi += 0.12; p.qk[5] -= 0.18; p.qk[6] -= 0.22 }      // trắng ra trắng, trời xanh bớt đậm
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
-        p.ana = 0.6; p.mem = 0.9; p.shp = 0; p.fringe = mono ? 0 : 0.12
+        p.ana = 0.4; p.shp = 0.08; p.fringe = mono ? 0 : 0.12
         p.vig = m == .night ? 0.22 : close ? 0.24 : 0.28       // ảnh đêm vốn đã tối ở góc
         p.hal = mono ? 0 : m == .night ? 0.45 : max(0.2, p.hal); p.bm = max(p.bm, 0.16)
         // vệt lọt sáng chỉ thỉnh thoảng có, khoảng bốn tấm một lần, như cuộn phim thật. Đen trắng thì không, đêm và hoàng hôn thì nhẹ
