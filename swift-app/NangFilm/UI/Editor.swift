@@ -490,7 +490,7 @@ final class Editor {
         Task {
             let sooner = early, made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
                 var r = old, found: Subject?
-                if n == 0, old.bo < 0.005 { await sooner?.value; found = Self.soften(&r, s, 0.4) }      // Sang chọn mức vừa: nền mờ rõ mà vẫn nhận ra khung cảnh
+                if n == 0, old.bo < 0.005 { await sooner?.value; found = s.soften(&r, 0.4) }      // Sang chọn mức vừa: nền mờ rõ mà vẫn nhận ra khung cảnh
                 Auto.beauty(&r, s, Renderer(), turn: n); return (r, found)
             }.value
             busy = nil; guard s === source else { return }; Pace.auto = Date().timeIntervalSince(began)
@@ -514,7 +514,7 @@ final class Editor {
         Task {
             let sooner = early, made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
                 var r = old, found: Subject?
-                if old.bo < 0.005 { await sooner?.value; found = Self.soften(&r, s, 0.3) }
+                if old.bo < 0.005 { await sooner?.value; found = s.soften(&r, 0.3) }
                 Auto.film(&r, s, Renderer()); return (r, found)
             }.value
             busy = nil; guard s === source else { return }
@@ -523,13 +523,6 @@ final class Editor {
             p = q; Store.shared.autoGift = (loadID, q.look); Haptic.done(); commit(fade: true); flash("Đậm chất film. Chạm lại để tắt.")
         }
     }
-    /// Chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người thì để nguyên.
-    nonisolated private static func soften(_ r: inout Params, _ s: Source, _ bo: Float) -> Subject? {
-        if s.scene.faces.count > 3 { return nil }
-        let k = s.focusSubject(); if k.isCloseUp || k.hasSubject { r.bo = bo; _ = k.matte([]) }
-        return k
-    }
-
     /// Mở ảnh mới không được, ở lại ảnh cũ: dựng nốt các ô màu của ảnh cũ còn dở lúc nãy.
     private func refill(_ id: Int) { if let s = source, hasPhoto { makeThumbs(s, p, id) } }
     /// Ảnh thu nhỏ cho hai dải máy ảnh và film. Những ô đang nằm trên màn hình làm trước, gấp; phần còn lại làm lúc rảnh.

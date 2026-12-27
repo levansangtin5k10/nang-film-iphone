@@ -19,6 +19,12 @@ final class Source: @unchecked Sendable {
     private var subject: Subject?, lock = NSLock()
     /// Tách chủ thể ở lần dùng đầu tiên, mất khoảng nửa giây.
     func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); subject = q; return q }
+    /// Chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người thì để nguyên.
+    func soften(_ p: inout Params, _ bo: Float) -> Subject? {
+        if scene.faces.count > 3 { return nil }
+        let k = focusSubject(); if k.isCloseUp || k.hasSubject { p.bo = bo; _ = k.matte([]) }
+        return k
+    }
     /// Hỏi nhanh từ luồng màn hình, không bao giờ chờ: đã tách xong chủ thể cho kiểu nét này chưa.
     func focusReady(_ f: Params.Focus) -> Bool {
         guard lock.try() else { return false }; let q = subject; lock.unlock()
