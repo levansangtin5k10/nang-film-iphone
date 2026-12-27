@@ -48,9 +48,38 @@ enum Photo {
 
     /// Ảnh lớn đôi khi làm GPU nghẽn nhất thời: thử lại một lần trước khi báo lỗi.
     static func texture(_ i: CIImage, maxSide: CGFloat?, mips: Bool, raw: Bool) throws -> MTLTexture {
+        let t = try once(i, maxSide: maxSide, mips: mips, raw: raw)
+        if !raw || !torn(t) { return t }
+        // rửa RAW trên card đồ họa đôi khi bỏ sót một ô, để lại mảng đen thẳng cạnh: rửa lại, vẫn thiếu thì rửa bằng bộ xử lý, chậm hơn nhưng đủ ảnh
+        #if os(macOS)
+        print("  RAW thiếu ô, rửa lại")
+        #endif
+        ci.clearCaches(); let u = try once(i, maxSide: maxSide, mips: mips, raw: raw)
+        return torn(u) ? try upload(i, maxSide: maxSide, mips: mips, raw: raw, slow: true) : u
+    }
+    /// Ảnh RAW có mảng nào chưa được vẽ không. Vùng tối thật luôn còn nhiễu nên không bao giờ bằng đúng 0 cả một ô rộng.
+    private static func torn(_ t: MTLTexture) -> Bool {
+        guard let i = CIImage(mtlTexture: t, options: [.colorSpace: p3x]) else { return false }
+        let k = 192 / CGFloat(max(t.width, t.height)), w = max(1, Int(CGFloat(t.width) * k)), h = max(1, Int(CGFloat(t.height) * k)), side = 5
+        var a = [Float](repeating: 1, count: w * h * 4)
+        // lấy mẫu từng điểm, không trộn, để số 0 vẫn đúng là 0
+        a.withUnsafeMutableBytes { ci.render(i.samplingNearest().transformed(by: CGAffineTransform(scaleX: k, y: k)), toBitmap: $0.baseAddress!, rowBytes: w * 16, bounds: CGRect(x: 0, y: 0, width: w, height: h), format: .RGBAf, colorSpace: p3x) }
+        if w < side || h < side { return false }
+        var run = [Int](repeating: 0, count: w)       // cạnh ô vuông toàn số 0 lớn nhất có góc dưới phải ở điểm này
+        for y in 0..<h {
+            var corner = 0
+            for x in 0..<w {
+                let j = (y * w + x) * 4, empty = a[j] == 0 && a[j + 1] == 0 && a[j + 2] == 0, up = run[x]
+                run[x] = empty ? 1 + (x > 0 && y > 0 ? min(up, corner, run[x - 1]) : 0) : 0
+                corner = up; if run[x] >= side { return true }
+            }
+        }
+        return false
+    }
+    private static func once(_ i: CIImage, maxSide: CGFloat?, mips: Bool, raw: Bool) throws -> MTLTexture {
         do { return try upload(i, maxSide: maxSide, mips: mips, raw: raw) } catch PhotoError.memory { ci.clearCaches(); return try upload(i, maxSide: maxSide, mips: mips, raw: raw) }
     }
-    private static func upload(_ i0: CIImage, maxSide: CGFloat?, mips: Bool, raw: Bool) throws -> MTLTexture {
+    private static func upload(_ i0: CIImage, maxSide: CGFloat?, mips: Bool, raw: Bool, slow: Bool = false) throws -> MTLTexture {
         let gpu = GPU.shared
         var i = i0.transformed(by: CGAffineTransform(translationX: -i0.extent.minX, y: -i0.extent.minY))
         if let m = maxSide, max(i.extent.width, i.extent.height) > m + 1 {
@@ -60,6 +89,16 @@ enum Photo {
         let w = Int(i.extent.width.rounded(.down)), h = Int(i.extent.height.rounded(.down))
         guard w > 0, h > 0, w <= 16384, h <= 16384 else { throw PhotoError.unreadable }
         guard let t = gpu.texture(w, h, mips: mips, usage: [.shaderRead, .shaderWrite, .renderTarget]), let cb = gpu.queue.makeCommandBuffer() else { throw PhotoError.memory }
+        if slow {
+            guard w * h <= 24_000_000, let q = gpu.device.makeBuffer(length: w * h * 8, options: .storageModeShared), let b = cb.makeBlitCommandEncoder() else { throw PhotoError.memory }
+            let calm = CIContext(options: [.useSoftwareRenderer: true, .workingFormat: CIFormat.RGBAh, .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!, .cacheIntermediates: false])
+            calm.render(i, toBitmap: q.contents(), rowBytes: w * 8, bounds: CGRect(x: 0, y: 0, width: w, height: h), format: .RGBAh, colorSpace: raw ? p3x : p3)
+            b.copy(from: q, sourceOffset: 0, sourceBytesPerRow: w * 8, sourceBytesPerImage: w * h * 8, sourceSize: MTLSize(width: w, height: h, depth: 1), to: t, destinationSlice: 0, destinationLevel: 0, destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
+            if mips && t.mipmapLevelCount > 1 { b.generateMipmaps(for: t) }
+            b.endEncoding(); cb.commit(); cb.waitUntilCompleted()
+            if cb.error != nil { throw PhotoError.memory }
+            return t
+        }
         let d = CIRenderDestination(mtlTexture: t, commandBuffer: cb); d.colorSpace = raw ? p3x : p3; d.isFlipped = true; d.isClamped = !raw
         _ = try ci.startTask(toRender: i, from: CGRect(x: 0, y: 0, width: w, height: h), to: d, at: .zero)
         if mips && t.mipmapLevelCount > 1, let b = cb.makeBlitCommandEncoder() { b.generateMipmaps(for: t); b.endEncoding() }
