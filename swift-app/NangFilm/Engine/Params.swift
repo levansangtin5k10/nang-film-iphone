@@ -4,6 +4,7 @@ import simd
 /// Mọi thông số chỉnh ảnh. Tên trường giữ như bản web để so màu và chuyển dữ liệu dễ dàng.
 struct Params: Codable, Equatable {
     var cam = "nang", look = "amban"
+    var phim = 0                 // đang bật "Đậm chất film" lần thứ mấy trên ảnh này, 0 = tắt. Không đổi gì tới màu.
     var amt: Float = 0.85, neg: Float = 0.45, ana: Float = 0.45
     // ánh sáng
     var exp: Float = 0, con: Float = 0, hi: Float = 0, sh: Float = 0, wh: Float = 0, bk: Float = 0
@@ -44,6 +45,16 @@ struct Params: Codable, Equatable {
         guard let d = try? JSONEncoder().encode(Params()), var all = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
         for (k, v) in o where all[k] != nil { all[k] = v }
         return (try? JSONSerialization.data(withJSONObject: all)).flatMap { try? JSONDecoder().decode(Params.self, from: $0) }
+    }
+
+    /// Bỏ một lượt chỉnh tự động: thông số nào vẫn đúng như máy đặt (`made`) thì về mức trước đó (`old`), thông số người dùng đã tự đổi sau đấy thì giữ.
+    func without(_ made: Params, back old: Params) -> Params {
+        var now = self; now.sk = made.sk; now.phim = made.phim      // sk do máy tự đo lại ở luồng nền, không phải người dùng đổi
+        if now == made { return old }
+        func dict(_ p: Params) -> [String: Any] { (try? JSONEncoder().encode(p)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:] }
+        let n = dict(now), m = dict(made); var r = dict(old)
+        for (k, v) in n where (v as? NSObject) != (m[k] as? NSObject) { r[k] = v }
+        var q = Params.restore(r) ?? old; q.sk = old.sk; q.phim = 0; return q
     }
 
     struct Curves: Codable, Equatable {
@@ -137,7 +148,7 @@ extension Params {
         // máy lạnh như CCD cộng thêm độ lạnh vào cân trắng tự động
         warm = s.warm.map { aw + $0 } ?? aw
         date = s.date ?? false; ds = s.ds ?? ds; frame = s.frame ?? 0
-        fe = 0; pr = 0; bm = 0; fd = 0; dh = 0; clearAuto()
+        fe = 0; pr = 0; bm = 0; fd = 0; dh = 0; phim = 0; clearAuto()
         depth = Catalog.look(look).dp
     }
     /// Bỏ những thứ chỉ nút Tự động mới đặt, để máy ảnh hay film khác ra đúng màu của nó.

@@ -16,6 +16,7 @@ struct EditorView: View {
         VStack(spacing: 0) {
             header
             Stage().overlay { StageOverlay() }.overlay(alignment: .bottom) { if m.isSample && m.busy == nil && m.hud == nil && m.menu == nil { cta } }
+                .overlay(alignment: .bottomLeading) { if m.tab == .cam || m.tab == .film { FilmButton() } }
                 .overlay { if !coached && m.hasPhoto && !m.isSample && m.busy == nil { Coach { withAnimation(.easeOut(duration: 0.25)) { coached = true } } } }
                 .overlay(alignment: .topTrailing) { if m.isSample && m.busy == nil { gear } }
                 .padding(.horizontal, 6)
@@ -92,6 +93,20 @@ struct EditorView: View {
     }
     private var cta: some View {
         Button { library = true } label: { Text("Chọn ảnh của bạn").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 22).frame(height: 46).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) }.padding(.bottom, 14)
+    }
+}
+
+/// Nút bật tắt "Đậm chất film" nổi ở góc ảnh, thấy ngay khi vừa mở ảnh. Tay đang kéo hay đang xem ảnh gốc thì ẩn đi cho khỏi che.
+struct FilmButton: View {
+    @Environment(Editor.self) private var m
+    var body: some View {
+        let on = m.isFilmed, shown = m.hasPhoto && !m.isSample && m.hud == nil && m.menu == nil && !m.comparing
+        Button { m.filmify() } label: {
+            HStack(spacing: 7) { Image(systemName: "film"); Text("Đậm chất film").lineLimit(1) }.font(.system(size: 14, weight: .semibold)).padding(.horizontal, 14).frame(height: 38)
+                .foregroundStyle(on ? Theme.bg : Theme.sun).background(on ? AnyShapeStyle(Theme.sun) : AnyShapeStyle(.black.opacity(0.7)), in: Capsule()).overlay { if !on { Capsule().strokeBorder(Theme.sun, lineWidth: 1.3) } }
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).padding(.leading, 10).padding(.bottom, 7).opacity(shown ? 1 : 0).disabled(!shown || m.busy != nil).animation(.easeOut(duration: 0.15), value: shown)
+            .accessibilityHint("Một chạm cho ảnh ra chất film, chạm lại để tắt").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

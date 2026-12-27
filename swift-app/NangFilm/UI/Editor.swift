@@ -212,7 +212,7 @@ final class Editor {
     /// Lấy màu, hạt, hiệu ứng, khung và độ xóa phông của ảnh trước. Phần cân sáng và cắt cúp vẫn theo ảnh này.
     func reuseStyle() {
         guard let d = UserDefaults.standard.data(forKey: "kieu"), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let s = Params.restore(o) else { return }
-        edit { Self.dress(&$0, s) }
+        edit { Self.dress(&$0, s); $0.phim = 0 }
         Haptic.done(); flash("Đã dùng kiểu của ảnh trước")
     }
 
@@ -233,7 +233,7 @@ final class Editor {
     private func writeStyles() { let L = styles; Task.detached(priority: .utility) { try? JSONEncoder().encode(L).write(to: Self.stylesFile, options: .atomic) } }
     /// Ảnh đang mang đúng kiểu này.
     func wears(_ s: Style) -> Bool { _ = rev; var q = p; Self.dress(&q, s.p); return q == p }
-    func wear(_ s: Style) { edit { Self.dress(&$0, s.p) }; Haptic.tap() }
+    func wear(_ s: Style) { edit { Self.dress(&$0, s.p); $0.phim = 0 }; Haptic.tap() }
     func addStyle(_ name: String) {
         let t = name.trimmingCharacters(in: .whitespaces); var n = styles.count + 1
         while styles.contains(where: { $0.name == tr("Kiểu %ld", n) }) { n += 1 }
@@ -328,7 +328,8 @@ final class Editor {
 
     // MARK: mở ảnh
 
-    func open(_ url: URL, sample: Bool = false, restore: Params? = nil, camera: String? = nil, portrait: Bool = false, loose fresh: Bool = false) {
+    func open(_ url: URL, sample: Bool = false, restore: Params? = nil, camera: String? = nil, portrait: Bool = false, loose fresh: Bool = false) { reopen(url, sample: sample, restore: restore, camera: camera, portrait: portrait, loose: fresh, []) }
+    private func reopen(_ url: URL, sample: Bool = false, restore: Params?, camera: String? = nil, portrait: Bool = false, loose fresh: Bool, _ kept: [Filmed]) {
         if loose, let s = source, s.url != url { rescue(s, p) }; loose = false; if lastShot?.url != url { lastShot = nil }
         waitID += 1; dropFilm(); loadID += 1; let id = loadID, began = Date()
         busy = Photo.isRaw(url) ? "Đang rửa file RAW…" : "Đang mở ảnh…"; saved = nil
@@ -342,7 +343,7 @@ final class Editor {
                 let s = try await work.value
                 guard id == loadID else { return }
                 if !sample { Self.clean(keeping: held.union([url.lastPathComponent])) }; loose = camera != nil || fresh
-                source = s; early = nil; shotOf = nil; beautyTurn = -1; subject = nil; touched = [:]; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
+                source = s; early = nil; shotOf = nil; beautyTurn = -1; filmed = restore == nil ? [] : kept; subject = nil; touched = [:]; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
                 // đặt ngay thông số của ảnh mới, để ảnh không hiện tạm theo khung cắt của ảnh trước
@@ -485,22 +486,48 @@ final class Editor {
     /// Một chạm chỉnh cả ảnh cho đẹp. Bấm tiếp để xem kiểu khác cũng hợp với ảnh.
     func beautify() {
         guard let s = source, busy == nil else { return }
-        beautyTurn += 1; let n = beautyTurn, old = p, began = Date(); busy = "Đang chỉnh cho đẹp…"; Haptic.tap()
+        beautyTurn += 1; let n = beautyTurn, old = unfilmed(p), began = Date(); busy = "Đang chỉnh cho đẹp…"; Haptic.tap()
         Task {
             let sooner = early, made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
-                var r = old, found: Subject?; let big = s.scene.faces.map { Double($0.box.height) }.max() ?? 0
-                // chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người và ảnh đã xóa phông thì để nguyên.
-                if n == 0, old.bo < 0.005, s.scene.faces.count <= 3 {
-                    await sooner?.value
-                    let k = s.focusSubject(), portrait = s.scene.hasPerson && big > 0.1 && k.hasSubject; found = k
-                    if portrait || k.isCloseUp || k.hasSubject { r.bo = 0.4; _ = k.matte([]) }      // Sang chọn mức vừa: nền mờ rõ mà vẫn nhận ra khung cảnh
-                }
+                var r = old, found: Subject?
+                if n == 0, old.bo < 0.005 { await sooner?.value; found = Self.soften(&r, s, 0.4) }      // Sang chọn mức vừa: nền mờ rõ mà vẫn nhận ra khung cảnh
                 Auto.beauty(&r, s, Renderer(), turn: n); return (r, found)
             }.value
             busy = nil; guard s === source else { return }; Pace.auto = Date().timeIntervalSince(began)
             let q = made.0, blurred = q.bo > old.bo; if let k = made.1, subject == nil { subject = k }
             p = q; Store.shared.autoGift = (loadID, q.look); if tab == .cam { tab = .film }; Haptic.done(); commit(fade: true); flash(tr(blurred ? "Màu %@, đã xóa phông. Chạm lần nữa để đổi màu." : "Màu %@. Chạm lần nữa để đổi màu.", Catalog.look(q.look).title))
         }
+    }
+
+    // MARK: đậm chất film
+
+    /// Mỗi lần bật thì giữ lại thông số trước đó và thông số máy đặt, để tắt là trả đúng. `Params.phim` chỉ vào đây, nên hoàn tác và làm lại vẫn khớp.
+    private struct Filmed: Codable { var old: Params, made: Params }
+    @ObservationIgnored private var filmed: [Filmed] = []
+    var isFilmed: Bool { now.phim > 0 && now.phim <= filmed.count }
+    private func unfilmed(_ q: Params) -> Params { q.phim > 0 && q.phim <= filmed.count ? q.without(filmed[q.phim - 1].made, back: filmed[q.phim - 1].old) : q }
+    /// Một chạm cho ảnh ra chất film: màu, hạt, góc tối, lọt sáng, ngày, viền, có chủ thể thì xóa phông nhẹ. Chạm lại là tắt.
+    func filmify() {
+        guard let s = source, busy == nil else { return }
+        if isFilmed { p = unfilmed(p); Haptic.tap(); commit(fade: true); flash("Đã tắt Đậm chất film"); return }
+        let old = p; busy = "Đang làm đậm chất film…"; Haptic.tap()
+        Task {
+            let sooner = early, made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
+                var r = old, found: Subject?
+                if old.bo < 0.005 { await sooner?.value; found = Self.soften(&r, s, 0.3) }
+                Auto.film(&r, s, Renderer()); return (r, found)
+            }.value
+            busy = nil; guard s === source else { return }
+            var q = made.0; if let k = made.1, subject == nil { subject = k }
+            var base = old; base.phim = 0; q.phim = filmed.count + 1; filmed.append(Filmed(old: base, made: q))
+            p = q; Store.shared.autoGift = (loadID, q.look); Haptic.done(); commit(fade: true); flash("Đậm chất film. Chạm lại để tắt.")
+        }
+    }
+    /// Chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người thì để nguyên.
+    nonisolated private static func soften(_ r: inout Params, _ s: Source, _ bo: Float) -> Subject? {
+        if s.scene.faces.count > 3 { return nil }
+        let k = s.focusSubject(); if k.isCloseUp || k.hasSubject { r.bo = bo; _ = k.matte([]) }
+        return k
     }
 
     /// Mở ảnh mới không được, ở lại ảnh cũ: dựng nốt các ô màu của ảnh cũ còn dở lúc nãy.
@@ -557,21 +584,24 @@ final class Editor {
             try? Photo.ci.writeJPEGRepresentation(of: i, to: u.appendingPathExtension("xem.jpg"), colorSpace: Photo.p3, options: [:])
         }
     }
-    private struct Session: Codable { var file: String, p: Params, loose: Bool? }
+    private struct Session: Codable { var file: String, p: Params, loose: Bool?, films: [Filmed]? }
     private func persist() {
         if saved != nil { saved = nil }      // ảnh đã đổi: nút chia sẻ không được gửi nhầm bản cũ
         remember()
     }
     private func remember() {
         guard !isSample, let u = source?.url, u.path.hasPrefix(Self.folder.path) else { return }
-        let d = Session(file: u.lastPathComponent, p: p, loose: loose), out = Self.folder.appendingPathComponent("bai.json")
+        let d = Session(file: u.lastPathComponent, p: p, loose: loose, films: filmed), out = Self.folder.appendingPathComponent("bai.json")
         Task.detached(priority: .utility) { try? JSONEncoder().encode(d).write(to: out, options: .atomic) }
     }
     func start() {
         if hasPhoto || busy != nil { return }
         resume()
         if let d = try? Data(contentsOf: Self.folder.appendingPathComponent("bai.json")), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let file = o["file"] as? String, let q = Params.restore(o["p"] as? [String: Any] ?? [:]) {
-            let u = Self.folder.appendingPathComponent(file); if FileManager.default.fileExists(atPath: u.path) { open(u, restore: q, loose: o["loose"] as? Bool ?? false); return }
+            let u = Self.folder.appendingPathComponent(file); if FileManager.default.fileExists(atPath: u.path) {
+                let kept = (o["films"] as? [[String: Any]] ?? []).compactMap { f in (f["old"] as? [String: Any]).flatMap(Params.restore).flatMap { a in (f["made"] as? [String: Any]).flatMap(Params.restore).map { Filmed(old: a, made: $0) } } }
+                reopen(u, restore: q, loose: o["loose"] as? Bool ?? false, kept); return
+            }
         }
         if let u = Bundle.main.url(forResource: "mau", withExtension: "jpg") { open(u, sample: true) }
     }

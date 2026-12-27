@@ -375,3 +375,8 @@
 "Chưa khoanh" = "Not circled";
 "Đang in tờ phim…" = "Printing the sheet…";
 "Có %ld ảnh không đọc được" = "%ld photos could not be opened";
+"Đậm chất film" = "Real film look";
+"Đã tắt Đậm chất film" = "Real film look is off";
+"Đang làm đậm chất film…" = "Adding the film look…";
+"Đậm chất film. Chạm lại để tắt." = "Real film look is on. Tap again to turn it off.";
+"Một chạm cho ảnh ra chất film, chạm lại để tắt" = "One tap for a real film look, tap again to turn it off";
