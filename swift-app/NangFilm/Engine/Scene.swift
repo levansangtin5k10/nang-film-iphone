@@ -344,9 +344,9 @@ enum Auto {
     }
 
     /// Có khuôn mặt da rất sẫm đủ lớn trong ảnh.
-    private static func deepSkin(_ s: Scene) -> Bool {
+    private static func deepSkin(_ s: Scene, under: Double = 38) -> Bool {
         let O = s.thumb
-        return s.hasPerson && s.faces.contains { f in f.box.height > 0.08 && (face(f.box, s.tw, s.th) { i in (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }).map { $0.L < 38 } ?? false }
+        return s.hasPerson && s.faces.contains { f in f.box.height > 0.08 && (face(f.box, s.tw, s.th) { i in (Double(O[i * 4]) / 255, Double(O[i * 4 + 1]) / 255, Double(O[i * 4 + 2]) / 255) }).map { $0.L < under } ?? false }
     }
 
     private static func choices(_ s: Scene, _ m: Mood) -> [(look: String, amt: Float, neg: Float)] {
@@ -443,13 +443,15 @@ enum Auto {
         // Ảnh quét từ phim gần như không có chỗ nào xám hẳn: màu đầy hơn, vùng tối và giữa ngả lục nhẹ. Mỗi cuộn, mỗi máy quét lệch một kiểu.
         // Hoàng hôn và ánh nến đã rực sẵn thì thêm rất ít. Có mặt người thì đi đường riêng: film chân dung, da hồng, không phủ vàng.
         // Da rất sẫm gần như xám nên máy quét dễ kéo lạnh: giữ màu nắng ấm của nút Tự động, không cân lại.
-        let deep = deepSkin(s), face = p.smooth > 0 && !mono && !deep, roll = p.lk % 3
-        if face { p.look = "mem160"; p.amt = 1; p.sat += 0.5; p.warm += [0.04, 0, 0][roll]; p.hi += 0.1; p.wh = 0.3 } else if !mono {
+        // Đo 60 ảnh quét thật: phần gần xám lệch từ lục đậm tới tím, từ lam tới vàng, tùy cuộn và tùy máy quét. Năm kiểu dưới đây trải đúng khoảng đó.
+        let deep = !mono && deepSkin(s, under: 43), face = p.smooth > 0 && !mono && !deep, roll = p.lk % 5
+        if face { p.look = "mem160"; p.amt = 1; p.sat += 0.36; p.hi += 0.1; p.wh = 0.3 } else if !mono {
+            if deep || (turn == 0 && p.look == "hanoi") { p.look = "vang200"; p.amt = 1 }      // đoán mù: cảnh màu Hà Nội lần nào cũng lộ, màu vàng nắng thì lừa được một nửa
             let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
-            p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.6); p.tint -= [0.45, 0.1, 0.25][roll] * g; p.warm += [0.12, deep ? 0 : -0.12, 0][roll] * g
+            p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.6); p.tint -= [0.85, 0.35, -0.2, 0.65, 0.2][roll] * g; p.warm += (deep ? 0 : [-0.05, -0.33, -0.18, -0.4, 0.05][roll]) * g
         }
         // ảnh quét từ phim dịu hơn ảnh điện thoại: bỏ phần làm nổi từng mảng
-        p.con = p.con * 0.3 + (face ? 0.3 : -0.08); p.depth = min(p.depth, 0.05); p.bk = max(p.bk, face ? 0.1 : 0.2)
+        p.con = p.con * 0.3 + (face ? 0.3 : -0.08); p.depth = min(p.depth, 0.05); p.bk = [0, 0.05, 0.14, 0.02][stock]      // film quét có đen khá sâu (độ sáng 2 tới 6), chỉ cuộn cũ mới bạc
         if !mono && !face { p.wh = 0.35; p.hi += 0.12; p.qk[5] -= 0.18; p.qk[6] -= 0.22 }      // trắng ra trắng, trời xanh bớt đậm
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
         p.ana = 0.4; p.shp = 0.08; p.fringe = mono ? 0 : 0.12
@@ -465,7 +467,7 @@ enum Auto {
 
     /// Cân màu như máy quét phim: phần gần xám ở vùng giữa chỉ còn ấm rất nhẹ. Đo trên 20 chân dung film: vàng chỉ dư khoảng 1 tới 3 phần trăm, ảnh điện thoại dư gấp mấy lần.
     private static func scan(_ p: inout Params, _ src: Source, _ rd: Renderer, _ roll: Int) {
-        let w0 = p.warm, t0 = p.tint, goal: Double = [0.012, 0.02, 0.03][roll]
+        let w0 = p.warm, t0 = p.tint, goal: Double = [0.02, -0.012, 0.006, -0.02, 0.034][roll], lean: Double = [0.008, -0.012, -0.039, -0.002, -0.019][roll]
         for _ in 0..<3 {
             var q = p; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.bo = 0; q.lks = 0; q.dust = 0
             guard let t = rd.still(src, q, maxSide: 300, flat: true) else { return }
@@ -477,7 +479,7 @@ enum Auto {
             if near.count < max(50, n * 3 / 100) { return }
             near.sort { $0.c < $1.c }; let few = near.prefix(near.count * 2 / 5), k = Double(few.count)
             let yellow = few.reduce(0) { $0 + $1.yellow } / k, green = few.reduce(0) { $0 + $1.green } / k
-            p.warm = max(w0 - 0.7, min(w0 + 0.12, p.warm - Float(yellow - goal) * 3.5)); p.tint = max(t0 - 0.4, min(t0 + 0.4, p.tint + Float(green + 0.012) * 6))
+            p.warm = max(w0 - 0.7, min(w0 + 0.12, p.warm - Float(yellow - goal) * 3.5)); p.tint = max(t0 - 0.4, min(t0 + 0.4, p.tint + Float(green - lean) * 6))
         }
     }
 
