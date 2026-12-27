@@ -429,6 +429,24 @@ enum Auto {
         }
     }
 
+    /// Nút "Đậm chất film": ánh sáng và màu như nút Tự động, thêm đủ dấu vết của máy film. Bấm lần nữa thì đổi màu film và đổi chỗ vệt sáng, bụi.
+    /// Xóa phông giữ nguyên như đang có. Khung chỉ thêm viền phim khi ảnh chưa có khung nào.
+    static func film(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
+        beauty(&p, src, rd, turn: turn)
+        let s = src.scene, m = mood(s), mono = p.look == "bac", close = (s.faces.map { Double($0.box.height) }.max() ?? 0) > 0.12
+        p.lk += 1
+        // chân dung gần: hạt mịn hơn, để da không lấm tấm. Đêm và đen trắng: hạt to, như film độ nhạy cao
+        p.grain = close ? 0.24 : mono ? 0.4 : m == .night ? 0.36 : 0.3; p.gz = close ? 0.4 : 0.5
+        p.ana = 0.6; p.shp = min(p.shp, 0.05); p.fringe = mono ? 0 : 0.12
+        p.vig = m == .night ? 0.3 : close ? 0.34 : 0.42       // ảnh đêm vốn đã tối ở góc
+        p.hal = mono ? 0 : m == .night ? 0.45 : max(0.2, p.hal); p.bm = max(p.bm, 0.16)
+        // film đen trắng và ảnh đêm ít khi lọt sáng; hoàng hôn đã rực cam thì chỉ cần nhẹ
+        p.lks = mono ? 0 : m == .night ? 0.12 : m == .golden ? 0.22 : close ? 0.26 : 0.38
+        p.dust = mono ? 0.35 : close ? 0.12 : 0.2
+        p.date = !mono; p.ds = 0; p.day = -1       // ngày chụp thật của ảnh, in cam ở góc
+        if p.frame == 0 { p.frame = 5 }
+    }
+
     /// Máy ảnh hợp với ảnh này.
     static func suggest(_ s: Scene) -> String {
         let d = s.square, n = Double(d.count / 4); if n == 0 { return "nang" }
