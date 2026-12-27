@@ -220,6 +220,8 @@ final class Tay: XCTestCase {
         start(nil); if !b.waitForExistence(timeout: 10) { note("LOI: mở lại app không thấy nút"); return }
         if !b.isSelected { note("LOI: mở lại app thì nút không còn bật") }; if photo() != bat { note("LOI: mở lại app ảnh khác lúc tắt") }; shot("molai")
         b.tap(); usleep(600_000); idle(); if b.isSelected { note("LOI: mở lại rồi tắt mà nút còn bật") }; if photo() != truoc { note("LOI: mở lại rồi tắt không về ảnh đầu") }; shot("molaitat")
+        // rời app như thường rồi mới tắt: lần này mở lại từ ảnh chụp lúc rời app
+        XCUIDevice.shared.press(.home); sleep(6); start(nil); if photo() != truoc { note("LOI: rời app rồi mở lại ảnh khác lúc rời") }; if b.isSelected { note("LOI: rời app rồi mở lại nút tự bật") }; shot("roiapp")
     }
 
     func test12ChupChong() {

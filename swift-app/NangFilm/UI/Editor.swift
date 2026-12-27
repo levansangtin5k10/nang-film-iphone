@@ -343,7 +343,7 @@ final class Editor {
                 let s = try await work.value
                 guard id == loadID else { return }
                 if !sample { Self.clean(keeping: held.union([url.lastPathComponent])) }; loose = camera != nil || fresh
-                source = s; early = nil; shotOf = nil; beautyTurn = -1; filmed = restore == nil ? [] : kept; subject = nil; touched = [:]; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : peeked ? "Đang mở ảnh…" : nil; let hold = restore != nil && peeked
+                source = s; early = nil; shotOf = nil; beautyTurn = -1; filmed = restore == nil ? [] : kept; subject = nil; touched = [:]; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : "Đang mở ảnh…"; let hold = restore != nil && peeked
                 var q = restore ?? Params()
                 if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
                 // đặt ngay thông số của ảnh mới, để ảnh không hiện tạm theo khung cắt của ảnh trước
