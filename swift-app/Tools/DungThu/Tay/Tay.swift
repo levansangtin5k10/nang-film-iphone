@@ -46,8 +46,8 @@ final class Tay: XCTestCase {
         }
         return seen()
     }
-    private func start(_ photo: String?) {
-        app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = photo.map { ["NF_PHOTO": $0] } ?? [:]
+    private func start(_ photo: String?, keep: Bool = false) {
+        app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = photo.map { keep ? ["NF_PHOTO": $0, "NF_KEEP": "1"] : ["NF_PHOTO": $0] } ?? [:]
         let t = Date(); app.launch(); note(String(format: "mở app %.1f giây", Date().timeIntervalSince(t))); idle(); note(String(format: "xong ảnh %.1f giây", Date().timeIntervalSince(t)))
         let c = app.buttons["Bắt đầu"]; if c.waitForExistence(timeout: 3) || !app.buttons["Lưu"].isEnabled && c.waitForExistence(timeout: 60) { shot("huongdan"); c.tap() }
     }
@@ -206,7 +206,7 @@ final class Tay: XCTestCase {
     /// Chụp chồng: tấm đầu giữ lại, bỏ được để chụp lại, đủ hai tấm thì mở ảnh đã ghép.
     /// Nút Đậm chất film: bật, tắt phải ra đúng ảnh cũ, hoàn tác phải đưa nút về đúng trạng thái.
     func test14DamChatFilm() {
-        bai = "15film"; step = 0; start("/tmp/anh/danglong1.jpg"); let b = app.buttons["Đậm chất film"].firstMatch
+        bai = "15film"; step = 0; start("/tmp/anh/danglong1.jpg", keep: true); let b = app.buttons["Đậm chất film"].firstMatch
         if !b.waitForExistence(timeout: 10) { note("LOI: không thấy nút Đậm chất film"); return }
         // đợi dòng báo ở mép trên tắt rồi mới chụp để so, và chỉ so phần ảnh
         func photo() -> Data { sleep(5); let g = XCUIScreen.main.screenshot().image, c = g.cgImage!, h = CGFloat(c.height), w = CGFloat(c.width); return UIImage(cgImage: c.cropping(to: CGRect(x: w * 0.1, y: h * 0.25, width: w * 0.8, height: h * 0.35))!).pngData()! }
@@ -216,7 +216,12 @@ final class Tay: XCTestCase {
         press("Hoàn tác"); if photo() != bat { note("LOI: hoàn tác không ra ảnh đang bật") }; if !b.isSelected { note("LOI: hoàn tác xong nút chưa sáng lại") }
         press("Hoàn tác"); if photo() != truoc { note("LOI: hoàn tác hai lần không ra ảnh đầu") }; if b.isSelected { note("LOI: hoàn tác hai lần nút còn bật") }
         // tắt app khi đang bật, mở lại vẫn phải tắt được về đúng ảnh cũ
-        press("Làm lại"); sleep(2); shot("lamlai")
+        press("Làm lại"); if photo() != bat { note("LOI: làm lại không ra ảnh đang bật") }; shot("lamlai")
+        start(nil); if !b.waitForExistence(timeout: 10) { note("LOI: mở lại app không thấy nút"); return }
+        if !b.isSelected { note("LOI: mở lại app thì nút không còn bật") }; if photo() != bat { note("LOI: mở lại app ảnh khác lúc tắt") }; shot("molai")
+        b.tap(); usleep(600_000); idle(); if b.isSelected { note("LOI: mở lại rồi tắt mà nút còn bật") }; if photo() != truoc { note("LOI: mở lại rồi tắt không về ảnh đầu") }; shot("molaitat")
+        // rời app như thường rồi mới tắt: lần này mở lại từ ảnh chụp lúc rời app
+        XCUIDevice.shared.press(.home); sleep(6); start(nil); if photo() != truoc { note("LOI: rời app rồi mở lại ảnh khác lúc rời") }; if b.isSelected { note("LOI: rời app rồi mở lại nút tự bật") }; shot("roiapp")
     }
 
     func test12ChupChong() {
