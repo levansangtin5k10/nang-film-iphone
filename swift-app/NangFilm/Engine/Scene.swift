@@ -446,7 +446,8 @@ enum Auto {
         // Đo 60 ảnh quét thật: phần gần xám lệch từ lục đậm tới tím, từ lam tới vàng, tùy cuộn và tùy máy quét. Năm kiểu dưới đây trải đúng khoảng đó.
         let deep = !mono && deepSkin(s, under: 43), face = p.smooth > 0 && !mono && !deep, roll = p.lk % 5
         if face { p.look = "mem160"; p.amt = 1; p.sat += 0.36; p.hi += 0.1; p.wh = 0.15 } else if !mono {
-            if deep || (turn == 0 && p.look == "hanoi") { p.look = "vang200"; p.amt = 1 }      // đoán mù: cảnh màu Hà Nội lần nào cũng lộ, màu vàng nắng thì lừa được một nửa
+            if deep { p.look = "vang200"; p.amt = 1 }
+            else if turn == 0 && (p.look == "hanoi" || p.look == "vang200") { p.look = p.lk % 2 == 0 ? "vang200" : "xanh400"; p.amt = p.lk % 2 == 0 ? 1 : 0.9 }      // đoán mù: màu Hà Nội lần nào cũng lộ; nửa vàng nắng, nửa lục mát thì khó đoán hơn cả
             let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
             p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.52); p.tint -= [0.85, 0.35, -0.2, 0.65, 0.2][roll] * g; p.warm += (deep ? 0 : [-0.05, -0.33, -0.18, -0.4, 0.05][roll]) * g
         }
@@ -462,6 +463,8 @@ enum Auto {
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
         p.ana = 0.4; p.shp = 0.08; p.fringe = mono ? 0 : 0.12
         if !mono { p.qs[0] -= 0.12; p.qs[1] -= person ? 0 : 0.12 }       // đỏ và cam trên film dịu hơn
+        if p.look == "xanh400" { p.con -= 0.12 }       // màu này vốn gắt hơn
+        if face && p.cvs.b == Params.Curves.id { p.cvs.b = [0, 0.232, 0.495, 0.75, 1] }       // tóc đen phản trời: bớt lam ở vùng tối, da giữ nguyên
         p.vig = m == .night ? 0.1 : 0.14
         p.hal = mono ? 0 : m == .night ? 0.45 : max(0.2, p.hal); p.bm = max(p.bm, 0.16)
         // vệt lọt sáng chỉ thỉnh thoảng có, khoảng bốn tấm một lần, như cuộn phim thật. Đen trắng thì không, đêm và hoàng hôn thì nhẹ
@@ -474,7 +477,7 @@ enum Auto {
 
     /// Cân màu như máy quét phim: phần gần xám ở vùng giữa chỉ còn ấm rất nhẹ. Đo trên 20 chân dung film: vàng chỉ dư khoảng 1 tới 3 phần trăm, ảnh điện thoại dư gấp mấy lần.
     private static func scan(_ p: inout Params, _ src: Source, _ rd: Renderer, _ roll: Int) {
-        let w0 = p.warm, t0 = p.tint, goal: Double = [0.02, -0.012, 0.006, -0.02, 0.034][roll], lean: Double = [0.008, -0.012, -0.039, -0.002, -0.019][roll]
+        let w0 = p.warm, t0 = p.tint, goal: Double = [0.02, 0.005, 0.012, 0, 0.034][roll], lean: Double = [0.008, -0.012, -0.039, -0.002, -0.019][roll]
         for _ in 0..<3 {
             var q = p; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.bo = 0; q.lks = 0; q.dust = 0
             guard let t = rd.still(src, q, maxSide: 300, flat: true) else { return }
