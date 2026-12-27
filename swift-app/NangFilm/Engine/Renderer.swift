@@ -20,9 +20,12 @@ final class Source: @unchecked Sendable {
     /// Tách chủ thể ở lần dùng đầu tiên, mất khoảng nửa giây.
     func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); subject = q; return q }
     /// Chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người thì để nguyên.
-    func soften(_ p: inout Params, _ bo: Float) -> Subject? {
+    /// `people`: chỉ làm mờ phông khi chủ thể là người đủ lớn trong khung, hoặc vật chụp sát. Đoán mù vòng 11: tượng giữa quảng trường, máy bán hàng, xe bánh mì, mái vòm bị làm mờ phông đều lộ ngay là ảnh dựng.
+    func soften(_ p: inout Params, _ bo: Float, people: Bool = false) -> Subject? {
         if scene.faces.count > 3 { return nil }
-        let k = focusSubject(); if k.isCloseUp || (k.hasSubject && !scene.wide) { p.bo = bo; _ = k.matte([]) }
+        let k = focusSubject()
+        let big = scene.mask.reduce(0, +) > 0.06 * Float(max(1, scene.mask.count)) || scene.faces.contains { $0.box.height > 0.1 }
+        if k.isCloseUp || (k.hasSubject && !scene.wide && (!people || (scene.hasPerson && big))) { p.bo = bo; _ = k.matte([]) }
         return k
     }
     /// Hỏi nhanh từ luồng màn hình, không bao giờ chờ: đã tách xong chủ thể cho kiểu nét này chưa.
