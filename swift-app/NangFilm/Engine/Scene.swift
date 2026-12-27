@@ -448,7 +448,7 @@ enum Auto {
         if face { p.look = "mem160"; p.amt = 1; p.sat += 0.36; p.hi += 0.1; p.wh = 0.3 } else if !mono {
             if deep || (turn == 0 && p.look == "hanoi") { p.look = "vang200"; p.amt = 1 }      // đoán mù: cảnh màu Hà Nội lần nào cũng lộ, màu vàng nắng thì lừa được một nửa
             let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
-            p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.6); p.tint -= [0.7, 0.15, -0.35, 0.45, 0.05][roll] * g; p.warm += (deep ? 0 : [0.05, -0.25, -0.12, -0.3, 0.08][roll]) * g
+            p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.6); p.tint -= [0.85, 0.35, -0.2, 0.65, 0.2][roll] * g; p.warm += (deep ? 0 : [-0.05, -0.33, -0.18, -0.4, 0.05][roll]) * g
         }
         // ảnh quét từ phim dịu hơn ảnh điện thoại: bỏ phần làm nổi từng mảng
         p.con = p.con * 0.3 + (face ? 0.3 : -0.08); p.depth = min(p.depth, 0.05); p.bk = [0, 0.05, 0.14, 0.02][stock]      // film quét có đen khá sâu (độ sáng 2 tới 6), chỉ cuộn cũ mới bạc
