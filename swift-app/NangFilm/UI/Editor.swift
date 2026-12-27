@@ -592,8 +592,10 @@ final class Editor {
     private func remember() {
         guard !isSample, let u = source?.url, u.path.hasPrefix(Self.folder.path) else { return }
         let d = Session(file: u.lastPathComponent, p: p, loose: loose, films: filmed), out = Self.folder.appendingPathComponent("bai.json")
-        Task.detached(priority: .utility) { try? JSONEncoder().encode(d).write(to: out, options: .atomic) }
+        Self.book.async { try? JSONEncoder().encode(d).write(to: out, options: .atomic) }
     }
+    /// Ghi lần lượt. Ghi song song thì bản cũ có thể ghi sau, đè lên bản mới.
+    private static let book = DispatchQueue(label: "bai", qos: .utility)
     func start() {
         if hasPhoto || busy != nil { return }
         resume()
