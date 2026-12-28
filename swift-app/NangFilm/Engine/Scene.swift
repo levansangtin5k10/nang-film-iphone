@@ -455,7 +455,7 @@ enum Auto {
         // Da rất sẫm gần như xám nên máy quét dễ kéo lạnh: giữ màu nắng ấm của nút Tự động, không cân lại.
         // Đo 60 ảnh quét thật: phần gần xám lệch từ lục đậm tới tím, từ lam tới vàng, tùy cuộn và tùy máy quét. Năm kiểu dưới đây trải đúng khoảng đó.
         let deep = !mono && deepSkin(s, under: 43), face = p.smooth > 0 && !mono && !deep, roll = p.lk % 5
-        if face { p.look = p.lk % 3 == 2 ? "vang200" : "mem160"; p.amt = p.look == "vang200" ? 0.9 : 1; p.sat += 0.36; p.hi += 0.1; p.wh = 0.15 }      // vòng 13: 5/5 ảnh người bị bắt, tấm nào cũng một màu Mềm 160; thỉnh thoảng Vàng 200 như cuộn film thường else if !mono {
+        if face { p.look = p.lk % 3 == 2 ? "vang200" : "mem160"; p.amt = p.look == "vang200" ? 0.9 : 1; p.sat += 0.36; p.hi += 0.1; p.wh = 0.15 } else if !mono {      // ảnh người, vòng 13: 5/5 bị bắt, tấm nào cũng một màu Mềm 160; thỉnh thoảng Vàng 200 như cuộn film thường
             if deep { p.look = "vang200"; p.amt = 1 }
             else if turn == 0 && (p.look == "hanoi" || p.look == "vang200") {
                 // đoán mù vòng 9 và 10: Mềm 160 lừa được 4/7, Vàng 200 vừa, Xanh 400 chỉ 2/20. Cảnh chủ yếu dùng Mềm 160 và Vàng 200, Xanh 400 thỉnh thoảng
