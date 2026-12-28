@@ -475,7 +475,7 @@ enum Auto {
         p.con = p.con * 0.3 + (face ? 0.3 : -0.08); p.depth = person ? min(p.depth, 0.05) : -0.3; p.bk = [0, 0.05, 0.14, 0.02][stock]      // film quét có đen khá sâu (độ sáng 2 tới 6), chỉ cuộn cũ mới bạc
         if !mono && !face { p.wh = 0.18; p.hi += 0.12; p.qk[5] -= 0.18; p.qk[6] -= 0.22 }      // trắng ra trắng, trời xanh bớt đậm
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
-        // đoán mù vòng 11 (32/40) và 12 (34/40): cảnh rộng chụp điện thoại vẫn lộ nhất, phần lớn do ống góc rộng và HDR của máy, màu không gỡ hết được. Cảnh rộng lộ vì chi tiết xa nổi khối, vùng tối được nâng sáng kiểu HDR. Film quét nhìn xa mềm hơn, tương phản chung cao hơn
+        // đoán mù vòng 11 (32/40), 12 (34/40), 13 (26/40), 14 (24/40): cảnh rộng chụp điện thoại vẫn lộ nhất, phần lớn do ống góc rộng và HDR của máy, màu không gỡ hết được. Cảnh rộng lộ vì chi tiết xa nổi khối, vùng tối được nâng sáng kiểu HDR. Film quét nhìn xa mềm hơn, tương phản chung cao hơn
         if s.wide && !person {
             p.depth = -0.7; p.mem = max(p.mem, 0.32); p.con += 0.06; p.sh *= 0.6; p.hi += 0.08
             // vòng 12: trời xanh đậm, mây xám nặng và cỏ cây xanh rực là dấu điện thoại. Film quét: trời nhạt ngả lơ, lá cây ngả ô liu
