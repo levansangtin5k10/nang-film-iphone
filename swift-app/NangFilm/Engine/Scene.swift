@@ -476,6 +476,10 @@ enum Auto {
         if !mono && !face { p.wh = 0.18; p.hi += 0.12; p.qk[5] -= 0.18; p.qk[6] -= 0.22 }      // trắng ra trắng, trời xanh bớt đậm
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
         // đoán mù vòng 11 (32/40), 12 (34/40), 13 (26/40), 14 (24/40): cảnh rộng chụp điện thoại vẫn lộ nhất, phần lớn do ống góc rộng và HDR của máy, màu không gỡ hết được. Cảnh rộng lộ vì chi tiết xa nổi khối, vùng tối được nâng sáng kiểu HDR. Film quét nhìn xa mềm hơn, tương phản chung cao hơn
+        // vòng 15: phố, món ăn chụp điện thoại vẫn lộ vì nét gắt, chi tiết nổi khối và màu rực đều khắp ảnh. Bớt nhẹ như cảnh rộng
+        if !s.wide && !face && !mono && m != .night { p.depth = min(p.depth, -0.45); p.mem = max(p.mem, 0.24); p.qk[3] -= 0.1; p.qk[5] -= 0.06; p.sh *= 0.8 }
+        // vòng 15: ảnh đêm điện thoại sáng sạch, vùng tối được nâng. Film đêm tối hơn hẳn, đen sâu, hạt rõ
+        if m == .night && !mono { p.sh *= 0.35; p.bk = min(p.bk, -0.14); p.con += 0.08; p.grain *= 1.3; p.exp -= 0.12 }
         if s.wide && !person {
             p.depth = -0.7; p.mem = max(p.mem, 0.32); p.con += 0.06; p.sh *= 0.6; p.hi += 0.08
             // vòng 12: trời xanh đậm, mây xám nặng và cỏ cây xanh rực là dấu điện thoại. Film quét: trời nhạt ngả lơ, lá cây ngả ô liu
