@@ -377,15 +377,16 @@ final class Tay: XCTestCase {
     /// Rời app ngay giữa lúc app đang tính (Tự động, Đậm chất film, xóa phông, tráng ảnh) rồi quay lại: phải làm xong, không kẹt chữ "Đang…", không báo lỗi.
     func test20RoiGiuaChung() {
         bai = "21roigiua"; step = 0; start("/tmp/anh/danglong1.jpg")
-        func away(_ s: String, _ act: () -> Void) {
+        func away(_ s: String, saving: Bool = false, _ act: () -> Void) {
             act(); usleep(400_000); XCUIDevice.shared.press(.home); sleep(6); app.activate()
             let bad = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Không' OR label CONTAINS 'Chưa' OR label CONTAINS 'lỗi'")).firstMatch
-            idle(); if bad.exists { note("LOI: \(s): quay lại thấy báo \(bad.label)") }; alive(s); shot(s)
+            if saving { _ = app.buttons["Chia sẻ"].waitForExistence(timeout: 240) } else { idle() }      // lưu xong thì nút Lưu thành Chia sẻ
+            if bad.exists { note("LOI: \(s): quay lại thấy báo \(bad.label)") }; alive(s); shot(s)
         }
         away("tudong") { app.buttons["Tự động"].firstMatch.tap() }
         away("damchat") { press("Máy ảnh"); app.buttons["Đậm chất film"].firstMatch.tap() }
         away("xoaphong") { press("Xóa phông"); usleep(500_000); press("Tròn mềm") }
-        away("luu") { press("Lưu") }
+        away("luu", saving: true) { press("Lưu") }
         if !app.buttons["Chia sẻ"].waitForExistence(timeout: 60) { note("LOI: rời app lúc đang lưu, quay lại chưa thấy nút Chia sẻ") }
     }
 }
