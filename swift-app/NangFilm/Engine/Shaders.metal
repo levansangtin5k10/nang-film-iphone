@@ -439,6 +439,7 @@ struct FocusU {
     float night;                         // ảnh đêm tới mức nào, 0...1
     float foam;                          // kẽ lá, giọt nắng được trả lại độ sáng gấp mấy lần
     float calm;                          // 1 = ảnh không có chủ thể tách riêng (căn phòng, bàn ăn, con phố): vùng nét dày hơn, mờ tăng từ từ
+    float dull;                          // trời âm u tới mức nào (Scene.overcast): không có nắng xuyên lá thì đốm mềm như cũ, không thành rừng đĩa
 };
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
@@ -518,7 +519,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
         float spot = smoothstep(.04, .15, top - ring) * smoothstep(.65, .92, top);      // chỉ chỗ thật chói: trời âm u lá sáng vừa không thành rừng đốm (xedap0 đốm giảm 70%, ảnh nắng giảm 25%; lượt 339: bộ lá nắng gần như y nguyên, số đốm 66 xuống 63)
         // đỉnh thật: sáng hơn mọi điểm quanh nó. Mảng cháy trắng thì mọi điểm bằng nhau, chỉ lấy phần lõi, mép mảng nhường sáng cho lõi
         float peak = max(smoothstep(0., .02, top - nb), smoothstep(-.02, 0., top - nb) * smoothstep(.85, .98, low / max(top, 1e-3)));
-        lift = mix(1., mix(.3, 6., peak), spot * big);
+        lift = mix(1., mix(.3, 6., peak), spot * big * (1. - u.dull));
     }
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around))) * lift;
     if (u.foam > 0.) {      // kẽ lá, giọt nắng: lòng đốm ngả kem như trên film
@@ -546,7 +547,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
     float2 z = float2(u.zx, u.zy), p = in.uv; float R = coc.sample(lin, p).r * u.R;
     if (R < .5) { float4 s = back.sample(linM, p, level(0.)); return s.a > 1e-3 ? float4(s.rgb / s.a, 1.) : float4(0.); }
     float4 hs = back.sample(linM, p, level(max(0., log2(R * u.gap) + 2.)));
-    float hot = smoothstep(.2, .4, max(hs.r, max(hs.g, hs.b)) / max(hs.a, 1e-3));      // chỗ phông tối, phẳng (cột, tường) lấy mẫu ở mức thô như cũ cho mịn, khỏi lấm tấm (trasua0, lượt 331); chỗ có nắng lá lấy mẫu mịn cho mép đĩa gọn
+    float hot = smoothstep(.2, .4, max(hs.r, max(hs.g, hs.b)) / max(hs.a, 1e-3)) * (1. - u.dull);      // chỗ phông tối, phẳng (cột, tường) lấy mẫu ở mức thô như cũ cho mịn, khỏi lấm tấm (trasua0, lượt 331); chỗ có nắng lá lấy mẫu mịn cho mép đĩa gọn
     float lod = max(0., log2(R * u.gap) - mix(.2, mix(1.3, .5, smoothstep(2.5, 6., R * u.gap)), hot));      // lấy mẫu ở mức ảnh mịn hơn: mép đĩa gọn như bong bóng trên film (lượt 328, mô phỏng khớp ảnh dựng)
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
     float4 s = float4(0.); float3 tone = float3(1e-5); float full = 0.;
@@ -571,7 +572,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
 }
 /// Lấp các khe giữa những điểm lấy mẫu, đốm sáng thành đĩa đều màu.
 fragment float4 fillFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]], texture2d<float> coc [[texture(1)]]) {
-    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * u.gap * .7; float4 s = t.sample(lin, p);
+    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * u.gap * mix(.7, 1.1, u.dull); float4 s = t.sample(lin, p);
     if (r < .5) return s;
     for (int i = 0; i < 14; i++) { float f = float(i) + .5; s += t.sample(lin, p + gold(f, 1.3) * sqrt(f / 14.) * r / z); }
     return s.a > 1e-4 ? float4(s.rgb / s.a, 1.) : float4(0.);

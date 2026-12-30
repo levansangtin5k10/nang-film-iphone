@@ -29,6 +29,7 @@ final class Subject: @unchecked Sendable {
         func at(_ x: CGFloat, _ y: CGFloat) -> Int { v.isEmpty ? 0 : Int(v[min(h - 1, max(0, Int(y * CGFloat(h)))) * w + min(w - 1, max(0, Int(x * CGFloat(w))))]) }
     }
     private(set) var sun: Float = 0               // ảnh ban ngày tới mức nào, 0...1
+    var dull: Float { scene.overcast }            // trời âm u tới mức nào (Scene.overcast)
     private var things = Labels(), people = Labels()
     private var handler: VNImageRequestHandler?, found: VNInstanceMaskObservation?, folk: VNInstanceMaskObservation?
     private var whole: [Int: [Int]] = [:]     // vật -> những người mà nó chỉ mới tách được một phần
