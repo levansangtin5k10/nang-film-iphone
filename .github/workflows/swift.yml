@@ -118,7 +118,7 @@ jobs:
             ${{ env.LA && 'anhmau-' || 'anh-' }}
       - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json
       - name: Dựng ảnh
-        env: { NHANH: 1, PHONG: "${{ contains(github.event.head_commit.message, '[phong]') && '1' || '' }}", ONG: "${{ contains(github.event.head_commit.message, '[ong]') && '1' || '' }}" }
+        env: { NHANH: 1, PHONG: "${{ contains(github.event.head_commit.message, '[phong]') && '1' || '' }}", ONG: "${{ contains(github.event.head_commit.message, '[ong]') && '1' || '' }}", BOH: "${{ contains(github.event.head_commit.message, '[boh]') && '1' || '' }}" }
         run: mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt | tail -20
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() }}

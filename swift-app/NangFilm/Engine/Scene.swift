@@ -27,6 +27,10 @@ struct Scene {
         return has("building", "house", "tower", "castle", "bridge", "monument", "cityscape", "storefront", "mountain", "hill", "sky", "blue_sky", "cloudy", "ocean", "water_body", "beach", "sand", "rice_field", "land") > 0.3
     }
 
+    /// Tranh vẽ, bản khắc, trang sách chụp lại: cả mặt giấy nằm trên một mặt phẳng. Lượt 317: hai bản khắc gắn nhãn illustrations 0,94 và 0,71, ảnh chụp thật cao nhất 0,31.
+    /// Không hỏi nhãn "art": người xăm hình cũng được gắn art 0,65 (dandan0, lượt 325). Ảnh có người thật rõ thì không phải tranh.
+    var flat: Bool { has("illustrations", "document", "printed_page", "drawing", "painting", "sketch") > 0.5 && has("people", "adult", "child", "baby") < 0.5 && faces.isEmpty }
+
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
         if mask.isEmpty || x < 0 || y < 0 || x > 1 || y > 1 { return 0 }
         let X = min(254.999, max(0, Float(x) * 256 - 0.5)), Y = min(254.999, max(0, Float(y) * 256 - 0.5)), u = Int(X), v = Int(Y), a = X - Float(u), b = Y - Float(v), j = v * 256 + u

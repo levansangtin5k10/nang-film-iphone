@@ -82,10 +82,13 @@ if os.environ.get('LA'):
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, 'look': 'goc', **k} for n in P if os.path.exists(f'{a}/{n}.jpg') for t, k in (
             ('0goc', dict(p=goc)), ('ong0', dict(p=dict(goc, bo=.42))), ('ong1', dict(p=dict(goc, bo=.42, bl=1))), ('ongcham', dict(p=dict(goc, bo=.42, bl=1, bx=.5, by=.75))))]
     elif os.environ.get('ONG'):     # soi bong bóng trên ảnh ngoài trời nhiều lá (các ảnh này đã dùng để chỉnh, không còn là ảnh lạ)
-        K = [f'{n}{i}' for n in ('dandan', 'trasua', 'meoden', 'hoahong', 'caycanh', 'aodai', 'chochay', 'dachau', 'rung') for i in (0, 1)]
+        K = [f'{n}{i}' for n in ('dandan', 'trasua', 'meoden', 'hoahong', 'caycanh', 'aodai', 'chochay', 'dachau', 'rung', 'tocbay', 'mu', 'nonla', 'kinh') for i in (0, 1)]
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, **k} for n in K if os.path.exists(f'{a}/{n}.jpg') for t, k in (
-            ('0goc', dict(look='goc', p=goc)), ('ong1', dict(look='goc', p=dict(goc, bo=.4, bl=1))), ('ongmax1', dict(look='goc', p=dict(goc, bo=.7, bl=1))), ('ong0', dict(look='goc', p=dict(goc, bo=.4))),
+            ('0goc', dict(look='goc', p=goc)), ('ong1', dict(look='goc', p=dict(goc, bo=.4, bl=1))), ('ongmax1', dict(look='goc', p=dict(goc, bo=.7, bl=1))), ('ong0', dict(look='goc', p=dict(goc, bo=.4), matte=f'{o}/{n}_matte.png')),
             ('phim1', dict(look='hanoi', p=dict(goc, bo=.4, bl=1, amt=.85, grain=.18))), ('motd', dict(beauty=0, p={'date': False, 'bo': .4})))]
+        if os.environ.get('BOH'):     # thử độ chói đốm: cùng ảnh, Tròn mềm ở mức Tự động, đổi boh
+            J = [j for j in J if j['out'].endswith(('_0goc.png', '_ong0.png'))] + [dict(j, out=j['out'].replace('_ong0', f'_ongb{int(b * 100)}'), p=dict(j['p'], boh=b)) for j in J if j['out'].endswith('_ong0.png') for b in (.65, .8)]
+            for j in J: j.pop('matte', None) if '_ongb' in j['out'] else None
     json.dump(J, sys.stdout); sys.exit()
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = sorted((j for j in J if mo(j) == (sys.argv[3] == 'mo')), key=lambda j: '_F' not in j['out'])     # phần xóa phông dựng trước để xem sớm
@@ -97,7 +100,7 @@ if os.environ.get('ONG'):     # soi đủ 11 ống kính, và phông chuẩn c�
     J = [j for j in J if j['out'].endswith('_mo0.png')]
     LX = [f'{n}{i}' for n in ('laxanh', 'duoitan', 'congvien') for i in (0, 1)]
     J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1000, 'scene': True, **k} for n in LX if have(n) for t, k in (
-        ('0goc', dict(look='goc', p=goc)), ('ong0', dict(look='goc', p=dict(goc, bo=.4))), ('ong1', dict(look='goc', p=dict(goc, bo=.4, bl=1))), ('ongmax1', dict(look='goc', p=dict(goc, bo=.7, bl=1))), ('ong2', dict(look='goc', p=dict(goc, bo=.6, bl=2))))]
+        ('0goc', dict(look='goc', p=goc)), ('ong0', dict(look='goc', p=dict(goc, bo=.4), matte=f'{o}/{n}_matte.png')), ('ong1', dict(look='goc', p=dict(goc, bo=.4, bl=1))), ('ongmax1', dict(look='goc', p=dict(goc, bo=.7, bl=1))), ('ong2', dict(look='goc', p=dict(goc, bo=.6, bl=2))))]
     J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_motd.png', 'side': 1000, 'scene': True, 'beauty': 0, 'p': {'date': False, 'bo': .4}} for n in LX + ['caphe0', 'caphe1', 'chandung20', 'cuoi0', 'cuoi1', 'treem0', 'xe1', 'pho0', 'ngoi0', 'ngoi1', 'choden0', 'danglong0', 'xedap0', 'xedap1', 'selfie0', 'tocxoan0'] if have(n)]
     J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ong{i}.png', 'look': 'goc', 'scene': True, 'side': 1000, 'p': dict(goc, bo=.8, bl=i)} for n in ('pho0', 'caphe1', 'xe1', 'treem0', 'danglong1', 'choden0') if have(n) for i in (0, 7, 8, 1, 2, 3, 4, 5, 6, 9, 10)]
     J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ongmax{i}.png', 'look': 'goc', 'scene': True, 'side': 1000, 'p': dict(goc, bo=1, bl=i)} for n in ('caphe1', 'ngoi0', 'ngoi1', 'choden1', 'cuoi1', 'chandung21') if have(n) for i in (0, 1)]
