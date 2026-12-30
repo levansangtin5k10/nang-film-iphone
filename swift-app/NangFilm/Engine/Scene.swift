@@ -385,6 +385,7 @@ enum Auto {
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
         let s = src.scene, m = mood(s), L = choices(s, m), r = L[turn % L.count]
         light(&p, s); p.warm = p.aw; p.mem = 0
+        if (0..<5).contains(where: { base($0, true) == p.cvs || base($0, false) == p.cvs }) { p.cvs = Params.Curves() }      // đường màu do nút Đậm chất film đặt lần trước, không phải của người dùng
         // vùng tối kéo sáng trưng và vùng sáng ép xám là dấu vết rõ nhất của ảnh điện thoại: film để tối ra tối, trắng ra trắng
         p.sh *= 0.65; p.hi *= 0.4
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
@@ -455,7 +456,8 @@ enum Auto {
         let deep = !mono && deepSkin(s, under: 43), face = p.smooth > 0 && !mono && !deep, roll = p.lk % 5
         if face { p.look = "mem160"; p.amt = 1; p.sat += 0.36; p.hi += 0.1; p.wh = 0.15 } else if !mono {
             if deep { p.look = "vang200"; p.amt = 1 }
-            else if turn == 0 && (p.look == "hanoi" || p.look == "vang200") { p.look = p.lk % 2 == 0 ? "vang200" : "xanh400"; p.amt = p.lk % 2 == 0 ? 1 : 0.9 }      // đoán mù: màu Hà Nội lần nào cũng lộ; nửa vàng nắng, nửa lục mát thì khó đoán hơn cả
+            else if turn == 0 && (p.look == "hanoi" || p.look == "vang200") { p.look = ["vang200", "mem160", "xanh400"][p.lk % 3]; p.amt = p.lk % 3 == 2 ? 0.9 : 1 }      // đoán mù: màu Hà Nội lần nào cũng lộ; ba màu thay nhau, bớt màu lục mát vì cảnh rộng hay lộ
+            else if turn == 0 && p.look == "chieu" && s.has("food", "tableware") > 0.5 { p.look = p.lk % 2 == 0 ? "vang200" : "mem160"; p.sat += 0.2 }      // món ăn dưới đèn vàng không phải hoàng hôn, đừng phủ cam
             let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
             p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.52); p.tint -= [0.85, 0.35, -0.2, 0.65, 0.2][roll] * g; p.warm += (deep ? 0 : [-0.05, -0.33, -0.18, -0.4, 0.05][roll]) * g
         }
@@ -472,7 +474,7 @@ enum Auto {
         p.ana = 0.4; p.shp = 0.08; p.fringe = mono ? 0 : 0.12
         if !mono { p.qs[0] -= 0.12; p.qs[1] -= person ? 0 : 0.12 }       // đỏ và cam trên film dịu hơn
         if p.look == "xanh400" { p.con -= 0.12 }       // màu này vốn gắt hơn
-        if face && p.cvs.b == Params.Curves.id { p.cvs.b = [0, 0.232, 0.495, 0.75, 1] }       // tóc đen phản trời: bớt lam ở vùng tối, da giữ nguyên
+        if !mono && p.cvs == Params.Curves() { p.cvs = base(deep ? 0 : p.lk / 2 % 5, face) }
         p.vig = m == .night ? 0.1 : 0.14
         p.hal = mono ? 0 : m == .night ? 0.45 : max(0.2, p.hal); p.bm = max(p.bm, 0.16)
         // vệt lọt sáng chỉ thỉnh thoảng có, khoảng bốn tấm một lần, như cuộn phim thật. Đen trắng thì không, đêm và hoàng hôn thì nhẹ
@@ -481,6 +483,18 @@ enum Auto {
         p.date = !mono && src.dated; p.ds = 0; p.day = -1       // ngày chụp thật của ảnh, in cam ở góc; ảnh không ghi ngày thì thôi, in ngày hôm nay là lộ
         if face && m != .golden && m != .night { scan(&p, src, rd, roll) }
         if p.frame == 0 { p.frame = 5 }
+    }
+
+    /// Đen và trắng của từng cuộn, từng máy quét: có cuộn đen sâu, có cuộn bạc, vùng tối ngả đỏ, lục hay tím nhẹ, trắng không phải lúc nào cũng tới đỉnh.
+    /// Đo 140 ảnh quét thật: điểm đen trải từ 1 tới 11, trắng từ 88 tới 99, vùng tối lệch lục đỏ từ -4 tới 5. Trước đây tấm nào của app cũng đen 4 và xám hẳn.
+    /// Có mặt người thì bớt lam ở vùng tối, để tóc đen không phản màu trời.
+    private static func base(_ kind: Int, _ face: Bool) -> Params.Curves {
+        let k: [Float] = [[0, 0, 0, 1], [0.016, 0.012, 0.004, 0.99], [-0.008, 0.01, 0.004, 1], [0.012, -0.002, 0.012, 0.975], [0.015, 0.018, 0.02, 0.955]][kind]
+        func line(_ d: Float, _ low: Float = 0) -> [Float] { [max(0, d * 0.8), 0.25 + d + low, 0.5 + d * 0.3 + low * 0.3, 0.75, k[3]] }
+        var c = Params.Curves()
+        if kind > 0 { c.r = line(k[0]); c.g = line(k[1]) }
+        if kind > 0 || face { c.b = line(k[2], face ? -0.018 : 0) }
+        return c
     }
 
     /// Cân màu như máy quét phim: phần gần xám ở vùng giữa chỉ còn ấm rất nhẹ. Đo trên 20 chân dung film: vàng chỉ dư khoảng 1 tới 3 phần trăm, ảnh điện thoại dư gấp mấy lần.
