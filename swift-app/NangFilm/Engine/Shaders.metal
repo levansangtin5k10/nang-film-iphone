@@ -515,7 +515,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
             float3 q = t.sample(lin, in.uv + d * max(1.5, mn * .0022)).rgb; float e = max(q.r, max(q.g, q.b)); nb = max(nb, e); low = min(low, e);
             float3 v = t.sample(lin, in.uv + d * max(3.5, mn * .0055)).rgb; ring += max(v.r, max(v.g, v.b)) / 8.;
         }
-        float spot = smoothstep(.04, .15, top - ring) * smoothstep(.45, .8, top);
+        float spot = smoothstep(.04, .15, top - ring) * smoothstep(.65, .92, top);      // chỉ chỗ thật chói: trời âm u lá sáng vừa không thành rừng đốm (xedap0 đốm giảm 70%, ảnh nắng giảm 25%; lượt 339: bộ lá nắng gần như y nguyên, số đốm 66 xuống 63)
         // đỉnh thật: sáng hơn mọi điểm quanh nó. Mảng cháy trắng thì mọi điểm bằng nhau, chỉ lấy phần lõi, mép mảng nhường sáng cho lõi
         float peak = max(smoothstep(0., .02, top - nb), smoothstep(-.02, 0., top - nb) * smoothstep(.85, .98, low / max(top, 1e-3)));
         lift = mix(1., mix(.3, 6., peak), spot * big);
@@ -545,7 +545,9 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
 fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], constant float4 *O [[buffer(1)]], texture2d<float> back [[texture(0)]], texture2d<float> coc [[texture(1)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv; float R = coc.sample(lin, p).r * u.R;
     if (R < .5) { float4 s = back.sample(linM, p, level(0.)); return s.a > 1e-3 ? float4(s.rgb / s.a, 1.) : float4(0.); }
-    float lod = max(0., log2(R * u.gap) - mix(1.3, .5, smoothstep(2.5, 6., R * u.gap)));      // lấy mẫu ở mức ảnh mịn hơn: mép đĩa gọn như bong bóng trên film (lượt 328, mô phỏng khớp ảnh dựng)
+    float4 hs = back.sample(linM, p, level(max(0., log2(R * u.gap) + 2.)));
+    float hot = smoothstep(.2, .4, max(hs.r, max(hs.g, hs.b)) / max(hs.a, 1e-3));      // chỗ phông tối, phẳng (cột, tường) lấy mẫu ở mức thô như cũ cho mịn, khỏi lấm tấm (trasua0, lượt 331); chỗ có nắng lá lấy mẫu mịn cho mép đĩa gọn
+    float lod = max(0., log2(R * u.gap) - mix(.2, mix(1.3, .5, smoothstep(2.5, 6., R * u.gap)), hot));      // lấy mẫu ở mức ảnh mịn hơn: mép đĩa gọn như bong bóng trên film (lượt 328, mô phỏng khớp ảnh dựng)
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
     float4 s = float4(0.); float3 tone = float3(1e-5); float full = 0.;
     // mỗi điểm ảnh dịch bộ điểm lấy mẫu một chút theo hướng riêng: lấy mẫu mịn cho mép đĩa gọn mà không thành vân chấm, bước làm mịn sau cùng gộp lại. Dịch chứ không xoay để đốm lục giác, trái tim giữ hình. Lượt 331: hết vân chấm trên đĩa lớn (hoahong0 Bong bóng max) mà mép vẫn gọn
