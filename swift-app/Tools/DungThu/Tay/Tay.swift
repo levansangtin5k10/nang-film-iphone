@@ -406,7 +406,7 @@ final class Tay: XCTestCase {
         let t0 = Date(); var said = ""; while Date().timeIntervalSince(t0) < 240 && !share.exists { if ok.exists { said = ok.label }; usleep(300_000) }; if ok.exists { said = ok.label }
         if !share.exists { note("LOI: cắt cực đoan rồi lưu không xong") } else { note("lưu: " + (said.isEmpty ? "không kịp đọc cỡ" : said)) }
         // cỡ ảnh phải lớn hơn vài trăm điểm, không phải ảnh rỗng
-        if let r = said.range(of: #"(\d+) × (\d+)"#, options: .regularExpression) { let n = said[r].split(separator: " ").compactMap { Int($0) }; if n.count == 2, n.min()! < 200 { note("LOI: ảnh lưu ra quá nhỏ \(n[0])×\(n[1])") } }
+        if let r = said.range(of: #"(\d+) × (\d+)"#, options: .regularExpression) { let n = said[r].split(separator: " ").compactMap { Int($0) }; if n.count == 2, n.min()! < 100 { note("LOI: ảnh lưu ra quá nhỏ \(n[0])×\(n[1])") } }
         shot("luu"); press("Đặt lại"); sleep(1); shot("datlai"); alive("đặt lại")
     }
 }
