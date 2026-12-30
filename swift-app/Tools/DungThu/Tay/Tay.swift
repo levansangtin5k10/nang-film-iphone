@@ -268,8 +268,8 @@ final class Tay: XCTestCase {
         idle(); alive("đổi mục khi đang Tự động"); shot("doimuc")
         // bấm Tự động năm lần liền
         var n = 0; for _ in 0..<5 { if auto.isEnabled { auto.tap(); n += 1 }; usleep(200_000) }; note("Tự động nhận \(n) lần chạm"); idle(); alive("Tự động liền tay"); shot("tudong5")
-        // bật tắt Đậm chất film liên tục
-        let f = app.buttons["Đậm chất film"].firstMatch; n = 0; for _ in 0..<6 { if f.exists && f.isHittable && f.isEnabled { f.tap(); n += 1 }; usleep(250_000) }
+        // bật tắt Đậm chất film liên tục (nút chỉ hiện ở mục Máy ảnh và Film)
+        press("Máy ảnh"); usleep(500_000); let f = app.buttons["Đậm chất film"].firstMatch; n = 0; for _ in 0..<6 { if f.exists && f.isHittable && f.isEnabled { f.tap(); n += 1 }; usleep(250_000) }
         note("Đậm chất film nhận \(n) lần chạm"); idle(); alive("Đậm chất film liền tay"); shot("film6")
         // hoàn tác tới hết rồi làm lại tới hết
         let u = app.buttons["Hoàn tác"].firstMatch; n = 0; while u.exists && u.isEnabled && n < 40 { u.tap(); n += 1; usleep(120_000) }; note("hoàn tác \(n) lần"); idle(); alive("hoàn tác dồn dập"); shot("hoantac")
@@ -283,9 +283,11 @@ final class Tay: XCTestCase {
         let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)); mid.doubleTap(); usleep(300_000); swipeOn(-150, 80); mid.doubleTap(); sleep(1); alive("phóng to"); shot("phong")
         // lưu rồi đổi mục ngay khi đang lưu
         press("Lưu"); usleep(300_000); press("Xóa phông"); press("Film")
-        let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
-        if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: đổi mục lúc đang lưu thì không thấy báo đã lưu") }
-        if !app.buttons["Chia sẻ"].waitForExistence(timeout: 10) { note("LOI: lưu xong không thấy nút Chia sẻ") }; shot("luu")
+        // dòng báo chỉ hiện 2,6 giây mà mỗi lần hỏi màn hình mất gần một giây: lấy nút Chia sẻ làm bằng chứng đã lưu, dòng báo thấy được thì ghi thêm
+        let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch, share = app.buttons["Chia sẻ"].firstMatch
+        let t0 = Date(); var told = false; while Date().timeIntervalSince(t0) < 240 && !share.exists { if ok.exists { told = true; note(ok.label) }; usleep(300_000) }
+        if !share.exists { note("LOI: đổi mục lúc đang lưu thì lưu không xong sau 240 giây") } else { note("lưu xong sau \(Int(Date().timeIntervalSince(t0))) giây" + (told || ok.exists ? "" : ", không kịp thấy dòng báo")) }
+        shot("luu")
         // mở máy ảnh rồi đóng ngay, ba lần liền
         for i in 0..<3 {
             app.buttons["Chụp ảnh"].firstMatch.tap(); let x = app.buttons["Đóng"].firstMatch
