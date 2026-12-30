@@ -144,7 +144,7 @@ struct LookCell: View {
                 .overlay(alignment: .topTrailing) { if hint { Circle().fill(Theme.sun).frame(width: 9, height: 9).padding(5).accessibilityLabel("Hợp ảnh này") } }
                 .overlay(alignment: .topLeading) { if pinned { Image(systemName: "pin.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.ink).padding(4).background(.black.opacity(0.45), in: Circle()).padding(3).accessibilityLabel("Đã ghim") } }
                 .overlay(alignment: .bottomTrailing) { if ProTag.shows(pro) { ProTag().padding(5) } }
-            Text(name).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
+            Text(name).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
         }.frame(width: 72).accessibilityElement(children: .combine).accessibilityValue(ProTag.shows(pro) ? "Pro" : "").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
