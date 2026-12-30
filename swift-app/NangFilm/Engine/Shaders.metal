@@ -509,14 +509,16 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     // Bù đều cả mảng sáng thì mảng đó nở thành quầng mờ, giữa đặc. Chỉ dồn khi đĩa đủ to; sát mặt nét giữ như cũ để không lóe chấm gắt.
     float big = smoothstep(.35, .75, coc.sample(lin, in.uv).r * u.R / (mn * .0125)) * (1. - saturate(u.night)), lift = 1.;
     if (big > 0.) {      // điểm sáng nổi hẳn lên so với vòng quanh nó (lá bóng nắng, kẽ lá, giọt nước); mảng sáng rộng như trời, tường thì không
-        float top = max(o.r, max(o.g, o.b)), nb = 0., ring = 0.;
+        float top = max(o.r, max(o.g, o.b)), nb = 0., low = 9., ring = 0.;
         for (int i = 0; i < 8; i++) {
             float f = float(i) * .7854; float2 d = float2(cos(f), sin(f)) / z;
-            float3 q = t.sample(lin, in.uv + d * max(1.5, mn * .0022)).rgb; nb = max(nb, max(q.r, max(q.g, q.b)));
+            float3 q = t.sample(lin, in.uv + d * max(1.5, mn * .0022)).rgb; float e = max(q.r, max(q.g, q.b)); nb = max(nb, e); low = min(low, e);
             float3 v = t.sample(lin, in.uv + d * max(3.5, mn * .0055)).rgb; ring += max(v.r, max(v.g, v.b)) / 8.;
         }
         float spot = smoothstep(.04, .15, top - ring) * smoothstep(.45, .8, top);
-        lift = mix(1., mix(.3, 5., smoothstep(-.02, .004, top - nb)), spot * big);
+        // đỉnh thật: sáng hơn mọi điểm quanh nó. Mảng cháy trắng thì mọi điểm bằng nhau, chỉ lấy phần lõi, mép mảng nhường sáng cho lõi
+        float peak = max(smoothstep(0., .02, top - nb), smoothstep(-.02, 0., top - nb) * smoothstep(.85, .98, low / max(top, 1e-3)));
+        lift = mix(1., mix(.3, 6., peak), spot * big);
     }
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around))) * lift;
     if (u.foam > 0.) {      // kẽ lá, giọt nắng: lòng đốm ngả kem như trên film
