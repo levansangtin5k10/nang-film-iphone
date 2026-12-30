@@ -9,6 +9,7 @@ struct EditorView: View {
     @State private var share = false
     @State private var shoot = false
     @State private var proof = false       // tờ in thử
+    @State private var lastCam: String?    // film chọn trong máy ảnh mà chưa chụp: mở lại máy ảnh vẫn là film đó
     @AppStorage("coach") private var coached = false
     @Environment(\.scenePhase) private var phase
 
@@ -30,7 +31,7 @@ struct EditorView: View {
             let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
             if let k = try? Editor.keep(u) { m.open(k) } else { m.flash("Không đọc được file này.") }
         }
-        .fullScreenCover(isPresented: $shoot) { CameraScreen(start: m.cam) { url, cam, portrait in shoot = false; if let url { m.open(url, camera: cam, portrait: portrait) } } library: { shoot = false; Task { try? await Task.sleep(for: .seconds(0.55)); library = true } } }
+        .fullScreenCover(isPresented: $shoot) { CameraScreen(start: lastCam ?? m.cam) { url, cam, portrait in shoot = false; lastCam = url == nil ? cam : nil; if let url { m.open(url, camera: cam, portrait: portrait) } } library: { shoot = false; Task { try? await Task.sleep(for: .seconds(0.55)); library = true } } }
         .fullScreenCover(isPresented: $proof) { ProofScreen(start: m.cam) { proof = false } }
         .sheet(isPresented: $share) { if let u = m.saved { ShareSheet(items: [u]).presentationDetents([.medium, .large]) } }
         .sheet(isPresented: Bindable(m).about) { AboutSheet { coached = false } }
@@ -84,7 +85,7 @@ struct EditorView: View {
                 if m.saved != nil { Button { m.save() } label: { Label("Lưu thêm một bản", systemImage: "square.and.arrow.down") } }
                 Picker("Định dạng", selection: Bindable(m).format) { ForEach(Photo.Format.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
             } label: { Text(tr(m.saved == nil ? "Lưu" : "Chia sẻ")).font(.system(size: 16, weight: .semibold)).lineLimit(1).fixedSize().padding(.horizontal, m.saved == nil ? 17 : 13).frame(height: 40).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) } primaryAction: { if m.saved == nil { m.save() } else { share = true } }
-                .disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Giữ để chọn HEIC hoặc JPEG")
+                .disabled(!m.hasPhoto || m.busy != nil).opacity(!m.hasPhoto || m.busy != nil ? 0.5 : 1).accessibilityHint("Giữ để chọn HEIC hoặc JPEG")      // khóa lúc đang bận thì mờ đi như nút Tự động, khỏi tưởng app đơ
         }.padding(.horizontal, 14).padding(.vertical, 4)
     }
     /// Chỉ hiện ở màn hình chào, lúc chưa mở ảnh nào. Khi đang làm ảnh thì mục này nằm trong nút Mở ảnh, giữ để thấy.

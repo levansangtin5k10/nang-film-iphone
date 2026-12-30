@@ -323,6 +323,8 @@ final class Tay: XCTestCase {
         if timer.waitForExistence(timeout: 5) { timer.tap(); usleep(300_000); if shutter.isEnabled { shutter.tap() }; usleep(800_000); shot("demgio"); app.buttons["Đóng"].firstMatch.tap(); sleep(5); alive("đóng khi đang hẹn giờ"); shot("dongdem")
             if app.buttons["Chụp"].exists && app.buttons["Chụp"].isHittable { note("LOI: đã đóng mà vẫn còn màn chụp") }
             app.buttons["Chụp ảnh"].firstMatch.tap(); if !shutter.waitForExistence(timeout: 30) { note("LOI: mở lại máy ảnh không được") }; sleep(2)
+            // đóng mà chưa chụp: mở lại vẫn phải là film đã chọn bằng vuốt ở trên
+            if !app.staticTexts["Kỷ Niệm"].exists { note("LOI: mở lại máy ảnh không nhớ film đã chọn") }
             // trả hẹn giờ về tắt
             for _ in 0..<2 where (timer.value as? String ?? "") != "Tắt" { timer.tap(); usleep(300_000) }
         }
