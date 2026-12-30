@@ -23,6 +23,7 @@ struct AboutSheet: View {
     @Environment(\.dismiss) private var dismiss
     let guide: () -> Void
     @State private var pro = false
+    @AppStorage("motkhung") private var plain = true      // như trong menu Máy phim, xem Shooter.plain
     private var version: String {
         let i = Bundle.main.infoDictionary ?? [:]; return "\(i["CFBundleShortVersionString"] as? String ?? "") (\(i["CFBundleVersion"] as? String ?? ""))"
     }
@@ -34,6 +35,9 @@ struct AboutSheet: View {
                     Button { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } label: { row("Ngôn ngữ và quyền truy cập", "arrow.up.forward") }
                     Button { dismiss(); guide() } label: { row("Xem lại hướng dẫn thao tác", "hand.draw") }
                 } footer: { Text("HEIC nhẹ hơn mà vẫn giữ dải màu rộng. JPEG mở được ở mọi nơi.") }
+                Section {
+                    Toggle("Sáng tối tự nhiên", isOn: $plain).tint(Theme.sun)
+                } header: { Text("Máy ảnh") } footer: { Text("Cả khung hình dùng chung một mức sáng tối, nên trời và bóng tối gần với phim hơn. Tắt thì để iPhone tự cân từng vùng.") }
                 Section {
                     Button { pro = true } label: { row(Store.shared.isPro ? "Nắng Film Pro: đang dùng" : "Nắng Film Pro", "sun.max") }
                     Button { pro = true } label: { row("Nhập mã tặng", "gift") }

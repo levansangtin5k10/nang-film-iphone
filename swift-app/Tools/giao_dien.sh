@@ -81,6 +81,8 @@ nho)
     for i in 1 4; do shot ngang_$NN$i ${E}_TAB=$i ${E}_PHOTO=/tmp/anh/$NGANG.jpg ${E}_DAQUEN=1; done
     shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8
   done ;;
+caidat)
+  LAU=300; may nho iPhone-SE-3rd-generation; for NN in vi en; do shot caidat_$NN ${E}_ABOUT=1; done ;;
 cat)
   # cắt tự do: khung đang kéo, sau khi cắt, cắt trên ảnh nghiêng, cắt khi khóa tỉ lệ
   may to iPhone-17-Pro; for i in 1 2 3 4; do shot cat$i ${E}_TAB=8 ${E}_CROP=$i; done ;;
