@@ -419,7 +419,7 @@ final class Tay: XCTestCase {
         press("Lưu"); if !buy.waitForExistence(timeout: 20) { note("LOI: chỉnh bằng máy Pro mà lưu không hỏi mua") }; shot("hoimua")
         let later = app.buttons["pro.dong"].firstMatch; if later.exists { later.tap() } else { app.swipeDown(velocity: .fast) }
         sleep(2); if buy.exists { note("LOI: không đóng được màn hình mua") }; alive("đóng màn mua")
-        press("Nắng 35"); sleep(2); press("Lưu")
+        press("Dùng 1 Lần"); sleep(2); press("Lưu")
         if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: đổi về máy thường mà vẫn không lưu được") }; if buy.exists { note("LOI: máy thường mà vẫn hỏi mua") }; shot("luu")
     }
 }
