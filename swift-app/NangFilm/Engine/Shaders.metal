@@ -548,7 +548,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
     float lod = max(0., log2(R * u.gap) - mix(1.3, .5, smoothstep(2.5, 6., R * u.gap)));      // lấy mẫu ở mức ảnh mịn hơn: mép đĩa gọn như bong bóng trên film (lượt 328, mô phỏng khớp ảnh dựng)
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
     float4 s = float4(0.); float3 tone = float3(1e-5); float full = 0.;
-    // mỗi điểm ảnh dịch bộ điểm lấy mẫu một chút theo hướng riêng: lấy mẫu mịn cho mép đĩa gọn mà không thành vân chấm, bước làm mịn sau cùng gộp lại. Dịch chứ không xoay để đốm lục giác, trái tim giữ hình
+    // mỗi điểm ảnh dịch bộ điểm lấy mẫu một chút theo hướng riêng: lấy mẫu mịn cho mép đĩa gọn mà không thành vân chấm, bước làm mịn sau cùng gộp lại. Dịch chứ không xoay để đốm lục giác, trái tim giữ hình. Lượt 331: hết vân chấm trên đĩa lớn (hoahong0 Bong bóng max) mà mép vẫn gọn
     float a = fract(52.9829189 * fract(dot(p * z, float2(.06711056, .00583715)))) * 6.2832; float2 jit = float2(cos(a), sin(a)) * .5 * u.gap * (u.mode > 1.5 ? 0. : 1.);
     for (int i = 0; i < int(u.count); i++) {
         float2 o = O[i].xy + jit;
