@@ -459,7 +459,7 @@ struct CameraScreen: View {
                 filmButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(.trailing, 10).padding(.top, 10).opacity(exposed == nil ? 1 : 0)
                 }
                 if blink { Color.black }
-                if denied { VStack(spacing: 12) { Text("Nắng Film chưa được dùng máy ảnh.").font(.system(size: 16, weight: .medium)); Button("Mở Cài đặt") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }.buttonStyle(.borderedProminent) } }
+                if denied { VStack(spacing: 12) { Text("Nắng Film chưa được dùng máy ảnh.").font(.system(size: 16, weight: .medium)); Button { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } label: { Text("Mở Cài đặt").foregroundStyle(Theme.bg) }.buttonStyle(.borderedProminent).tint(Theme.sun) } }
             }.contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 14).onChanged { d in
                 if pinching { return }
