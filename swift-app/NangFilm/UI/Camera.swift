@@ -32,7 +32,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     func start(_ result: @escaping @Sendable (Bool) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             guard ok else { result(false); return }
-            self.q.async { let old = self.ready, r = old || self.setup(); if r { if !old { self.depthOn(); self.sizeFrames() }; self.live = true; self.session.startRunning() }; result(r) }
+            self.q.async { let old = self.ready, r = old || self.setup(); if r { if !old { self.depthOn(); self.sizeFrames() }; self.live = true; self.session.startRunning(); if let d = self.device { self.flat(d) } }; result(r) }
         }
     }
     func stop() { q.async { self.live = false; self.dropLong(); self.session.stopRunning() } }
@@ -66,8 +66,19 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         var L: [CGFloat] = [1]; if wide { L.insert(1 / unit, at: 0) }; if unit * 2 <= top { L.append(2) }
         for h in hop.dropFirst(wide ? 1 : 0) where h / unit > 2.2 { L.append(h / unit) }
         if (try? d.lockForConfiguration()) != nil { d.videoZoomFactor = unit; d.unlockForConfiguration() }
-        all = front ? [1] : L; ready = true; return true
+        flat(d); all = front ? [1] : L; ready = true; return true
     }
+    /// Ảnh gốc kiểu film: một đường cong sáng chung cho cả khung, không tô sáng từng vùng như HDR của điện thoại.
+    /// Trời thì giữ độ sáng, bóng tối thì tối thật, như phim. Tắt trong menu thì quay lại cách chụp của iPhone.
+    static var plain: Bool { UserDefaults.standard.object(forKey: "motkhung") as? Bool ?? true }
+    private func flat(_ d: AVCaptureDevice) {
+        let on = Self.plain, f = d.activeFormat
+        guard f.isGlobalToneMappingSupported || f.isVideoHDRSupported, (try? d.lockForConfiguration()) != nil else { return }
+        if f.isGlobalToneMappingSupported, d.isGlobalToneMappingEnabled != on { d.isGlobalToneMappingEnabled = on }
+        if f.isVideoHDRSupported { d.automaticallyAdjustsVideoHDREnabled = !on; if on, d.isVideoHDREnabled { d.isVideoHDREnabled = false } }
+        d.unlockForConfiguration()
+    }
+    func setPlain() { q.async { if let d = self.device { self.flat(d) } } }
     func swap() { q.async {
         if self.long != nil || self.done != nil { return }      // đang chụp dở mà đổi máy thì mất tấm đó
         self.front.toggle(); var ok = self.setup(); if !ok { self.front.toggle(); ok = self.setup() }; if ok { self.depthOn(); self.sizeFrames() }
@@ -366,6 +377,7 @@ struct CameraScreen: View {
     @State private var nudge = 0
     @AppStorage("tulenphim") private var autoWind = false
     @AppStorage("tiengmay2") private var sound = true
+    @AppStorage("motkhung") private var plain = true      // ảnh gốc không HDR, xem Shooter.plain
     @AppStorage("phimlientiep") private var stay = true    // chụp xong ở lại máy, ảnh tự lưu
     @State private var turning: Int?                       // nấc đang xoay qua, chưa nhấc tay
     @State private var ev = 0.0
@@ -528,6 +540,7 @@ struct CameraScreen: View {
             Button { waiting?.cancel(); shooter.stop(); library() } label: { Label("Mở thư viện ảnh", systemImage: "photo.on.rectangle") }
             Menu { pairItems } label: { Label("Hai ảnh trên một tấm", systemImage: "square.on.square") }
             Toggle(isOn: $stay) { Label("Chụp xong ở lại máy", systemImage: "square.stack") }
+            Toggle(isOn: Binding(get: { plain }, set: { plain = $0; shooter.setPlain() })) { Label("Ảnh gốc không HDR", systemImage: "camera.filters") }
             if canDepth { Toggle(isOn: Binding(get: { portrait && long == 0 }, set: { portrait = $0; if $0 && long > 0 { setDial(0) }; shooter.setPortrait($0) })) { Label("Chân dung", systemImage: "person.and.background.dotted") } }
             Toggle(isOn: Binding(get: { sound }, set: { sound = $0; Clack.on = $0 })) { Label("Tiếng máy", systemImage: "speaker.wave.2") }
             Button { sound = true; Clack.on = true; note = Clack.report(); fade(5) } label: { Label("Thử tiếng máy", systemImage: "waveform") }

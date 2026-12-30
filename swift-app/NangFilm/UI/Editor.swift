@@ -514,7 +514,7 @@ final class Editor {
         Task {
             let sooner = early, made = await Task.detached(priority: .userInitiated) { () -> (Params, Subject?) in
                 var r = old, found: Subject?
-                if old.bo < 0.005 { await sooner?.value; found = s.soften(&r, 0.3) }
+                if old.bo < 0.005 { await sooner?.value; found = s.soften(&r, 0.22, people: true) }      // vòng 13: phông mờ 0,3 sau lưng người vẫn lộ
                 Auto.film(&r, s, Renderer()); return (r, found)
             }.value
             busy = nil; guard s === source else { return }
