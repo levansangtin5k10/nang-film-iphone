@@ -20,9 +20,12 @@ final class Source: @unchecked Sendable {
     /// Tách chủ thể ở lần dùng đầu tiên, mất khoảng nửa giây.
     func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); subject = q; return q }
     /// Chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người thì để nguyên.
-    func soften(_ p: inout Params, _ bo: Float) -> Subject? {
+    /// `people`: chỉ làm mờ phông khi chủ thể là người đủ lớn trong khung, hoặc vật chụp sát. Đoán mù vòng 11: tượng giữa quảng trường, máy bán hàng, xe bánh mì, mái vòm bị làm mờ phông đều lộ ngay là ảnh dựng.
+    func soften(_ p: inout Params, _ bo: Float, people: Bool = false) -> Subject? {
         if scene.faces.count > 3 { return nil }
-        let k = focusSubject(); if k.isCloseUp || (k.hasSubject && !scene.wide) { p.bo = bo; _ = k.matte([]) }
+        let k = focusSubject()
+        let big = scene.mask.reduce(0, +) > 0.06 * Float(max(1, scene.mask.count)) || scene.faces.contains { $0.box.height > 0.1 }
+        if k.isCloseUp || (k.hasSubject && !scene.wide && (!people || (scene.hasPerson && big))) { p.bo = bo; _ = k.matte([]) }
         return k
     }
     /// Hỏi nhanh từ luồng màn hình, không bao giờ chờ: đã tách xong chủ thể cho kiểu nét này chưa.
@@ -350,7 +353,7 @@ final class Renderer {
         u.grain = plainFX ? 0 : p.grain * (1 + 0.6 * max(0, p.push)) * (1 - 0.35 * max(0, -p.push)); u.gz = p.gz
         u.vig = p.vig; u.hal = p.hal; u.leak = p.leak; u.depth = p.depth; u.pop = sc.hasPerson ? p.pop : 0; u.shp = p.shp
         if p.bo > 0.005 { u.shp -= 0.95 * min(0.13, max(0, p.shp)) }     // phông đã mờ thì chủ thể tự nổi, làm nét thêm chỉ thấy gắt
-        u.skp = f.skp; u.ana = p.ana; u.mem = p.mem; u.fr = p.fringe; u.fe = p.fe; u.pr = p.pr; u.fd = p.fd; u.bm = p.bm; u.cool = p.look == "lamchieu" ? 0.85 * min(1, p.amt * 1.2) : 0
+        u.skp = f.skp; u.ana = p.ana; u.mem = p.mem; u.x1 = p.toc; u.fr = p.fringe; u.fe = p.fe; u.pr = p.pr; u.fd = p.fd; u.bm = p.bm; u.cool = p.look == "lamchieu" ? 0.85 * min(1, p.amt * 1.2) : 0
         if p.rex != 0 || p.rwm != 0 || p.rsat != 0 { u.rr = p.rr == 0 ? 0.45 : p.rr }
         u.rcx = p.rx; u.rcy = p.ry; u.rex = p.rex; u.rwm = p.rwm; u.rsat = p.rsat; u.rinv = p.rinv ? 1 : 0
         u.headroom = s.headroom; u.flash = p.flash; u.outScale = 0.6

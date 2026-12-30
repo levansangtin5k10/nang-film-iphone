@@ -20,9 +20,11 @@ struct Scene {
     /// Nhà cửa, đền tháp, phố, núi nhìn từ xa, không có người hay thú, hoặc người chỉ nhỏ xíu trong cảnh. Ống kính thật ở khoảng cách này nét gần như cả ảnh; làm mờ thì nhà phía sau nhòe đột ngột, trông như cắt dán.
     /// Không hỏi nhãn "structure": máy gọi cả mặt bàn gỗ, cái ghế là structure.
     var wide: Bool {
-        if has("outdoor") < 0.5 || has("animal", "mammal", "bird", "food", "tableware") > 0.3 { return false }
+        // máy không phải lúc nào cũng gắn nhãn outdoor cho bãi biển, đồng lúa: trời, nước, cát, núi rõ thì cũng là ngoài trời
+        let out = max(has("outdoor"), has("sky", "blue_sky", "ocean", "water_body", "beach", "sand", "land", "rice_field", "cityscape", "mountain", "hill"))
+        if out < 0.5 || has("animal", "mammal", "bird", "food", "tableware") > 0.3 { return false }
         if hasPerson || !faces.isEmpty { return mask.reduce(0, +) < 0.025 * Float(max(1, mask.count)) && !faces.contains { $0.box.height > 0.06 } }
-        return has("building", "house", "tower", "castle", "bridge", "monument", "cityscape", "storefront", "mountain", "hill", "sky", "blue_sky", "cloudy") > 0.3
+        return has("building", "house", "tower", "castle", "bridge", "monument", "cityscape", "storefront", "mountain", "hill", "sky", "blue_sky", "cloudy", "ocean", "water_body", "beach", "sand", "rice_field", "land") > 0.3
     }
 
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
@@ -384,7 +386,7 @@ enum Auto {
     /// Một chạm chỉnh cả ảnh: sáng, màu, da, film, hạt và quầng sáng. Khung, ngày, cắt cúp và xóa phông được giữ nguyên.
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
         let s = src.scene, m = mood(s), L = choices(s, m), r = L[turn % L.count]
-        light(&p, s); p.warm = p.aw; p.mem = 0
+        light(&p, s); p.warm = p.aw; p.mem = 0; p.toc = 0
         if (0..<5).contains(where: { base($0, true) == p.cvs || base($0, false) == p.cvs }) { p.cvs = Params.Curves() }      // đường màu do nút Đậm chất film đặt lần trước, không phải của người dùng
         // vùng tối kéo sáng trưng và vùng sáng ép xám là dấu vết rõ nhất của ảnh điện thoại: film để tối ra tối, trắng ra trắng
         p.sh *= 0.65; p.hi *= 0.4
@@ -454,9 +456,13 @@ enum Auto {
         // Da rất sẫm gần như xám nên máy quét dễ kéo lạnh: giữ màu nắng ấm của nút Tự động, không cân lại.
         // Đo 60 ảnh quét thật: phần gần xám lệch từ lục đậm tới tím, từ lam tới vàng, tùy cuộn và tùy máy quét. Năm kiểu dưới đây trải đúng khoảng đó.
         let deep = !mono && deepSkin(s, under: 43), face = p.smooth > 0 && !mono && !deep, roll = p.lk % 5
-        if face { p.look = "mem160"; p.amt = 1; p.sat += 0.36; p.hi += 0.1; p.wh = 0.15 } else if !mono {
+        if face { p.look = p.lk % 3 == 2 ? "vang200" : "mem160"; p.amt = p.look == "vang200" ? 0.9 : 1; p.sat += 0.36; p.hi += 0.1; p.wh = 0.15 } else if !mono {      // ảnh người, vòng 13: 5/5 bị bắt, tấm nào cũng một màu Mềm 160; thỉnh thoảng Vàng 200 như cuộn film thường
             if deep { p.look = "vang200"; p.amt = 1 }
-            else if turn == 0 && (p.look == "hanoi" || p.look == "vang200") { p.look = ["vang200", "mem160", "xanh400"][p.lk % 3]; p.amt = p.lk % 3 == 2 ? 0.9 : 1 }      // đoán mù: màu Hà Nội lần nào cũng lộ; ba màu thay nhau, bớt màu lục mát vì cảnh rộng hay lộ
+            else if turn == 0 && (p.look == "hanoi" || p.look == "vang200") {
+                // đoán mù vòng 9 và 10: Mềm 160 lừa được 4/7, Vàng 200 vừa, Xanh 400 chỉ 2/20. Cảnh chủ yếu dùng Mềm 160 và Vàng 200, Xanh 400 thỉnh thoảng
+                let pick = ["mem160", "vang200", "mem160", "vang200", "xanh400"][p.lk % 5]
+                p.look = pick; p.amt = pick == "xanh400" ? 0.85 : pick == "mem160" ? 0.95 : 1
+            }
             else if turn == 0 && p.look == "chieu" && s.has("food", "tableware") > 0.5 { p.look = p.lk % 2 == 0 ? "vang200" : "mem160"; p.sat += 0.2 }      // món ăn dưới đèn vàng không phải hoàng hôn, đừng phủ cam
             let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
             p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.52); p.tint -= [0.85, 0.35, -0.2, 0.65, 0.2][roll] * g; p.warm += (deep ? 0 : [-0.05, -0.33, -0.18, -0.4, 0.05][roll]) * g
@@ -471,10 +477,24 @@ enum Auto {
         p.con = p.con * 0.3 + (face ? 0.3 : -0.08); p.depth = person ? min(p.depth, 0.05) : -0.3; p.bk = [0, 0.05, 0.14, 0.02][stock]      // film quét có đen khá sâu (độ sáng 2 tới 6), chỉ cuộn cũ mới bạc
         if !mono && !face { p.wh = 0.18; p.hi += 0.12; p.qk[5] -= 0.18; p.qk[6] -= 0.22 }      // trắng ra trắng, trời xanh bớt đậm
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
+        // đoán mù vòng 11 (32/40), 12 (34/40), 13 (26/40), 14 (24/40): cảnh rộng chụp điện thoại vẫn lộ nhất, phần lớn do ống góc rộng và HDR của máy, màu không gỡ hết được. Cảnh rộng lộ vì chi tiết xa nổi khối, vùng tối được nâng sáng kiểu HDR. Film quét nhìn xa mềm hơn, tương phản chung cao hơn
+        // vòng 15: phố, món ăn chụp điện thoại vẫn lộ vì nét gắt, chi tiết nổi khối và màu rực đều khắp ảnh. Bớt nhẹ như cảnh rộng
+        if !s.wide && !face && !mono && m != .night { p.depth = min(p.depth, -0.45); p.mem = max(p.mem, 0.24); p.qk[3] -= 0.1; p.qk[5] -= 0.06; p.sh *= 0.8 }
+        // vòng 15: ảnh đêm điện thoại sáng sạch, vùng tối được nâng. Film đêm tối hơn hẳn, đen sâu, hạt rõ
+        if m == .night && !mono { p.sh *= 0.35; p.bk = min(p.bk, -0.14); p.con += 0.08; p.grain *= 1.3; p.exp -= 0.12 }
+        if s.wide && !person {
+            p.depth = -0.7; p.mem = max(p.mem, 0.32); p.con += 0.06; p.sh *= 0.6; p.hi += 0.08
+            // vòng 12: trời xanh đậm, mây xám nặng và cỏ cây xanh rực là dấu điện thoại. Film quét: trời nhạt ngả lơ, lá cây ngả ô liu
+            p.qk[3] -= 0.22; p.qk[4] -= 0.1; p.qk[5] -= 0.14; p.qk[6] -= 0.1; p.ql[5] += 0.08; p.ql[6] += 0.05; p.qs[3] -= 0.06
+        }
         p.ana = 0.4; p.shp = 0.08; p.fringe = mono ? 0 : 0.12
         if !mono { p.qs[0] -= 0.12; p.qs[1] -= person ? 0 : 0.12 }       // đỏ và cam trên film dịu hơn
         if p.look == "xanh400" { p.con -= 0.12 }       // màu này vốn gắt hơn
-        if !mono && p.cvs == Params.Curves() { p.cvs = base(deep ? 0 : p.lk / 2 % 5, face) }
+        if !mono && p.cvs == Params.Curves() {
+            let kind = deep ? 4 : p.lk / 2 % 5; p.cvs = base(kind, face)
+            if kind == 4 && !deep && !face { p.bk = min(p.bk, -0.12) }      // kiểu này đen sâu hẳn, không ám
+        }
+        p.toc = person && !mono ? 1 : 0
         p.vig = m == .night ? 0.1 : 0.14
         p.hal = mono ? 0 : m == .night ? 0.45 : max(0.2, p.hal); p.bm = max(p.bm, 0.16)
         // vệt lọt sáng chỉ thỉnh thoảng có, khoảng bốn tấm một lần, như cuộn phim thật. Đen trắng thì không, đêm và hoàng hôn thì nhẹ
@@ -489,11 +509,11 @@ enum Auto {
     /// Đo 140 ảnh quét thật: điểm đen trải từ 1 tới 11, trắng từ 88 tới 99, vùng tối lệch lục đỏ từ -4 tới 5. Trước đây tấm nào của app cũng đen 4 và xám hẳn.
     /// Có mặt người thì bớt lam ở vùng tối, để tóc đen không phản màu trời.
     private static func base(_ kind: Int, _ face: Bool) -> Params.Curves {
-        let k: [Float] = [[0, 0, 0, 1], [0.016, 0.012, 0.004, 0.99], [-0.008, 0.01, 0.004, 1], [0.012, -0.002, 0.012, 0.975], [0.015, 0.018, 0.02, 0.955]][kind]
+        let k: [Float] = [[-0.006, 0.012, 0.002, 1], [-0.006, 0.002, 0.014, 0.99], [0.012, -0.006, 0.01, 0.975], [0.015, 0.008, -0.004, 0.99], [0, 0, 0, 1]][kind]
         func line(_ d: Float, _ low: Float = 0) -> [Float] { [max(0, d * 0.8), 0.25 + d + low, 0.5 + d * 0.3 + low * 0.3, 0.75, k[3]] }
         var c = Params.Curves()
-        if kind > 0 { c.r = line(k[0]); c.g = line(k[1]) }
-        if kind > 0 || face { c.b = line(k[2], face ? -0.018 : 0) }
+        if kind < 4 { c.r = line(k[0]); c.g = line(k[1]) }
+        if kind < 4 || face { c.b = line(k[2], face ? -0.018 : 0) }
         return c
     }
 
