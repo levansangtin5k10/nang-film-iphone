@@ -29,6 +29,8 @@ struct Scene {
 
     /// Tranh vẽ, bản khắc, trang sách chụp lại: cả mặt giấy nằm trên một mặt phẳng. Lượt 317: hai bản khắc gắn nhãn illustrations 0,94 và 0,71, ảnh chụp thật cao nhất 0,31.
     /// Không hỏi nhãn "art": người xăm hình cũng được gắn art 0,65 (dandan0, lượt 325). Ảnh có người thật rõ thì không phải tranh.
+    /// Trời âm u: nhãn mây cao mà không có trời xanh, nắng. Lá sáng lúc ấy là ánh trời tản đều, không phải nắng xuyên kẽ lá (xedap0 cloudy .89, treem0 .56; bộ lá nắng không có nhãn mây trong 8 nhãn đầu)
+    var overcast: Float { has("blue_sky", "sunny", "sunset_sunrise") > 0.3 ? 0 : min(1, max(0, (has("cloudy", "overcast", "fog", "haze") - 0.4) / 0.4)) }
     var flat: Bool { has("illustrations", "document", "printed_page", "drawing", "painting", "sketch") > 0.5 && has("people", "adult", "child", "baby") < 0.5 && faces.isEmpty }
 
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
