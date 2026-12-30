@@ -450,7 +450,7 @@ enum Auto {
         p.grain = close ? 0.15 : mono ? 0.32 : m == .night ? 0.24 : 0.18
         // Mỗi cuộn phim một khác: phim nhạy thấp nét và gần như sạch hạt, phim nhạy cao mềm và hạt to. Tấm nào cũng hạt đều như nhau thì lộ là ảnh dựng.
         let stock = p.lk / 3 % 4
-        p.grain *= [0.35, 0.6, 1.1, 0.9][stock]; p.mem = [0.1, 0.2, 0.28, 0.35][stock]; p.gz = (m == .night || mono ? 0.1 : 0) + [0, 0.05, 0.22, 0.15][stock]
+        p.grain *= [0.5, 0.6, 1.1, 0.9][stock]; p.mem = [0.15, 0.2, 0.28, 0.35][stock]; p.gz = (m == .night || mono ? 0.1 : 0) + [0.03, 0.05, 0.22, 0.15][stock]      // đoán mù vòng 17: cuộn sạch nhất bị bắt 7/8, cuộn hạt vừa lừa được 4/4
         // Ảnh quét từ phim gần như không có chỗ nào xám hẳn: màu đầy hơn, vùng tối và giữa ngả lục nhẹ. Mỗi cuộn, mỗi máy quét lệch một kiểu.
         // Hoàng hôn và ánh nến đã rực sẵn thì thêm rất ít. Có mặt người thì đi đường riêng: film chân dung, da hồng, không phủ vàng.
         // Da rất sẫm gần như xám nên máy quét dễ kéo lạnh: giữ màu nắng ấm của nút Tự động, không cân lại.
