@@ -133,7 +133,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
                         texture2d<float> prot [[texture(8)]], texture2d<float> healT [[texture(9)]],
                         texture2d<float> xa [[texture(10)]], texture2d<float> own [[texture(11)]]) {
     float2 z = float2(u.zx, u.zy), p0 = in.uv, p = p0;
-    float mn = min(z.x, z.y), fm = 1., amt = u.amt;
+    float mn = min(z.x, z.y), fm = 1., amt = u.amt, full = u.x2 > 0. ? u.x2 : mn;     // full: cạnh ngắn lúc đủ nét, để hạt và độ nét không đổi khi kéo tay ở cỡ nhỏ hơn
     if (u.fe > 0.) {
         float2 c = (p0 - .5) * z / mn * 2.; float r = length(c);
         p = .5 + (p0 - .5) * (1. - u.fe * .42 + u.fe * .21 * r * r);
@@ -184,7 +184,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     }
     float3 q = o; float k = skin(o) * pg;
     // chi tiết nhỏ (thớ vải, lỗ chân lông), chỉ lấy độ sáng; hai cỡ để ảnh lớn vẫn căng nét
-    float2 px = max(mn * .0011, 1.) / z, p1 = 1. / z;
+    float2 p1 = mn / full / z, px = max(full * .0011, 1.) * p1;
     float lo = dot(o - fix, L);
     float n1 = dot(t.sample(lin, p + float2(px.x, 0.)).rgb, L), n2 = dot(t.sample(lin, p - float2(px.x, 0.)).rgb, L),
           n3 = dot(t.sample(lin, p + float2(0., px.y)).rgb, L), n4 = dot(t.sample(lin, p - float2(0., px.y)).rgb, L);
@@ -356,7 +356,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float ga = u.grain > .001 ? u.grain + u.ana * .22 : 0.;
         if (ga > 0.) {
             float sw = 1. - smoothstep(.15, .7, v), f1 = vn(xoay(P, .79) * 1.9 + 13.) - .5, f3 = vn(xoay(P, .27) * .47 + 57.) - .5;
-            float big = smoothstep(1300., 2600., mn), f0 = (vn(xoay(P, .61) * 4.3 + 71.) - .5) * .55 + (vn(xoay(P, 1.22) * 8.1 + 19.) - .5) * .4;
+            float big = smoothstep(1300., 2600., full), f0 = (vn(xoay(P, .61) * 4.3 + 71.) - .5) * .55 + (vn(xoay(P, 1.22) * 8.1 + 19.) - .5) * .4;
             // Đo trên ảnh scan film thật: hạt có nhiều cỡ chồng nhau nên đốm to dần, đậm nhất ở vùng giữa, gần tắt ở vùng sáng.
             // Nút Đậm chất film (mem > 0): đo 120 ảnh ở chỗ phẳng, film thật ít đốm to hơn, vùng tối và vùng giữa hạt gần bằng nhau.
             float roll = smoothstep(0., .08, u.mem), fat = 1. - .55 * roll;
@@ -370,7 +370,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
             // Đo trên ảnh film chụp bằng máy cơ: vùng tối chỉ có chừng nửa lượng hạt của vùng giữa, bóng đổ nhờ vậy sạch và êm.
             amp *= mix(1., mix(.5, 1., smoothstep(.08, .42, v)), old);
             amp *= mix(1., mix(1.7, .85, smoothstep(.1, .4, v)), roll);
-            q += no * ga * amp * .42 * (.1 + 2.6 * v * (1. - v) + dark) * pow(max(mn / 800., 1.), .15) * (1. - (.3 - .08 * old) * k);
+            q += no * ga * amp * .42 * (.1 + 2.6 * v * (1. - v) + dark) * pow(max(full / 800., 1.), .15) * (1. - (.3 - .08 * old) * k);
         }
     }
     q = clamp(q * fm, 0., 1.);

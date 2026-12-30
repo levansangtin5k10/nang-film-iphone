@@ -24,7 +24,8 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private var current: Layer?, previous: Layer?, coming: Layer?, plain: Layer?
     private var plainKey: Params?
     private var peeking = false                   // đang hiện bản xem trước của ảnh sắp mở, chưa theo thông số nào
-    private var dirty = false, stale = false, wantFade = false, fadeStart: CFTimeInterval = 0
+    private var dirty = false, stale = false, wantFade = false, fadeStart: CFTimeInterval = 0, fadeLong = 0.28
+    private var drawn: (mold: Geometry, frame: Int, cap: String, side: CGFloat, rough: Bool)?      // khung hình vừa dựng: đổi độ nét thì tan dần sang, không nhảy
     private var active = false, awakeUntil: CFTimeInterval = 0
     private let gate = DispatchSemaphore(value: 2)
     // phóng ảnh
@@ -37,8 +38,8 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private struct Glide { var zoom: CGFloat, pan: CGPoint, w: CGFloat = 17, z = Spring(), x = Spring(), y = Spring() }
     private var last: CFTimeInterval = 0
     private var beat: CFTimeInterval = 0          // khung hình trước trong lúc tay đang kéo, để đo tốc độ
-    private let levels: [CGFloat] = [1, 0.8, 0.62, 0.5]
-    private var level = 0, times: [Double] = []
+    private let levels: [CGFloat] = [1, 0.8, 0.62]
+    private var level = 0, ceiling = 0, lowered = false, times: [Double] = []      // ceiling: nấc từng quá tải, không quay lại
     // lật màu
     private struct Flip { var id: String, dir: CGFloat, x: CGFloat = 0, target: CGFloat? = nil, commit = false, s = Spring() }
     private var flip: Flip?
@@ -62,7 +63,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         let dt = UITapGestureRecognizer(target: self, action: #selector(onDouble)); dt.numberOfTapsRequired = 2
         let tt = UITapGestureRecognizer(target: self, action: #selector(onTwoTap)); tt.numberOfTouchesRequired = 2
         let st = UITapGestureRecognizer(target: self, action: #selector(onTap)); st.require(toFail: dt)
-        let lp = UILongPressGestureRecognizer(target: self, action: #selector(onHold)); lp.minimumPressDuration = 0.18; lp.allowableMovement = 12
+        let lp = UILongPressGestureRecognizer(target: self, action: #selector(onHold)); lp.minimumPressDuration = 0.3; lp.allowableMovement = 5      // kéo chậm không được thành giữ để xem ảnh gốc, ảnh sẽ chớp
         for g in [pg, pi, ro, dt, tt, st, lp] as [UIGestureRecognizer] { g.delegate = self; addGestureRecognizer(g) }
     }
     required init(coder: NSCoder) { fatalError() }
@@ -73,13 +74,19 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
 
     // MARK: gọi từ Editor
 
-    func load(_ s: Source, peek: Bool = false) { peeking = peek; source = s; rA = renderer(); rB = renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; zoom = 1; pan = .zero; model.comparing = true; wake() }
+    func load(_ s: Source, peek: Bool = false) { peeking = peek; source = s; rA = renderer(); rB = renderer(); current = nil; previous = nil; coming = nil; plain = nil; flip = nil; drawn = nil; ceiling = 0; zoom = 1; pan = .zero; model.comparing = true; wake() }
     /// Đã cân màu xong: ảnh gốc tan dần sang ảnh film.
-    func ready() { model.comparing = false; previous = plain; current = nil; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
+    func ready() { model.comparing = false; previous = plain; current = nil; fadeLong = 0.28; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
     /// Ảnh thật đã sẵn sàng sau bản chụp lúc rời app: tan dần từ bản đó sang.
-    func swapIn(_ s: Source) { let old = plain; load(s); model.comparing = false; previous = old; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
+    func swapIn(_ s: Source) { let old = plain; load(s); model.comparing = false; previous = old; fadeLong = 0.28; fadeStart = CACurrentMediaTime(); dirty = true; wake(0.6) }
     func crossfade() { wantFade = true }
-    func changed(final: Bool = false) { dirty = true; active = !final; wake() }
+    func changed(final: Bool = false) { if !final && !active { grabbed() }; dirty = true; active = !final; wake() }
+    /// Bắt đầu một lần kéo: chỉ lúc này mới xét tăng lại độ nét. Giữa lúc kéo thì không đổi lên đổi xuống.
+    private func grabbed() {
+        if !lowered, times.count >= 30, level > ceiling, times.sorted()[times.count / 2] < budget * 0.4 { level -= 1 }
+        times = []; lowered = false
+    }
+    private var budget: Double { window?.screen.maximumFramesPerSecond ?? 60 > 60 ? 11 : 14 }
     /// Chủ thể vừa tách xong: ảnh tan dần sang bản đã xóa phông, không ngắt tay đang kéo.
     func refresh() { if !active { wantFade = true }; dirty = true; wake() }
     func tabChanged() { cancelFlip(); wake() }
@@ -92,10 +99,11 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { dirty = true; wake() }
 
     /// Cạnh dài cần dựng để ảnh vừa khít từng pixel màn hình.
-    private func side(_ s: Source, _ p: Params) -> CGFloat {
+    private func side(_ s: Source, _ p: Params) -> CGFloat { min(3000, max(200, whole(s, p) * (active ? levels[level] : 1))) }
+    private func whole(_ s: Source, _ p: Params) -> CGFloat {
         let g = Geometry(p, source: s.size, maxSide: 1000), c = Overlay.frame(p, Double(g.width), Double(g.height)).0
         let k = min(drawableSize.width / c.width, drawableSize.height / c.height), z: CGFloat = !active && zoom > 1.25 ? min(2.5, zoom) : 1
-        return min(3000, max(200, CGFloat(max(g.width, g.height)) * k * z * (active ? levels[level] : 1)))
+        return min(3000, max(200, CGFloat(max(g.width, g.height)) * k * z))
     }
     private func fit(_ l: Layer) -> CGRect {
         let k = min(drawableSize.width / l.canvas.width, drawableSize.height / l.canvas.height) * zoom, w = l.canvas.width * k, h = l.canvas.height * k, s = contentScaleFactor
@@ -114,10 +122,12 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
             q.turn = p.turn; q.flip = p.flip; q.ratio = p.ratio; q.fr = p.fr; q.ang = p.ang; q.cz = p.cz; q.cx = p.cx; q.cy = p.cy; q.frame = p.frame; q.cap = p.cap
             if plainKey != q || plain == nil { plain = rB.encode(cb, s, q, maxSide: side(s, q), into: nil); plainKey = q }
         } else if dirty || current == nil {
-            if wantFade, let c = current { previous = c; current = nil; fadeStart = now; wake(0.35) }
-            wantFade = false
+            // khuôn ảnh vẫn thế mà độ nét đổi (hạ nấc cho kịp tay, thả tay về đủ nét): tan dần thật nhanh thay vì nhảy
+            let q = model.p, size = side(s, q), mold = Geometry(q, source: s.size, maxSide: 1000), sharp = drawn.map { $0.mold == mold && $0.frame == q.frame && $0.cap == q.cap && (abs($0.side - size) > 2 || ($0.rough != active && q.focus != nil)) } ?? false
+            if wantFade || (sharp && previous == nil), let c = current { previous = c; current = nil; fadeStart = now; fadeLong = wantFade ? 0.28 : 0.14; wake(0.35) }
+            wantFade = false; drawn = (mold, q.frame, q.cap, size, active)
             rA.rough = active
-            if let l = rA.encode(cb, s, model.p, maxSide: side(s, model.p), into: current, keepBases: 3) { current = l }
+            if let l = rA.encode(cb, s, q, maxSide: size, into: current, keepBases: 3, full: whole(s, q)) { current = l }
             dirty = false
             if rA.waiting { rA.waiting = false; model.prepareFocus(model.p.bs) }
         }
@@ -129,7 +139,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         if !model.comparing, let l = shown { Blink.frame(l, model.p, blurred: rA.blurred, fading: previous != nil) }
         #endif
         if let l = shown {
-            let r = fit(l), t = min(1, (now - fadeStart) / 0.28)
+            let r = fit(l), t = min(1, (now - fadeStart) / fadeLong)
             if !model.comparing, let q = previous, t < 1 {
                 rA.draw(e, q, at: fit(q)); rA.draw(e, l, at: r, alpha: Float(t * t * (3 - 2 * t))); wake(0.05)
             } else {
@@ -162,17 +172,17 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
     private func clearStrip(_ e: MTLRenderCommandEncoder) { rA.draw(e, blank, at: CGRect(x: -4, y: -4, width: drawableSize.width + 8, height: drawableSize.height + 8)) }
 
     private func done(_ ms: Double, _ dragging: Bool) {
-        // máy đuối thì hạ cỡ ảnh theo nấc trong lúc kéo, thả tay là về đủ nét. Mỗi nấc giữ sẵn ảnh nền nên không khựng.
+        // máy đuối thì hạ cỡ ảnh trong lúc kéo, mỗi lần kéo chỉ hạ một lần để ảnh không nhấp nháy; thả tay là về đủ nét
         if dragging {
-            times.append(ms); let budget = 1000 / Double(max(60, window?.screen.maximumFramesPerSecond ?? 60)) * 0.85
-            if times.count >= 6 {
-                let m = times.sorted()[times.count / 2]
-                if m > budget, level < levels.count - 1 { level += 1; times = [] } else if times.count >= 45 { if m < budget * 0.4, level > 0 { level -= 1 }; times = [] }
+            times.append(ms)
+            if times.count > 60 { times.removeFirst() }
+            if !lowered, times.count >= 10, level < levels.count - 1 {
+                let m = times.sorted()[times.count / 2]; if m > budget { level = m > budget * 1.7 ? levels.count - 1 : level + 1; ceiling = level; lowered = true; times = [] }
             }
         }
         // số ngày: đọc nền phía sau rồi chọn màu dễ nhìn
         if !active, model.p.date, let l = current, let s = source, !dirty {
-            let ink = DateInk.measure(l, model.p, s); if ink?.key != rA.dateInk?.key { rA.dateInk = ink; rB.dateInk = ink; dirty = true; wake() }
+            let ink = DateInk.measure(l, model.p, s); if ink?.key != rA.dateInk?.key { rA.dateInk = ink; rB.dateInk = ink; wantFade = true; dirty = true; wake() }
         }
     }
     private func report(_ r: CGRect, _ l: Layer) {
@@ -185,7 +195,7 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         if var f = flip, let t = f.target {
             f.x = f.s.pull(f.x, to: t, 19, dt)
             if abs(t - f.x) < 2 {
-                if f.commit, let n = coming { swap(&rA, &rB); current = n; previous = nil; coming = nil; flip = nil; let id = f.id; let q = model.params(for: id); model.p = q; model.commit(); active = false } else { cancelFlip() }
+                if f.commit, let n = coming { swap(&rA, &rB); drawn?.rough = true; current = n; previous = nil; coming = nil; flip = nil; let id = f.id; let q = model.params(for: id); model.p = q; model.commit(); active = false } else { cancelFlip() }
             } else { flip = f }
             wake(0.1)
         }

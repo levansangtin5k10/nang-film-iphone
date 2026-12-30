@@ -339,8 +339,10 @@ final class Renderer {
 
     /// Dựng phần màu và hiệu ứng thân máy vào layer. Trả về false nếu thiếu bộ nhớ.
     @discardableResult
-    func encode(_ cb: MTLCommandBuffer, _ s: Source, _ p: Params, maxSide: CGFloat, into old: Layer?, keepBases: Int = 2, shared: Bool = false, topMax: CGFloat = 4096, bands: Int = 1) -> Layer? {
+    func encode(_ cb: MTLCommandBuffer, _ s: Source, _ p: Params, maxSide: CGFloat, into old: Layer?, keepBases: Int = 2, shared: Bool = false, topMax: CGFloat = 4096, bands: Int = 1, full fullSide: CGFloat? = nil) -> Layer? {
         let g = Geometry(p, source: s.size, maxSide: maxSide), id = s.id
+        // khuôn ảnh đo ở một cỡ cố định: đổi độ nét lúc kéo tay không tính là đổi khuôn, nên viền, ngày và bụi vẫn nằm yên trên ảnh
+        let mold = Geometry(p, source: s.size, maxSide: 1000)
         guard let b = base(cb, s, g, p.focus, keep: keepBases), let lut = lutTexture(p) else { return nil }
         let photo: MTLTexture
         if let t = old?.photo, t.width == g.width, t.height == g.height { photo = t } else {
@@ -350,7 +352,9 @@ final class Renderer {
         var u = ColorU()
         u.zx = Float(W); u.zy = Float(H)
         u.a = Float(g.m.a); u.b = Float(g.m.b); u.c = Float(g.m.c); u.d = Float(g.m.d); u.tx = Float(g.m.tx); u.ty = Float(g.m.ty)
-        u.amt = f.id == "goc" ? 0 : p.amt; u.smooth = p.smooth; u.bright = p.bright; u.rosy = p.rosy; u.even = p.even
+        // bảng màu đang hiện có thể chậm hơn tay một nhịp: độ đậm phải đi cùng bảng đó, không thì ảnh giật sáng tối
+        u.amt = f.id == "goc" ? 0 : lutKey?.amt ?? p.amt; if let q = fullSide { let f = Geometry(p, source: s.size, maxSide: q); u.x2 = Float(min(f.width, f.height)) }
+        u.smooth = p.smooth; u.bright = p.bright; u.rosy = p.rosy; u.even = p.even
         u.ex = p.exp; u.con = p.con; u.hi = p.hi; u.sh = p.sh; u.wh = p.wh; u.bk = p.bk; u.warm = p.warm; u.tint = p.tint; u.sat = p.sat; u.dh = p.dh; u.nr = p.nr
         u.grain = plainFX ? 0 : p.grain * (1 + 0.6 * max(0, p.push)) * (1 - 0.35 * max(0, -p.push)); u.gz = p.gz
         u.vig = p.vig; u.hal = p.hal; u.leak = p.leak; u.depth = p.depth; u.pop = sc.hasPerson ? p.pop : 0; u.shp = p.shp
@@ -386,7 +390,7 @@ final class Renderer {
         }
         if p.dust > 0 && !plainFX {
             // trên màn hình thì bụi vẽ ở luồng nền: đang kéo vẽ cỡ nhỏ cho kịp, thả tay mới vẽ đủ nét
-            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(Overlay.dustCount(p.dust))|\(p.lk)|\(g.width)x\(g.height)|", key = name + "\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|\(full)", low = min(full, 900 / long)
+            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(Overlay.dustCount(p.dust))|\(p.lk)|\(mold.width)x\(mold.height)|", key = name + "\(g.width)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|\(full)", low = min(full, 1300 / long)
             if let g = bake.poll() { dust = (g.key, g.name, g.value) }
             if dust?.key != key {
                 if !live { dust = Overlay.dust(p, W * full, H * full, pm, gpu).map { (key, name, $0) } }
@@ -425,10 +429,9 @@ final class Renderer {
         let out = old ?? Layer(photo: photo); out.photo = photo
         let (canvas, rect, paper) = Overlay.frame(p, W, H)
         out.canvas = canvas; out.rect = rect; out.paper = paper
-        let tk = Overlay.topKey(p, canvas, s, dateInk)
-        let shape = "\(p.frame)|\(canvas)|\(rect)"
+        let shape = "\(p.frame)|\(mold.width)x\(mold.height)", same = Overlay.topKey(p, .zero, s, dateInk) + "|" + shape + "#", tk = same + "\(canvas)"
         if let g = tops.poll() { top = (g.key, g.name, g.value) }
-        if top?.key != tk {
+        if top?.key != tk, !(live && rough && top?.key.hasPrefix(same) == true) {     // đang kéo mà chỉ đổi độ nét thì giữ nguyên lớp cũ
             if !live || Overlay.bare(p) { top = (tk, shape, Overlay.top(p, canvas: canvas, rect: rect, source: s, ink: dateInk, maxSide: topMax, gpu: gpu)) } else {
                 if top?.name != shape { top = nil }
                 let ink = dateInk, gpu = gpu; tops.start(tk, shape, { Overlay.top(p, canvas: canvas, rect: rect, source: s, ink: ink, maxSide: topMax, gpu: gpu) }, baked)
