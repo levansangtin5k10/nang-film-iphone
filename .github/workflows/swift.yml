@@ -36,7 +36,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-${{ matrix.may }}', restore-keys: anh- }
       - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
-        run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
+        run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json; ls /tmp/anh/raw0.* >/dev/null 2>&1 || curl -sfL --retry 3 -o /tmp/anh/raw0.nef https://raw.githubusercontent.com/letmaik/rawpy/main/test/iss030e122639.NEF || true      # raw.pixls.us hay quá giờ: ảnh NEF của NASA làm dự phòng
       - name: Dựng ảnh xóa phông
         if: ${{ !contains(github.event.head_commit.message, '[giao dien]') && !contains(github.event.head_commit.message, '[mau]') }}
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -90,7 +90,7 @@ jobs:
       - uses: actions/cache@v4
         with: { path: /tmp/anh, key: 'anh-${{ github.run_id }}-intel', restore-keys: anh- }
       - name: Lấy ảnh thử (giấy phép tự do, không đóng vào app)
-        run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json
+        run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_thu.json; ls /tmp/anh/raw0.* >/dev/null 2>&1 || curl -sfL --retry 3 -o /tmp/anh/raw0.nef https://raw.githubusercontent.com/letmaik/rawpy/main/test/iss030e122639.NEF || true      # raw.pixls.us hay quá giờ: ảnh NEF của NASA làm dự phòng
       - name: Tự dùng app trên iPhone giả lập
         env: { GH_TOKEN: '${{ github.token }}', DUOI: '-intel' }
         run: xcrun metal --version > /dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain | tail -1; bash Tools/gia_lap.sh
@@ -116,7 +116,7 @@ jobs:
           restore-keys: |      # thêm ảnh vào danh sách thì lấy lại kho ảnh gần nhất, chỉ tải phần còn thiếu
             ${{ env.LA && format('anhmau-{0}-', hashFiles(format('swift-app/Tools/{0}.json', env.BO))) || 'anh-' }}
             ${{ env.LA && 'anhmau-' || 'anh-' }}
-      - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json
+      - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json; ls /tmp/anh/raw0.* >/dev/null 2>&1 || curl -sfL --retry 3 -o /tmp/anh/raw0.nef https://raw.githubusercontent.com/letmaik/rawpy/main/test/iss030e122639.NEF || true      # raw.pixls.us hay quá giờ: ảnh NEF của NASA làm dự phòng
       - name: Dựng ảnh
         env: { NHANH: 1, PHONG: "${{ contains(github.event.head_commit.message, '[phong]') && '1' || '' }}", ONG: "${{ contains(github.event.head_commit.message, '[ong]') && '1' || '' }}", BOH: "${{ contains(github.event.head_commit.message, '[boh]') && '1' || '' }}" }
         run: mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt | tail -20; n=$(ls /tmp/mo/*.png 2>/dev/null | wc -l); echo "$n ảnh"; [ "$n" -gt 0 ]      # shader hỏng thì không ra ảnh nào: báo đỏ
@@ -144,7 +144,7 @@ jobs:
           test -x /tmp/render && xcrun coremlcompiler compile NangFilm/Resources/XaGan.mlpackage /tmp
       - uses: actions/cache@v4
         with: { path: /tmp/anh, key: "anhmau-${{ hashFiles(format('swift-app/Tools/{0}.json', env.BO)) }}-${{ github.run_id }}", restore-keys: "anhmau-${{ hashFiles(format('swift-app/Tools/{0}.json', env.BO)) }}-" }
-      - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json
+      - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json; ls /tmp/anh/raw0.* >/dev/null 2>&1 || curl -sfL --retry 3 -o /tmp/anh/raw0.nef https://raw.githubusercontent.com/letmaik/rawpy/main/test/iss030e122639.NEF || true      # raw.pixls.us hay quá giờ: ảnh NEF của NASA làm dự phòng
       - name: Dựng ảnh
         run: mkdir -p /tmp/ra && python3 Tools/viec_mau.py /tmp/anh /tmp/ra > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt | tail -5; n=$(ls /tmp/ra/*.png 2>/dev/null | wc -l); echo "$n ảnh"; [ "$n" -gt 0 ]      # shader hỏng thì không ra ảnh nào: báo đỏ
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
@@ -166,7 +166,7 @@ jobs:
       - run: bash Tools/lay_mo_hinh.sh; python3 Tools/ngon_ngu.py
       - uses: actions/cache@v4
         with: { path: /tmp/anh, key: 'gd-anh-${{ github.run_id }}-${{ matrix.v.ten }}', restore-keys: gd-anh- }
-      - run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_giao_dien.json
+      - run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_giao_dien.json; ls /tmp/anh/raw0.* >/dev/null 2>&1 || curl -sfL --retry 3 -o /tmp/anh/raw0.nef https://raw.githubusercontent.com/letmaik/rawpy/main/test/iss030e122639.NEF || true      # raw.pixls.us hay quá giờ: ảnh NEF của NASA làm dự phòng
       - name: Dùng thử app
         env: { PHAN: '${{ matrix.v.phan }}' }
         run: bash Tools/giao_dien.sh
