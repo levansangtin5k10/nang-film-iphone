@@ -72,12 +72,12 @@ import QuartzCore
             m.edit(set); m.go(tab); m.toolID[tab] = id; await wait(4000)
             on = true; side = 0; frames = 0; lost = 0; sharp = 0; jump = 0; sizes = []
             for k in 0..<6 { let v0 = m.tool.map { m.p[keyPath: $0.key] } ?? 0; for i in 1...40 { m.drag(v0 + (k % 2 == 0 ? 1 : -1) * Float(i) * 0.008); await wait(16) }; m.commit(); await wait(700) }
-            on = false; print("NF_NHAY", n, "khung \(frames)  mất ngày hay viền \(lost)  mất xóa phông \(sharp)  đổi nét đột ngột \(jump)  cỡ ảnh \(sizes.sorted())")
+            on = false; print("NF_NHAY", n, "khung \(frames)  mat vien \(lost)  mat xoa phong \(sharp)  nhay net \(jump)  co anh \(sizes.sorted())")
         }
-        await go("độ sáng", .light, "exp") { $0.date = true; $0.frame = 5; $0.bo = 0 }
-        await go("độ sáng, có xóa phông", .light, "exp") { $0.bo = 0.4 }
-        await go("hạt", .fx, "grain") { $0.bo = 0; $0.frame = 0 }
-        await go("độ xóa", .blur, "bo") { $0.bo = 0.4 }
+        await go("do sang", .light, "exp") { $0.date = true; $0.frame = 5; $0.bo = 0 }
+        await go("do sang, xoa phong", .light, "exp") { $0.bo = 0.4 }
+        await go("hat", .fx, "grain") { $0.bo = 0; $0.frame = 0 }
+        await go("do xoa", .blur, "bo") { $0.bo = 0.4 }
         print("NF_NHAY xong")
     }
 }
