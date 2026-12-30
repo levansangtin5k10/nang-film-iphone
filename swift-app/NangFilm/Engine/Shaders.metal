@@ -515,7 +515,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
             float3 q = t.sample(lin, in.uv + d * max(1.5, mn * .0022)).rgb; float e = max(q.r, max(q.g, q.b)); nb = max(nb, e); low = min(low, e);
             float3 v = t.sample(lin, in.uv + d * max(3.5, mn * .0055)).rgb; ring += max(v.r, max(v.g, v.b)) / 8.;
         }
-        float spot = smoothstep(.04, .15, top - ring) * smoothstep(.65, .92, top);      // chỉ chỗ thật chói: trời âm u lá sáng vừa không thành rừng đốm (xedap0 đốm giảm 70%, ảnh nắng giảm 25%)
+        float spot = smoothstep(.04, .15, top - ring) * smoothstep(.65, .92, top);      // chỉ chỗ thật chói: trời âm u lá sáng vừa không thành rừng đốm (xedap0 đốm giảm 70%, ảnh nắng giảm 25%; lượt 339: bộ lá nắng gần như y nguyên, số đốm 66 xuống 63)
         // đỉnh thật: sáng hơn mọi điểm quanh nó. Mảng cháy trắng thì mọi điểm bằng nhau, chỉ lấy phần lõi, mép mảng nhường sáng cho lõi
         float peak = max(smoothstep(0., .02, top - nb), smoothstep(-.02, 0., top - nb) * smoothstep(.85, .98, low / max(top, 1e-3)));
         lift = mix(1., mix(.3, 6., peak), spot * big);
