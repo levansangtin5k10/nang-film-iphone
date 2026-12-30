@@ -1,5 +1,5 @@
 # Soi lỗi toàn app: chạy hết các bài chạm và ảnh từng màn hình trên máy nhỏ, nhánh soi-loi.
-# Lời ghi commit chọn phần chạy: [nhanh] chỉ dịch thử; [a] [b] [c] [d] [e] [f] [g] [h] [nho] chỉ chạy nhóm đó; không có thẻ: chạy tất cả.
+# Lời ghi commit chọn phần chạy: [nhanh] chỉ dịch thử; [a] [b] [c] [d] [e] [f] [g] [h] [i] [nho] chỉ chạy nhóm đó; không có thẻ: chạy tất cả.
 # Kết quả ghi vào bản nháp ban-thu-swift-sl-<nhóm>-soi-loi.
 name: Soi lỗi
 on:
@@ -30,13 +30,14 @@ jobs:
           - { ten: f, phan: 'test17AnhLon test18ToDay' }
           - { ten: g, phan: test19SoatTiepCan }
           - { ten: h, phan: test20RoiGiuaChung }
+          - { ten: i, phan: 'test21CatCucDoan test22MuaKhiLuu' }
     steps:
       - name: Có chạy nhóm này không
         id: chon
         working-directory: .
         env: { MSG: '${{ github.event.head_commit.message }}' }
         run: |
-          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|g|h|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
+          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|g|h|i|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
       - if: steps.chon.outputs.chay == '1'
         uses: actions/checkout@v4
       - if: steps.chon.outputs.chay == '1'
