@@ -82,7 +82,7 @@ nho)
     shot nho_${NN}chup ${E}_SHOOT=1 ${E}_LONG=8
   done ;;
 nhay)
-  may to iPhone-17-Pro; sleep 45; LAU=500; shot nhay ${E}_NHAY=1 ${E}_DAQUEN=1 ${E}_PHOTO=/tmp/anh/danglong1.jpg; grep NF_NHAY /tmp/man/nhay.log ;;
+  may to iPhone-17-Pro; sleep 45; LAU=500; f=$(ls /tmp/anh/danglong1.* /tmp/anh/*.jpg 2>/dev/null | head -1); shot nhay ${E}_NHAY=1 ${E}_DAQUEN=1 ${E}_PHOTO=$f; grep NF_NHAY /tmp/man/nhay.log ;;
 caidat)
   LAU=300; may nho iPhone-SE-3rd-generation; for NN in vi en; do shot caidat_$NN ${E}_ABOUT=1; done ;;
 cat)
