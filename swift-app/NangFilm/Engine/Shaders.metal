@@ -508,12 +508,17 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     // ánh sáng dồn về đỉnh của mỗi điểm sáng: trên film một kẽ lá là một chấm rất sáng, nở ra thành đĩa mép gọn lòng phẳng.
     // Bù đều cả mảng sáng thì mảng đó nở thành quầng mờ, giữa đặc. Chỉ dồn khi đĩa đủ to; sát mặt nét giữ như cũ để không lóe chấm gắt.
     float big = smoothstep(.7, 1.3, coc.sample(lin, in.uv).r * u.R / (mn * .0125)) * (1. - saturate(u.night)), lift = 1.;
-    if (big * hi > 0.) {
-        float top = max(o.r, max(o.g, o.b)), nb = 0.;
-        for (int i = 0; i < 8; i++) { float f = float(i) * .7854; float3 q = t.sample(lin, in.uv + float2(cos(f), sin(f)) * max(1.5, mn * .0022) / z).rgb; nb = max(nb, max(q.r, max(q.g, q.b))); }
-        lift = mix(1., mix(.35, 6., smoothstep(-.03, .005, top - nb)), big);
+    if (big > 0.) {      // điểm sáng nổi hẳn lên so với vòng quanh nó (lá bóng nắng, kẽ lá, giọt nước); mảng sáng rộng như trời, tường thì không
+        float top = max(o.r, max(o.g, o.b)), nb = 0., ring = 0.;
+        for (int i = 0; i < 8; i++) {
+            float f = float(i) * .7854; float2 d = float2(cos(f), sin(f)) / z;
+            float3 q = t.sample(lin, in.uv + d * max(1.5, mn * .0022)).rgb; nb = max(nb, max(q.r, max(q.g, q.b)));
+            float3 v = t.sample(lin, in.uv + d * max(3.5, mn * .0055)).rgb; ring += max(v.r, max(v.g, v.b)) / 8.;
+        }
+        float spot = smoothstep(.04, .15, top - ring) * smoothstep(.45, .8, top);
+        lift = mix(1., mix(.3, 5., smoothstep(-.02, .004, top - nb)), spot * big);
     }
-    float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * lift * (1. - smoothstep(.3, .72, around)));
+    float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around))) * lift;
     if (u.foam > 0.) {      // kẽ lá, giọt nắng: lòng đốm ngả kem như trên film
         float g = sparks.sample(lin, aff(in.uv, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; float3 c = pow(o, float3(2.2));
         // sát mặt nét đĩa còn nhỏ: bù ít theo diện tích đĩa, không thì thành chấm trắng gắt ngay quanh chủ thể
