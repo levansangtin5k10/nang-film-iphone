@@ -108,7 +108,7 @@ struct Camera: Decodable, Identifiable {
     let s: Settings
     struct Settings: Decodable {
         var look: String
-        var amt, neg, grain, vig, hal, ana, dust, fringe, flash, lks, shp, warm, even, gz: Float?
+        var amt, neg, grain, vig, hal, ana, dust, fringe, flash, lks, shp, warm, even, gz, mem: Float?
         var date: Bool?
         var ds, frame: Int?
     }
@@ -143,7 +143,7 @@ extension Params {
     mutating func use(camera c: Camera, reroll: Bool = false) {
         let d = Params(), s = c.s
         if reroll { lk += 1 }
-        cam = c.id; look = s.look; mem = 0
+        cam = c.id; look = s.look; mem = s.mem ?? 0      // máy film có mem: hạ nổi khối vùng nhỏ và hạt mịn như nút Đậm chất film (đoán mù vòng 21: máy ảnh bị bắt 30/44)
         amt = s.amt ?? amt; grain = s.grain ?? grain; vig = s.vig ?? vig; hal = s.hal ?? hal; ana = s.ana ?? ana
         dust = s.dust ?? dust; fringe = s.fringe ?? fringe; flash = s.flash ?? flash; lks = s.lks ?? lks
         shp = max(s.shp ?? d.shp, 0.13); neg = s.neg ?? 0; even = s.even ?? 0; gz = s.gz ?? 0.25
