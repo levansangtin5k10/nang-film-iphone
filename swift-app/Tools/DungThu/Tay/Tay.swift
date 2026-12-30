@@ -398,7 +398,7 @@ final class Tay: XCTestCase {
         c(0.5, 0.09).press(forDuration: 0.05, thenDragTo: c(0.5, 0.75)); sleep(1); shot("tren_qua_duoi"); alive("kéo mép trên xuống dưới")
         c(0.97, 0.7).press(forDuration: 0.05, thenDragTo: c(0.03, 0.08)); sleep(1); shot("goc_cheo"); alive("kéo góc chéo qua góc kia")
         // thanh nghiêng: kéo hết về hai phía
-        let row = c(0.5, 0.835); row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: 600, dy: 0))); sleep(1); shot("nghieng_phai")
+        let row = c(0.42, 0.873); row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: 600, dy: 0))); sleep(1); shot("nghieng_phai")
         row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: -1200, dy: 0))); sleep(1); shot("nghieng_trai"); alive("nghiêng hết cỡ")
         for _ in 0..<4 { press("Xoay"); usleep(400_000) }; press("Lật"); sleep(1); shot("xoay_lat"); alive("xoay lật")
         press("1:1"); sleep(1); press("Tự do"); sleep(1); shot("vuong")
