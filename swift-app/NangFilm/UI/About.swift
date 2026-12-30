@@ -36,8 +36,8 @@ struct AboutSheet: View {
                     Button { dismiss(); guide() } label: { row("Xem lại hướng dẫn thao tác", "hand.draw") }
                 } footer: { Text("HEIC nhẹ hơn mà vẫn giữ dải màu rộng. JPEG mở được ở mọi nơi.") }
                 Section {
-                    Toggle("Ảnh gốc không HDR", isOn: $plain).tint(Theme.sun)
-                } header: { Text("Máy ảnh") } footer: { Text("Trời và bóng tối giữ tự nhiên như chụp phim. Tắt thì ảnh chụp sáng đều như Camera của iPhone.") }
+                    Toggle("Sáng tối tự nhiên", isOn: $plain).tint(Theme.sun)
+                } header: { Text("Máy ảnh") } footer: { Text("Cả khung hình dùng chung một mức sáng tối, nên trời và bóng tối gần với phim hơn. Tắt thì để iPhone tự cân từng vùng.") }
                 Section {
                     Button { pro = true } label: { row(Store.shared.isPro ? "Nắng Film Pro: đang dùng" : "Nắng Film Pro", "sun.max") }
                     Button { pro = true } label: { row("Nhập mã tặng", "gift") }

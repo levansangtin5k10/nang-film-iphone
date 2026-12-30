@@ -68,7 +68,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         if (try? d.lockForConfiguration()) != nil { d.videoZoomFactor = unit; d.unlockForConfiguration() }
         all = front ? [1] : L; ready = true; return true
     }
-    /// Ảnh gốc kiểu film: một đường cong sáng chung cho cả khung, không tô sáng từng vùng như HDR của điện thoại.
+    /// Ảnh gốc gần kiểu film (không chắc tắt hết việc iPhone ghép nhiều khung khi chụp): một đường cong sáng chung cho cả khung, không tô sáng từng vùng như HDR của điện thoại.
     /// Trời thì giữ độ sáng, bóng tối thì tối thật, như phim. Tắt trong menu thì quay lại cách chụp của iPhone.
     static var plain: Bool { UserDefaults.standard.object(forKey: "motkhung") as? Bool ?? true }
     /// Đổi camera trước sau, bật chân dung hay khởi động lại đều có thể đổi định dạng khung hình và mất cài đặt này, nên gọi lại sau mỗi lần cấu hình xong.
@@ -543,7 +543,7 @@ struct CameraScreen: View {
             Button { waiting?.cancel(); shooter.stop(); library() } label: { Label("Mở thư viện ảnh", systemImage: "photo.on.rectangle") }
             Menu { pairItems } label: { Label("Hai ảnh trên một tấm", systemImage: "square.on.square") }
             Toggle(isOn: $stay) { Label("Chụp xong ở lại máy", systemImage: "square.stack") }
-            Toggle(isOn: Binding(get: { plain }, set: { plain = $0; shooter.setPlain() })) { Label("Ảnh gốc không HDR", systemImage: "camera.filters") }
+            Toggle(isOn: Binding(get: { plain }, set: { plain = $0; shooter.setPlain() })) { Label("Sáng tối tự nhiên", systemImage: "camera.filters") }
             if canDepth { Toggle(isOn: Binding(get: { portrait && long == 0 }, set: { portrait = $0; if $0 && long > 0 { setDial(0) }; shooter.setPortrait($0) })) { Label("Chân dung", systemImage: "person.and.background.dotted") } }
             Toggle(isOn: Binding(get: { sound }, set: { sound = $0; Clack.on = $0 })) { Label("Tiếng máy", systemImage: "speaker.wave.2") }
             Button { sound = true; Clack.on = true; note = Clack.report(); fade(5) } label: { Label("Thử tiếng máy", systemImage: "waveform") }
