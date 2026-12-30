@@ -330,4 +330,24 @@ final class Tay: XCTestCase {
         }
         shot("molai"); alive("mở lại máy ảnh")
     }
+
+    /// Ảnh 48 triệu điểm như iPhone chụp cỡ lớn nhất: mở, Tự động, xóa phông, lưu không được văng vì hết bộ nhớ.
+    func test17AnhLon() { run("18anhlon", photo: "/tmp/anh/to48.jpg", auto: 1, look: "Chân Dung", lens: "Tròn mềm", open: -90, focus: CGVector(dx: 0.5, dy: 0.35)) }
+
+    /// Tờ in thử đầy 36 ảnh: lên màu hết, đổi khung, đổi film, lưu.
+    func test18ToDay() {
+        let a = ["danglong1", "pho0", "caphe0", "neon0", "treem0", "dem0", "danglong0", "caphe1", "pho1", "treem1", "neon1", "dem1"].map { "/tmp/anh/\($0).jpg" }.filter { FileManager.default.fileExists(atPath: $0) }
+        if a.isEmpty { print("TAY 19to36 BO QUA: thiếu ảnh thử"); return }
+        let f = (0..<36).map { a[$0 % a.count] }.joined(separator: ",")
+        bai = "19to36"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_TO": f]; let t = Date(); app.launch()
+        let save = app.buttons["luuto"].firstMatch; XCTAssertTrue(save.waitForExistence(timeout: 180))
+        func ready(_ s: String) { let t0 = Date(); for _ in 0..<300 { if save.isEnabled { note("\(s) \(Int(Date().timeIntervalSince(t0))) giây"); return }; sleep(1) }; note("LOI: \(s) quá 300 giây") }
+        ready("lên màu 36 ảnh"); note(String(format: "mở tờ tới lúc xong %.0f giây", Date().timeIntervalSince(t))); shot("to")
+        app.buttons["Khung dọc"].firstMatch.tap(); sleep(1); shot("doc"); app.buttons["Kỷ Niệm"].firstMatch.tap(); usleep(500_000); app.buttons["Dùng 1 Lần"].firstMatch.tap(); ready("đổi film hai lần liền"); shot("doimau")
+        // vuốt tờ lên xuống trong lúc đang lên màu lại
+        app.buttons["Nắng 35"].firstMatch.tap(); for d in [-300.0, 300.0, -300.0] { let c = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)); c.press(forDuration: 0.03, thenDragTo: c.withOffset(CGVector(dx: 0, dy: d))) }
+        ready("vuốt khi đang lên màu"); alive("tờ 36 ảnh"); shot("vuot")
+        save.tap(); let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if ok.waitForExistence(timeout: 12) { ok.tap() }
+        if !app.buttons["Chia sẻ"].firstMatch.waitForExistence(timeout: 180) { note("LOI: không lưu được tờ 36 ảnh") }; alive("lưu tờ 36 ảnh"); shot("luu")
+    }
 }

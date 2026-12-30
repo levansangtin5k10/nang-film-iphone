@@ -1,5 +1,5 @@
 # Soi lỗi toàn app: chạy hết các bài chạm và ảnh từng màn hình trên máy nhỏ, nhánh soi-loi.
-# Lời ghi commit chọn phần chạy: [nhanh] chỉ dịch thử; [a] [b] [c] [d] [e] [nho] chỉ chạy nhóm đó; không có thẻ: chạy tất cả.
+# Lời ghi commit chọn phần chạy: [nhanh] chỉ dịch thử; [a] [b] [c] [d] [e] [f] [nho] chỉ chạy nhóm đó; không có thẻ: chạy tất cả.
 # Kết quả ghi vào bản nháp ban-thu-swift-sl-<nhóm>-soi-loi.
 name: Soi lỗi
 on:
@@ -27,13 +27,14 @@ jobs:
           - { ten: d, phan: 'test8LienTiep test9MayPhim test11HoiMua test12ChupChong test13ToInThu' }
           - { ten: nho, phan: nho }
           - { ten: e, phan: 'test15SotRuot test16MayAnhDonDap' }
+          - { ten: f, phan: 'test17AnhLon test18ToDay' }
     steps:
       - name: Có chạy nhóm này không
         id: chon
         working-directory: .
         env: { MSG: '${{ github.event.head_commit.message }}' }
         run: |
-          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
+          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
       - if: steps.chon.outputs.chay == '1'
         uses: actions/checkout@v4
       - if: steps.chon.outputs.chay == '1'
@@ -45,7 +46,10 @@ jobs:
         uses: actions/cache@v4
         with: { path: /tmp/anh, key: 'gd-anh-${{ github.run_id }}-${{ matrix.v.ten }}', restore-keys: gd-anh- }
       - if: steps.chon.outputs.chay == '1'
-        run: python3 Tools/lay_anh.py /tmp/anh Tools/anh_giao_dien.json
+        run: |
+          python3 Tools/lay_anh.py /tmp/anh Tools/anh_giao_dien.json
+          # ảnh 48 triệu điểm như iPhone chụp cỡ lớn nhất, phóng từ ảnh chân dung 3:4
+          [ -f /tmp/anh/danglong1.jpg ] && sips -z 8064 6048 /tmp/anh/danglong1.jpg --out /tmp/anh/to48.jpg > /dev/null && sips -g pixelWidth -g pixelHeight /tmp/anh/to48.jpg || true
       - name: Dùng thử app
         if: steps.chon.outputs.chay == '1'
         env: { PHAN: '${{ matrix.v.phan }}' }
