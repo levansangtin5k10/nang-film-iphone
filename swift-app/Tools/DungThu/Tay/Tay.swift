@@ -389,4 +389,24 @@ final class Tay: XCTestCase {
         away("luu", saving: true) { press("Lưu") }
         if !app.buttons["Chia sẻ"].waitForExistence(timeout: 60) { note("LOI: rời app lúc đang lưu, quay lại chưa thấy nút Chia sẻ") }
     }
+
+    /// Cắt và xoay tới cực đoan: kéo mép qua cả mép bên kia, nghiêng hết cỡ, xoay bốn lần, lật, rồi lưu. Không được văng hay lưu ra ảnh rỗng.
+    func test21CatCucDoan() {
+        bai = "22cat"; step = 0; start("/tmp/anh/danglong1.jpg"); press("Cắt, khung"); sleep(1); press("Cắt"); sleep(1); press("Tự do"); sleep(1)
+        let c = { (x: CGFloat, y: CGFloat) in self.app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        c(0.02, 0.4).press(forDuration: 0.05, thenDragTo: c(0.98, 0.4)); sleep(1); shot("trai_qua_phai"); alive("kéo mép trái qua mép phải")
+        c(0.5, 0.09).press(forDuration: 0.05, thenDragTo: c(0.5, 0.75)); sleep(1); shot("tren_qua_duoi"); alive("kéo mép trên xuống dưới")
+        c(0.97, 0.7).press(forDuration: 0.05, thenDragTo: c(0.03, 0.08)); sleep(1); shot("goc_cheo"); alive("kéo góc chéo qua góc kia")
+        // thanh nghiêng: kéo hết về hai phía
+        let row = c(0.5, 0.835); row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: 600, dy: 0))); sleep(1); shot("nghieng_phai")
+        row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: -1200, dy: 0))); sleep(1); shot("nghieng_trai"); alive("nghiêng hết cỡ")
+        for _ in 0..<4 { press("Xoay"); usleep(400_000) }; press("Lật"); sleep(1); shot("xoay_lat"); alive("xoay lật")
+        press("1:1"); sleep(1); press("Tự do"); sleep(1); shot("vuong")
+        press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch, share = app.buttons["Chia sẻ"].firstMatch
+        let t0 = Date(); var said = ""; while Date().timeIntervalSince(t0) < 240 && !share.exists { if ok.exists { said = ok.label }; usleep(300_000) }; if ok.exists { said = ok.label }
+        if !share.exists { note("LOI: cắt cực đoan rồi lưu không xong") } else { note("lưu: " + (said.isEmpty ? "không kịp đọc cỡ" : said)) }
+        // cỡ ảnh phải lớn hơn vài trăm điểm, không phải ảnh rỗng
+        if let r = said.range(of: #"(\d+) × (\d+)"#, options: .regularExpression) { let n = said[r].split(separator: " ").compactMap { Int($0) }; if n.count == 2, n.min()! < 200 { note("LOI: ảnh lưu ra quá nhỏ \(n[0])×\(n[1])") } }
+        shot("luu"); press("Đặt lại"); sleep(1); shot("datlai"); alive("đặt lại")
+    }
 }
