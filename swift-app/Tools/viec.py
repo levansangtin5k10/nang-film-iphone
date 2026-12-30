@@ -86,6 +86,9 @@ if os.environ.get('LA'):
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, **k} for n in K if os.path.exists(f'{a}/{n}.jpg') for t, k in (
             ('0goc', dict(look='goc', p=goc)), ('ong1', dict(look='goc', p=dict(goc, bo=.4, bl=1))), ('ongmax1', dict(look='goc', p=dict(goc, bo=.7, bl=1))), ('ong0', dict(look='goc', p=dict(goc, bo=.4), matte=f'{o}/{n}_matte.png')),
             ('phim1', dict(look='hanoi', p=dict(goc, bo=.4, bl=1, amt=.85, grain=.18))), ('motd', dict(beauty=0, p={'date': False, 'bo': .4})))]
+        if os.environ.get('BOH'):     # thử độ chói đốm: cùng ảnh, Tròn mềm ở mức Tự động, đổi boh
+            J = [j for j in J if j['out'].endswith(('_0goc.png', '_ong0.png'))] + [dict(j, out=j['out'].replace('_ong0', f'_ongb{int(b * 100)}'), p=dict(j['p'], boh=b)) for j in J if j['out'].endswith('_ong0.png') for b in (.65, .8)]
+            for j in J: j.pop('matte', None) if '_ongb' in j['out'] else None
     json.dump(J, sys.stdout); sys.exit()
 mo = lambda j: any(k in j['out'] for k in ('_mo', '_ong', '_mun', '/gan'))
 if len(sys.argv) > 3: J = sorted((j for j in J if mo(j) == (sys.argv[3] == 'mo')), key=lambda j: '_F' not in j['out'])     # phần xóa phông dựng trước để xem sớm
