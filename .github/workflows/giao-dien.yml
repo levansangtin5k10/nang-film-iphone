@@ -19,8 +19,7 @@ jobs:
       max-parallel: 3        # chừa chỗ cho các luồng khác
       matrix:
         v:
-          - { ten: nhay, phan: nhay }
-          - { ten: keo, phan: "test6Da test7DiHet test2CaPhe" }
+          - { ten: nho, phan: nho }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
