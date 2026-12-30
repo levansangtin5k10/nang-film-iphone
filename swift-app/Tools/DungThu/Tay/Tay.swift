@@ -61,6 +61,8 @@ final class Tay: XCTestCase {
     }
 
     private func run(_ n: String, photo: String?, auto: Int, look: String?, lens: String, open: CGFloat, focus: CGVector?) {
+        // trang ảnh tự do đôi khi bận, không tải được ảnh thử: báo bỏ qua cho rõ, đừng để lẫn với lỗi của app
+        if let photo, !FileManager.default.fileExists(atPath: photo) { print("TAY", n, "BO QUA: thiếu ảnh thử", photo); return }
         bai = n; step = 0; start(photo); shot("mo")
         for _ in 0..<auto { press("Tự động"); usleep(400_000); idle() }
         shot("tudong")
