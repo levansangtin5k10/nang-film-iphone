@@ -96,6 +96,8 @@ cat)
   for i in $(seq 10); do pkill -f BackgroundShortcutRunner; sleep 10; L=$(top -l 2 -n 0 | awk '/CPU usage/ { n = int($7) } END { print n }'); [ $i -gt 1 ] && [ "${L:-0}" -ge 30 ] && break; done; echo "chờ $i lượt tới giây $SECONDS, máy rảnh $L%"; ps -Aro %cpu,comm | head -14 | sed 's|/.*/||'      # việc nào đang chiếm máy
   # ghi lại app đang làm gì mỗi 100 giây, để khi bài thử chờ quá lâu còn biết là chậm hay kẹt
   ( n=0; while sleep 100; do P=$(pgrep -f 'NangFilm.app/NangFilm' | head -1); [ -z "$P" ] || { n=$((n + 1)); sample $P 2 -file /tmp/tay/app_$n.txt > /dev/null 2>&1; }; done ) & CANH=$!
+  # bài video thành ảnh phơi sáng: dựng sẵn video thử có hai đèn chạy
+  [[ "$PHAN" == *PhoiSang* ]] && { thu; xcrun simctl spawn $D /tmp/phoi "$PWD/NangFilm" phim /tmp/thu.mov 2>&1 | grep PHIM; ls -l /tmp/thu.mov; }
   for t in $PHAN; do
     NOW=$(date +%s); for lan in 1 2; do
       # có lần máy giả lập đứng hẳn, 18 phút không mở nổi bài thử: 7 phút chưa bắt đầu thì ngắt, khởi động lại máy giả lập rồi thử lại

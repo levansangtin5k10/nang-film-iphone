@@ -432,4 +432,21 @@ final class Tay: XCTestCase {
         let bad = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Không' OR label CONTAINS 'lỗi'")).firstMatch; if bad.exists { note("LOI: RAW quay lại thấy báo \(bad.label)") }
         run("24raw", photo: photo, auto: 2, look: "Điện Ảnh 50", lens: "Tròn mềm", open: -90, focus: CGVector(dx: 0.5, dy: 0.45))
     }
+
+    /// Video thành ảnh phơi sáng: đang gộp thì rời app rồi quay lại, gộp phải xong, mở ra chỉnh và lưu được.
+    func test24VideoPhoiSang() {
+        let v = "/tmp/thu.mov"; if !FileManager.default.fileExists(atPath: v) { print("TAY 25video BO QUA: thiếu video thử"); return }
+        bai = "25video"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_PHOTO": "/tmp/anh/danglong1.jpg", "NF_FILM": v, "NF_DAQUEN": "1"]; app.launch()
+        let merging = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đang gộp video'")).firstMatch
+        if !merging.waitForExistence(timeout: 200) { note("LOI: không thấy đang gộp video"); return }
+        shot("donggop"); let t0 = Date(); usleep(800_000); XCUIDevice.shared.press(.home); sleep(6); app.activate(); shot("quaylai")
+        let end = Date().addingTimeInterval(300); while Date() < end && merging.exists { usleep(500_000) }
+        if merging.exists { note("LOI: rời app lúc gộp video, quay lại kẹt ở " + merging.label); shot("ket"); return }
+        idle(); note(String(format: "gộp video xong sau %.0f giây", Date().timeIntervalSince(t0))); alive("gộp video"); shot("xong")
+        let bad = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Không đọc' OR label CONTAINS 'lỗi'")).firstMatch; if bad.exists { note("LOI: gộp video báo \(bad.label)") }
+        press("Tự động"); usleep(400_000); idle(); press("Lưu")
+        if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: ảnh phơi sáng từ video không lưu được") }
+        // Chia sẻ hiện ngay khi tráng xong, còn ghi vào Ảnh thì xong sau: chờ báo đã lưu
+        let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch; if ok.waitForExistence(timeout: 60) { note(ok.label) } else { note("LOI: không thấy báo đã lưu vào Ảnh") }; alive("lưu ảnh phơi sáng"); shot("luu")
+    }
 }
