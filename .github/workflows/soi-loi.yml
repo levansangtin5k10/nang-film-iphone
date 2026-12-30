@@ -30,7 +30,7 @@ jobs:
           - { ten: f, phan: 'test17AnhLon test18ToDay' }
           - { ten: g, phan: test19SoatTiepCan }
           - { ten: h, phan: test20RoiGiuaChung }
-          - { ten: i, phan: test21CatCucDoan }
+          - { ten: i, phan: 'test21CatCucDoan test22MuaKhiLuu' }
     steps:
       - name: Có chạy nhóm này không
         id: chon

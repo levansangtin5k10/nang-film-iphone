@@ -409,4 +409,17 @@ final class Tay: XCTestCase {
         if let r = said.range(of: #"(\d+) × (\d+)"#, options: .regularExpression) { let n = said[r].split(separator: " ").compactMap { Int($0) }; if n.count == 2, n.min()! < 100 { note("LOI: ảnh lưu ra quá nhỏ \(n[0])×\(n[1])") } }
         shot("luu"); press("Đặt lại"); sleep(1); shot("datlai"); alive("đặt lại")
     }
+
+    /// Khóa Pro bật: chỉnh bằng máy Pro rồi Lưu thì hỏi mua; đóng lại, đổi về máy thường thì lưu được ngay, không kẹt.
+    func test22MuaKhiLuu() {
+        bai = "23mualuu"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_PHOTO": "/tmp/anh/danglong1.jpg", "NF_LOCK": "1"]; app.launch(); idle()
+        let go = app.buttons["Bắt đầu"]; if go.waitForExistence(timeout: 3) { go.tap() }
+        press("Máy ảnh"); sleep(1); press("Hè 98"); sleep(2); shot("maypro")
+        let buy = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Khôi phục'")).firstMatch
+        press("Lưu"); if !buy.waitForExistence(timeout: 20) { note("LOI: chỉnh bằng máy Pro mà lưu không hỏi mua") }; shot("hoimua")
+        let x = app.buttons.matching(NSPredicate(format: "label == 'Đóng'")).allElementsBoundByIndex.last; if let x, x.isHittable { x.tap() } else { app.swipeDown(velocity: .fast) }
+        sleep(2); if buy.exists { note("LOI: không đóng được màn hình mua") }; alive("đóng màn mua")
+        press("Nắng 35"); sleep(2); press("Lưu")
+        if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: đổi về máy thường mà vẫn không lưu được") }; if buy.exists { note("LOI: máy thường mà vẫn hỏi mua") }; shot("luu")
+    }
 }
