@@ -52,7 +52,7 @@ for j in list {
             }
             if j["scene"] != nil || auto, let d = try? JSONEncoder().encode(p) { print("  thongso", ten(j), String(data: d, encoding: .utf8)!) }
             if p.focus != nil { let t = sw.measure { _ = s.focusSubject().matte(p.bs) }, q = s.focusSubject(); print("  chủ thể", q.auto, "phần người", q.share, "mặt", s.scene.faces.count, "độ gần", q.depth != nil, "chân", q.matte([])?.foot ?? -1, "dải trước", q.matte([])?.lead ?? -1, t) }
-            if j["matte"] != nil { print("  chụp gần", s.focusSubject().isCloseUp) }
+            if j["matte"] != nil { print("  chụp gần", s.focusSubject().isCloseUp, "cảnh", s.scene.tags.sorted { $0.value > $1.value }.prefix(8).map { "\($0.key)=\(($0.value * 100).rounded() / 100)" }.joined(separator: " ")) }
             if let u = j["matte"] as? String, let m = s.focusSubject().matte([]), let g = Photo.cgImage(m.alpha, maxSide: 1200), let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: u) as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
             if let u = j["matte"] as? String, let d = s.focusSubject().depth, let g = Photo.cgImage(d, maxSide: 1200), let w = CGImageDestinationCreateWithURL(URL(fileURLWithPath: u.replacingOccurrences(of: "_matte", with: "_gan")) as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(w, g, nil); CGImageDestinationFinalize(w) }
             let r = Renderer(), side = j["side"] as? Double ?? 1200, out = URL(fileURLWithPath: j["out"] as! String)

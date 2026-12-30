@@ -510,6 +510,10 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
         float g = sparks.sample(lin, aff(in.uv, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; float3 c = pow(o, float3(2.2));
         // sát mặt nét đĩa còn nhỏ: bù ít theo diện tích đĩa, không thì thành chấm trắng gắt ngay quanh chủ thể
         float x = coc.sample(lin, in.uv).r * u.R / (mn * .0125), grow = x < 1. ? x * x : min(x, 3.);
+        // trên film, kẽ lá sáng hơn hẳn mảng lá quanh nó nên đĩa nở ra mép gọn, lòng phẳng như bong bóng. Mảng sáng rộng quanh điểm lóe mà giữ nguyên
+        // thì nó nở thành quầng mờ đè lên đĩa, mép nhòe và giữa đốm đặc lại. Đĩa đủ to mới hạ mảng đó, chỗ nét giữ nguyên.
+        float ring = g; for (int i = 0; i < 8; i++) { float f = float(i) * .7854 + .39; ring = max(ring, sparks.sample(lin, aff(in.uv + float2(cos(f), sin(f)) * mn * .0045 / z, u.a, u.b, u.c, u.d, u.tx, u.ty)).r); }
+        l *= 1. - .7 * smoothstep(.06, .3, ring) * smoothstep(.35, .8, max(o.r, max(o.g, o.b))) * smoothstep(.7, 1.3, x);
         float y = dot(c, L); float3 cream = mix(float3(1.26, 1., .42), float3(1.12, 1., .72), smoothstep(.55, .95, pow(y, .4545)));      // đốm yếu ngả vàng, đốm mạnh gần trắng
         l += u.foam * grow * g * g * mix(c, y * cream, .8 * (1. - saturate(u.night)));
     }
