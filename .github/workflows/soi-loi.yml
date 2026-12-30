@@ -31,13 +31,14 @@ jobs:
           - { ten: g, phan: test19SoatTiepCan }
           - { ten: h, phan: test20RoiGiuaChung }
           - { ten: i, phan: 'test21CatCucDoan test22MuaKhiLuu' }
+          - { ten: j, phan: 'test23Raw' }
     steps:
       - name: Có chạy nhóm này không
         id: chon
         working-directory: .
         env: { MSG: '${{ github.event.head_commit.message }}' }
         run: |
-          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|g|h|i|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
+          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|g|h|i|j|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
       - if: steps.chon.outputs.chay == '1'
         uses: actions/checkout@v4
       - if: steps.chon.outputs.chay == '1'
@@ -51,6 +52,10 @@ jobs:
       - if: steps.chon.outputs.chay == '1'
         run: |
           python3 Tools/lay_anh.py /tmp/anh Tools/anh_giao_dien.json
+          # trang RAW đôi khi quá giờ: thử lại một lần
+          ls /tmp/anh/raw0.* > /dev/null 2>&1 || { sleep 20; python3 Tools/lay_anh.py /tmp/anh Tools/anh_giao_dien.json; }
+          # trang RAW vẫn không tới được: dùng ảnh NEF của NASA (của chung) trong bộ thử rawpy
+          ls /tmp/anh/raw0.* > /dev/null 2>&1 || curl -sfL -m 120 -o /tmp/anh/raw0.nef https://raw.githubusercontent.com/letmaik/rawpy/main/test/iss030e122639.NEF || true; ls -l /tmp/anh/raw0.* || true
           # ảnh 48 triệu điểm như iPhone chụp cỡ lớn nhất, phóng từ ảnh chân dung 3:4
           [ -f /tmp/anh/danglong1.jpg ] && sips -z 8064 6048 /tmp/anh/danglong1.jpg --out /tmp/anh/to48.jpg > /dev/null && sips -g pixelWidth -g pixelHeight /tmp/anh/to48.jpg || true
       - name: Dùng thử app
