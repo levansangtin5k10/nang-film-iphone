@@ -507,7 +507,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
     hi *= 1. - .85 * smoothstep(.2, .8, by) * (1. - saturate(u.night));
     // ánh sáng dồn về đỉnh của mỗi điểm sáng: trên film một kẽ lá là một chấm rất sáng, nở ra thành đĩa mép gọn lòng phẳng.
     // Bù đều cả mảng sáng thì mảng đó nở thành quầng mờ, giữa đặc. Chỉ dồn khi đĩa đủ to; sát mặt nét giữ như cũ để không lóe chấm gắt.
-    float big = smoothstep(.7, 1.3, coc.sample(lin, in.uv).r * u.R / (mn * .0125)) * (1. - saturate(u.night)), lift = 1.;
+    float big = smoothstep(.35, .75, coc.sample(lin, in.uv).r * u.R / (mn * .0125)) * (1. - saturate(u.night)), lift = 1.;
     if (big > 0.) {      // điểm sáng nổi hẳn lên so với vòng quanh nó (lá bóng nắng, kẽ lá, giọt nước); mảng sáng rộng như trời, tường thì không
         float top = max(o.r, max(o.g, o.b)), nb = 0., ring = 0.;
         for (int i = 0; i < 8; i++) {
@@ -526,7 +526,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
         // trên film, kẽ lá sáng hơn hẳn mảng lá quanh nó nên đĩa nở ra mép gọn, lòng phẳng như bong bóng. Mảng sáng rộng quanh điểm lóe mà giữ nguyên
         // thì nó nở thành quầng mờ đè lên đĩa, mép nhòe và giữa đốm đặc lại. Đĩa đủ to mới hạ mảng đó, chỗ nét giữ nguyên.
         float ring = g; for (int i = 0; i < 8; i++) { float f = float(i) * .7854 + .39; ring = max(ring, sparks.sample(lin, aff(in.uv + float2(cos(f), sin(f)) * mn * .0045 / z, u.a, u.b, u.c, u.d, u.tx, u.ty)).r); }
-        l *= 1. - .7 * smoothstep(.06, .3, ring) * smoothstep(.35, .8, max(o.r, max(o.g, o.b))) * smoothstep(.7, 1.3, x);
+        l *= 1. - .7 * smoothstep(.06, .3, ring) * smoothstep(.35, .8, max(o.r, max(o.g, o.b))) * smoothstep(.35, .75, x);
         float y = dot(c, L); float3 cream = mix(float3(1.26, 1., .42), float3(1.12, 1., .72), smoothstep(.55, .95, pow(y, .4545)));      // đốm yếu ngả vàng, đốm mạnh gần trắng
         l += u.foam * grow * g * g * mix(c, y * cream, .8 * (1. - saturate(u.night)));
     }
