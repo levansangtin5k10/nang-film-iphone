@@ -417,7 +417,7 @@ final class Tay: XCTestCase {
         press("Máy ảnh"); sleep(1); press("Hè 98"); sleep(2); shot("maypro")
         let buy = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Khôi phục'")).firstMatch
         press("Lưu"); if !buy.waitForExistence(timeout: 20) { note("LOI: chỉnh bằng máy Pro mà lưu không hỏi mua") }; shot("hoimua")
-        let x = app.buttons.matching(NSPredicate(format: "label == 'Đóng'")).allElementsBoundByIndex.last; if let x, x.isHittable { x.tap() } else { app.swipeDown(velocity: .fast) }
+        let later = app.buttons["pro.dong"].firstMatch; if later.exists { later.tap() } else { app.swipeDown(velocity: .fast) }
         sleep(2); if buy.exists { note("LOI: không đóng được màn hình mua") }; alive("đóng màn mua")
         press("Nắng 35"); sleep(2); press("Lưu")
         if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: đổi về máy thường mà vẫn không lưu được") }; if buy.exists { note("LOI: máy thường mà vẫn hỏi mua") }; shot("luu")
