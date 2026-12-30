@@ -27,12 +27,12 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     }
     deinit { watch.forEach(NotificationCenter.default.removeObserver) }
     private func giveUp() { q.async { self.dropLong(); if let f = self.done { self.done = nil; f(nil) } } }
-    private func revive() { q.asyncAfter(deadline: .now() + 0.5) { if self.live, self.ready, !self.session.isRunning { self.session.startRunning() } } }
+    private func revive() { q.asyncAfter(deadline: .now() + 0.5) { if self.live, self.ready, !self.session.isRunning { self.session.startRunning(); self.flat() } } }
 
     func start(_ result: @escaping @Sendable (Bool) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             guard ok else { result(false); return }
-            self.q.async { let old = self.ready, r = old || self.setup(); if r { if !old { self.depthOn(); self.sizeFrames() }; self.live = true; self.session.startRunning(); if let d = self.device { self.flat(d) } }; result(r) }
+            self.q.async { let old = self.ready, r = old || self.setup(); if r { if !old { self.depthOn(); self.sizeFrames() }; self.live = true; self.session.startRunning(); self.flat() }; result(r) }
         }
     }
     func stop() { q.async { self.live = false; self.dropLong(); self.session.stopRunning() } }
@@ -66,19 +66,21 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         var L: [CGFloat] = [1]; if wide { L.insert(1 / unit, at: 0) }; if unit * 2 <= top { L.append(2) }
         for h in hop.dropFirst(wide ? 1 : 0) where h / unit > 2.2 { L.append(h / unit) }
         if (try? d.lockForConfiguration()) != nil { d.videoZoomFactor = unit; d.unlockForConfiguration() }
-        flat(d); all = front ? [1] : L; ready = true; return true
+        all = front ? [1] : L; ready = true; return true
     }
     /// Ảnh gốc kiểu film: một đường cong sáng chung cho cả khung, không tô sáng từng vùng như HDR của điện thoại.
     /// Trời thì giữ độ sáng, bóng tối thì tối thật, như phim. Tắt trong menu thì quay lại cách chụp của iPhone.
     static var plain: Bool { UserDefaults.standard.object(forKey: "motkhung") as? Bool ?? true }
-    private func flat(_ d: AVCaptureDevice) {
+    /// Đổi camera trước sau, bật chân dung hay khởi động lại đều có thể đổi định dạng khung hình và mất cài đặt này, nên gọi lại sau mỗi lần cấu hình xong.
+    private func flat() {
+        guard let d = device else { return }
         let on = Self.plain, f = d.activeFormat
         guard f.isGlobalToneMappingSupported || f.isVideoHDRSupported, (try? d.lockForConfiguration()) != nil else { return }
         if f.isGlobalToneMappingSupported, d.isGlobalToneMappingEnabled != on { d.isGlobalToneMappingEnabled = on }
         if f.isVideoHDRSupported { d.automaticallyAdjustsVideoHDREnabled = !on; if on, d.isVideoHDREnabled { d.isVideoHDREnabled = false } }
         d.unlockForConfiguration()
     }
-    func setPlain() { q.async { if let d = self.device { self.flat(d) } } }
+    func setPlain() { q.async { self.flat() } }
     func swap() { q.async {
         if self.long != nil || self.done != nil { return }      // đang chụp dở mà đổi máy thì mất tấm đó
         self.front.toggle(); var ok = self.setup(); if !ok { self.front.toggle(); ok = self.setup() }; if ok { self.depthOn(); self.sizeFrames() }
@@ -109,6 +111,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
             d.videoZoomFactor = min(r.upperBound, max(r.lowerBound, max(unit, d.videoZoomFactor))); d.unlockForConfiguration()
         }
         if photo.isDepthDataDeliveryEnabled != use, photo.isDepthDataDeliverySupported { session.beginConfiguration(); photo.isDepthDataDeliveryEnabled = use; session.commitConfiguration() }
+        flat()
         var s = all; if let r = limit { s = all.filter { r.contains($0 * unit) }; if s.isEmpty { s = [r.lowerBound / unit] } }
         let z = d.videoZoomFactor / unit, list = s; DispatchQueue.main.async { self.onStops?(list, z); self.onDepth?(r != nil) }
     }
