@@ -464,7 +464,7 @@ enum Auto {
                 p.look = pick; p.amt = pick == "xanh400" ? 0.85 : pick == "mem160" ? 0.95 : 1
             }
             else if turn == 0 && p.look == "demngoc" { p.look = p.lk % 2 == 0 ? "mem160" : "vang200"; p.amt = 1 }      // đêm: đoán mù 7/7 bị bắt vì đèn ra trắng xanh; film ban ngày chụp đêm cho đèn vàng cam ngả lục
-            else if turn == 0 && p.look == "chieu" && s.has("food", "tableware") > 0.5 { p.look = p.lk % 2 == 0 ? "vang200" : "mem160"; p.sat += 0.2 }      // món ăn dưới đèn vàng không phải hoàng hôn, đừng phủ cam
+            else if turn == 0 && p.look == "chieu" { p.look = p.lk % 2 == 0 ? "vang200" : "mem160"; p.sat += 0.2 }      // cuộn phim không có màu "chiều": đoán mù vòng 18 bắt cả 2 tấm chieu (tàu điện, lá vàng) như ảnh lọc Instagram; giữ ánh vàng sẵn có của cảnh
             let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
             p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.52); p.tint -= [0.85, 0.35, -0.2, 0.65, 0.2][roll] * g; p.warm += (deep ? 0 : [-0.05, -0.33, -0.18, -0.4, 0.05][roll]) * g
         }
