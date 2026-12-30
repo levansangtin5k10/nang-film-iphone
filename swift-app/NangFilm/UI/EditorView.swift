@@ -262,7 +262,7 @@ struct Coach: View {
     private let rows = [("hand.draw", "Vuốt ngang để đổi máy ảnh"), ("arrow.up.and.down", "Kéo lên xuống để film đậm, nhạt"), ("hand.tap", "Giữ tay để xem ảnh gốc"), ("arrow.up.left.and.arrow.down.right", "Chụm hai ngón để phóng to"), ("arrow.uturn.backward", "Chạm hai ngón để hoàn tác")]
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
-            ForEach(rows, id: \.1) { r in HStack(spacing: 13) { Image(systemName: r.0).font(.system(size: 18, weight: .medium)).frame(width: 28).foregroundStyle(Theme.sun); Text(tr(r.1)).font(.system(size: 15.5, weight: .medium)) } }
+            ForEach(rows, id: \.1) { r in HStack(spacing: 13) { Image(systemName: r.0).font(.system(size: 18, weight: .medium)).frame(width: 28).foregroundStyle(Theme.sun).accessibilityHidden(true); Text(tr(r.1)).font(.system(size: 15.5, weight: .medium)) } }      // VoiceOver đọc câu hướng dẫn, không đọc tên hình "hand.draw"
             Button(action: done) { Text("Bắt đầu").font(.system(size: 16, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 44).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) }.padding(.top, 5)
         }.padding(20).frame(width: 306).background(Theme.bg.opacity(0.96), in: RoundedRectangle(cornerRadius: 22)).overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(Theme.ink.opacity(0.14), lineWidth: 1) }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.bg.opacity(0.6))
