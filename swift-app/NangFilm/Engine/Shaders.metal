@@ -158,7 +158,7 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         float ro = 6.2832 * fract(52.9829189 * fract(dot(floor(p0 * z / mn * 1400.), float2(.06711056, .00583715)))), near = 0.;
         for (int i = 0; i < 24; i++) { float f = float(i); near += dot(t.sample(lin, p + gold(f, ro) * ((f + .5) / 24.) * mn * .08 / z).rgb, L); }
         near /= 24.; float nd = 2. * (dot(o, L) - near) / (dot(o, L) + near + .04);
-        o *= max(0., 1. - (u.x1 > 0. ? .16 : .45) * smoothstep(0., .08, u.mem) * nd / (1. + .8 * abs(nd)));
+        o *= max(0., 1. - (u.x1 > 0. ? .2 : .65) * smoothstep(0., .08, u.mem) * nd / (1. + .8 * abs(nd)));
     }
     // giảm nhiễu: độ sáng nhẹ tay, nhiễu màu mạnh tay ở vùng tối
     if (u.nr > 0.) {
