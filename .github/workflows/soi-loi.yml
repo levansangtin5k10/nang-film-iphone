@@ -1,12 +1,12 @@
 # Soi lỗi toàn app: chạy hết các bài chạm và ảnh từng màn hình trên máy nhỏ, nhánh soi-loi.
-# Lời ghi commit chọn phần chạy: [nhanh] chỉ dịch thử; [a] [b] [c] [d] [nho] chỉ chạy nhóm đó; không có thẻ: chạy tất cả.
+# Lời ghi commit chọn phần chạy: [nhanh] chỉ dịch thử; [a] [b] [c] [d] [e] [nho] chỉ chạy nhóm đó; không có thẻ: chạy tất cả.
 # Kết quả ghi vào bản nháp ban-thu-swift-sl-<nhóm>-soi-loi.
 name: Soi lỗi
 on:
   push:
-    branches: [soi-loi]
+    branches: [soi-loi, 'soi-loi-*']
     paths: ['swift-app/**', '.github/workflows/soi-loi.yml']
-concurrency: { group: soi-loi, cancel-in-progress: true }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
 permissions: { contents: write }
@@ -26,13 +26,14 @@ jobs:
           - { ten: c, phan: 'test3PhoDem test4BeGai test5QuyOng' }
           - { ten: d, phan: 'test8LienTiep test9MayPhim test11HoiMua test12ChupChong test13ToInThu' }
           - { ten: nho, phan: nho }
+          - { ten: e, phan: 'test15SotRuot test16MayAnhDonDap' }
     steps:
       - name: Có chạy nhóm này không
         id: chon
         working-directory: .
         env: { MSG: '${{ github.event.head_commit.message }}' }
         run: |
-          if echo "$MSG" | grep -qE '\[(a|b|c|d|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
+          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
       - if: steps.chon.outputs.chay == '1'
         uses: actions/checkout@v4
       - if: steps.chon.outputs.chay == '1'

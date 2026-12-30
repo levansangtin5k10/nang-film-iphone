@@ -250,4 +250,78 @@ final class Tay: XCTestCase {
         save.tap(); let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if ok.waitForExistence(timeout: 12) { ok.tap() }
         XCTAssertTrue(app.buttons["Chia sẻ"].firstMatch.waitForExistence(timeout: 90), "không lưu được tờ in"); shot("luu")
     }
+
+    // MARK: soi lỗi: dùng như người sốt ruột, bấm dồn dập, đổi mục khi app còn bận
+
+    /// App vẫn sống và cuối cùng về được trạng thái rảnh.
+    private func alive(_ s: String) { if app.state != .runningForeground { note("LOI: app đã tắt sau bước \(s)") } }
+    private func swipeOn(_ dx: CGFloat, _ dy: CGFloat, fast: Bool = false) {
+        let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        mid.press(forDuration: 0.03, thenDragTo: mid.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: fast ? 2500 : 600, thenHoldForDuration: 0)
+    }
+
+    func test15SotRuot() {
+        bai = "16sotruot"; step = 0; start("/tmp/anh/danglong1.jpg"); shot("mo")
+        // bấm Tự động rồi đổi mục ngay trong lúc app còn đang tính
+        let auto = app.buttons["Tự động"].firstMatch; if auto.isEnabled { auto.tap() }
+        for t in ["Xóa phông", "Film", "Máy ảnh", "Da", "Xóa phông", "Chỉnh màu"] { press(t); usleep(150_000) }
+        idle(); alive("đổi mục khi đang Tự động"); shot("doimuc")
+        // bấm Tự động năm lần liền
+        var n = 0; for _ in 0..<5 { if auto.isEnabled { auto.tap(); n += 1 }; usleep(200_000) }; note("Tự động nhận \(n) lần chạm"); idle(); alive("Tự động liền tay"); shot("tudong5")
+        // bật tắt Đậm chất film liên tục
+        let f = app.buttons["Đậm chất film"].firstMatch; n = 0; for _ in 0..<6 { if f.exists && f.isHittable && f.isEnabled { f.tap(); n += 1 }; usleep(250_000) }
+        note("Đậm chất film nhận \(n) lần chạm"); idle(); alive("Đậm chất film liền tay"); shot("film6")
+        // hoàn tác tới hết rồi làm lại tới hết
+        let u = app.buttons["Hoàn tác"].firstMatch; n = 0; while u.exists && u.isEnabled && n < 40 { u.tap(); n += 1; usleep(120_000) }; note("hoàn tác \(n) lần"); idle(); alive("hoàn tác dồn dập"); shot("hoantac")
+        let r = app.buttons["Làm lại"].firstMatch; var k = 0; while r.exists && k < 40 { r.tap(); k += 1; usleep(120_000) }; note("làm lại \(k) lần"); idle(); alive("làm lại dồn dập"); shot("lamlai")
+        if k != n { note("LOI: hoàn tác \(n) lần mà làm lại được \(k) lần") }
+        // kéo thanh chỉnh qua lại thật nhanh trên ảnh, đổi thanh bằng vuốt dọc giữa chừng
+        press("Chỉnh màu"); usleep(500_000); press("Ánh sáng"); usleep(500_000)
+        for i in 0..<10 { swipeOn(i % 2 == 0 ? 220 : -220, 0, fast: true); if i == 4 { swipeOn(0, -120) } }
+        usleep(800_000); idle(); alive("kéo thanh nhanh"); shot("keonhanh")
+        // phóng to, vuốt khi đang phóng, chạm hai lần trả về
+        let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)); mid.doubleTap(); usleep(300_000); swipeOn(-150, 80); mid.doubleTap(); sleep(1); alive("phóng to"); shot("phong")
+        // lưu rồi đổi mục ngay khi đang lưu
+        press("Lưu"); usleep(300_000); press("Xóa phông"); press("Film")
+        let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+        if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: đổi mục lúc đang lưu thì không thấy báo đã lưu") }
+        if !app.buttons["Chia sẻ"].waitForExistence(timeout: 10) { note("LOI: lưu xong không thấy nút Chia sẻ") }; shot("luu")
+        // mở máy ảnh rồi đóng ngay, ba lần liền
+        for i in 0..<3 {
+            app.buttons["Chụp ảnh"].firstMatch.tap(); let x = app.buttons["Đóng"].firstMatch
+            if x.waitForExistence(timeout: 20) { usleep(i == 0 ? 1_500_000 : 200_000); x.tap() } else { note("LOI: không mở được máy ảnh lần \(i + 1)") }
+            usleep(700_000)
+        }
+        if !app.buttons["Chụp ảnh"].waitForExistence(timeout: 20) { note("LOI: đóng máy ảnh xong không về màn chỉnh") }; alive("mở đóng máy ảnh"); shot("dongmo")
+        // menu Mở ảnh mở rồi đóng, Cài đặt mở rồi vuốt xuống
+        let open = app.buttons["Mở ảnh"].firstMatch; open.press(forDuration: 0.8); sleep(1); shot("menumo"); let gear = app.buttons["Cài đặt"].firstMatch
+        if gear.waitForExistence(timeout: 5) { gear.tap(); sleep(2); shot("caidat"); app.swipeDown(velocity: .fast); sleep(2) } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap() }
+        if !app.buttons["Chụp ảnh"].waitForExistence(timeout: 10) { note("LOI: đóng Cài đặt xong không về màn chỉnh") }; alive("Cài đặt"); shot("xong")
+    }
+
+    /// Máy ảnh và Máy phim: bấm chụp dồn dập, đổi kiểu chụp qua lại, hẹn giờ rồi đóng ngang.
+    func test16MayAnhDonDap() {
+        bai = "17mayanh"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_LONG": "0"]; app.launch()
+        let shutter = app.buttons["Chụp"].firstMatch; if !shutter.waitForExistence(timeout: 180) { note("LOI: không mở được máy ảnh"); return }; sleep(3); shot("mo")
+        // đổi máy ảnh liền tay bằng vuốt ngang trên khung ngắm
+        let v = app.descendants(matching: .any)["Khung ngắm"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        for i in 0..<6 { v.press(forDuration: 0.03, thenDragTo: v.withOffset(CGVector(dx: i < 4 ? -160 : 160, dy: 0)), withVelocity: 2000, thenHoldForDuration: 0) }; sleep(1); alive("vuốt đổi máy"); shot("vuot")
+        // sang Máy phim rồi về, ba lần
+        for _ in 0..<3 {
+            let fb = app.buttons["Kiểu chụp Máy phim"].firstMatch; if fb.waitForExistence(timeout: 10) { fb.tap() } else { note("LOI: không thấy nút sang Máy phim"); break }
+            usleep(800_000); let more = app.buttons["Tùy chọn khác"].firstMatch
+            if more.waitForExistence(timeout: 10) { more.tap(); let back = app.buttons.matching(NSPredicate(format: "label CONTAINS 'gọn' OR label CONTAINS 'thường'")).firstMatch; if back.waitForExistence(timeout: 5) { back.tap() } else { shot("menuphim"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap(); note("không thấy mục trở về chụp gọn"); break } }
+            usleep(800_000)
+        }
+        alive("đổi kiểu chụp"); shot("doikieu")
+        // hẹn giờ 3 giây, bấm chụp rồi đóng máy ảnh ngay khi đang đếm
+        let timer = app.buttons["Hẹn giờ"].firstMatch
+        if timer.waitForExistence(timeout: 5) { timer.tap(); usleep(300_000); if shutter.isEnabled { shutter.tap() }; usleep(800_000); shot("demgio"); app.buttons["Đóng"].firstMatch.tap(); sleep(5); alive("đóng khi đang hẹn giờ"); shot("dongdem")
+            if app.buttons["Chụp"].exists && app.buttons["Chụp"].isHittable { note("LOI: đã đóng mà vẫn còn màn chụp") }
+            app.buttons["Chụp ảnh"].firstMatch.tap(); if !shutter.waitForExistence(timeout: 30) { note("LOI: mở lại máy ảnh không được") }; sleep(2)
+            // trả hẹn giờ về tắt
+            for _ in 0..<2 where (timer.value as? String ?? "") != "Tắt" { timer.tap(); usleep(300_000) }
+        }
+        shot("molai"); alive("mở lại máy ảnh")
+    }
 }
