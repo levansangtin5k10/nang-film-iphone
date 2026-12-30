@@ -446,6 +446,7 @@ final class Tay: XCTestCase {
         let bad = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Không đọc' OR label CONTAINS 'lỗi'")).firstMatch; if bad.exists { note("LOI: gộp video báo \(bad.label)") }
         press("Tự động"); usleep(400_000); idle(); press("Lưu")
         if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: ảnh phơi sáng từ video không lưu được") }
-        let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch; if ok.exists { note(ok.label) }; alive("lưu ảnh phơi sáng"); shot("luu")
+        // Chia sẻ hiện ngay khi tráng xong, còn ghi vào Ảnh thì xong sau: chờ báo đã lưu
+        let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch; if ok.waitForExistence(timeout: 60) { note(ok.label) } else { note("LOI: không thấy báo đã lưu vào Ảnh") }; alive("lưu ảnh phơi sáng"); shot("luu")
     }
 }
