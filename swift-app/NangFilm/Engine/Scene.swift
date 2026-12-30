@@ -386,7 +386,8 @@ enum Auto {
     /// Một chạm chỉnh cả ảnh: sáng, màu, da, film, hạt và quầng sáng. Khung, ngày, cắt cúp và xóa phông được giữ nguyên.
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
         let s = src.scene, m = mood(s), L = choices(s, m), r = L[turn % L.count]
-        light(&p, s); p.warm = p.aw; p.mem = 0
+        light(&p, s); p.warm = p.aw; p.mem = 0; p.toc = 0
+        if (0..<5).contains(where: { base($0, true) == p.cvs || base($0, false) == p.cvs }) { p.cvs = Params.Curves() }      // đường màu do nút Đậm chất film đặt lần trước, không phải của người dùng
         // vùng tối kéo sáng trưng và vùng sáng ép xám là dấu vết rõ nhất của ảnh điện thoại: film để tối ra tối, trắng ra trắng
         p.sh *= 0.65; p.hi *= 0.4
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
@@ -462,6 +463,7 @@ enum Auto {
                 let pick = ["mem160", "vang200", "mem160", "vang200", "xanh400"][p.lk % 5]
                 p.look = pick; p.amt = pick == "xanh400" ? 0.85 : pick == "mem160" ? 0.95 : 1
             }
+            else if turn == 0 && p.look == "chieu" && s.has("food", "tableware") > 0.5 { p.look = p.lk % 2 == 0 ? "vang200" : "mem160"; p.sat += 0.2 }      // món ăn dưới đèn vàng không phải hoàng hôn, đừng phủ cam
             let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
             p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.52); p.tint -= [0.85, 0.35, -0.2, 0.65, 0.2][roll] * g; p.warm += (deep ? 0 : [-0.05, -0.33, -0.18, -0.4, 0.05][roll]) * g
         }
@@ -488,13 +490,9 @@ enum Auto {
         p.ana = 0.4; p.shp = 0.08; p.fringe = mono ? 0 : 0.12
         if !mono { p.qs[0] -= 0.12; p.qs[1] -= person ? 0 : 0.12 }       // đỏ và cam trên film dịu hơn
         if p.look == "xanh400" { p.con -= 0.12 }       // màu này vốn gắt hơn
-        if face && p.cvs.b == Params.Curves.id { p.cvs.b = [0, 0.232, 0.495, 0.75, 1] }       // tóc đen phản trời: bớt lam ở vùng tối, da giữ nguyên
-        // Đo 140 ảnh quét: vùng tối mỗi tấm ám một kiểu theo máy quét (lục, lam, tím, ấm), đen sâu nông khác nhau; app tấm nào vùng tối cũng xám trung tính, đen như nhau
-        if !mono && !face && p.cvs.r == Params.Curves.id && p.cvs.g == Params.Curves.id && p.cvs.b == Params.Curves.id {
-            let d: [(Float, Float, Float)] = [(-0.004, 0.012, 0), (-0.006, 0, 0.014), (0.01, -0.01, 0.008), (0.012, 0.002, -0.01), (0, 0, 0)]
-            let (dr, dg, db) = d[(p.lk / 2) % 5]
-            p.cvs.r = [0, 0.25 + dr, 0.5 + dr * 0.4, 0.75, 1]; p.cvs.g = [0, 0.25 + dg, 0.5 + dg * 0.4, 0.75, 1]; p.cvs.b = [0, 0.25 + db, 0.5 + db * 0.4, 0.75, 1]
-            if (p.lk / 2) % 5 == 4 { p.bk = -0.12 }      // kiểu này đen sâu hẳn, không ám
+        if !mono && p.cvs == Params.Curves() {
+            let kind = deep ? 4 : p.lk / 2 % 5; p.cvs = base(kind, face)
+            if kind == 4 && !deep && !face { p.bk = min(p.bk, -0.12) }      // kiểu này đen sâu hẳn, không ám
         }
         p.toc = person && !mono ? 1 : 0
         p.vig = m == .night ? 0.1 : 0.14
@@ -505,6 +503,18 @@ enum Auto {
         p.date = !mono && src.dated; p.ds = 0; p.day = -1       // ngày chụp thật của ảnh, in cam ở góc; ảnh không ghi ngày thì thôi, in ngày hôm nay là lộ
         if face && m != .golden && m != .night { scan(&p, src, rd, roll) }
         if p.frame == 0 { p.frame = 5 }
+    }
+
+    /// Đen và trắng của từng cuộn, từng máy quét: có cuộn đen sâu, có cuộn bạc, vùng tối ngả đỏ, lục hay tím nhẹ, trắng không phải lúc nào cũng tới đỉnh.
+    /// Đo 140 ảnh quét thật: điểm đen trải từ 1 tới 11, trắng từ 88 tới 99, vùng tối lệch lục đỏ từ -4 tới 5. Trước đây tấm nào của app cũng đen 4 và xám hẳn.
+    /// Có mặt người thì bớt lam ở vùng tối, để tóc đen không phản màu trời.
+    private static func base(_ kind: Int, _ face: Bool) -> Params.Curves {
+        let k: [Float] = [[-0.006, 0.012, 0.002, 1], [-0.006, 0.002, 0.014, 0.99], [0.012, -0.006, 0.01, 0.975], [0.015, 0.008, -0.004, 0.99], [0, 0, 0, 1]][kind]
+        func line(_ d: Float, _ low: Float = 0) -> [Float] { [max(0, d * 0.8), 0.25 + d + low, 0.5 + d * 0.3 + low * 0.3, 0.75, k[3]] }
+        var c = Params.Curves()
+        if kind < 4 { c.r = line(k[0]); c.g = line(k[1]) }
+        if kind < 4 || face { c.b = line(k[2], face ? -0.018 : 0) }
+        return c
     }
 
     /// Cân màu như máy quét phim: phần gần xám ở vùng giữa chỉ còn ấm rất nhẹ. Đo trên 20 chân dung film: vàng chỉ dư khoảng 1 tới 3 phần trăm, ảnh điện thoại dư gấp mấy lần.
