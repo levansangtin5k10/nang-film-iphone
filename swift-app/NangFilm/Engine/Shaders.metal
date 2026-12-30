@@ -545,11 +545,13 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
 fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], constant float4 *O [[buffer(1)]], texture2d<float> back [[texture(0)]], texture2d<float> coc [[texture(1)]]) {
     float2 z = float2(u.zx, u.zy), p = in.uv; float R = coc.sample(lin, p).r * u.R;
     if (R < .5) { float4 s = back.sample(linM, p, level(0.)); return s.a > 1e-3 ? float4(s.rgb / s.a, 1.) : float4(0.); }
-    float lod = max(0., log2(R * u.gap) - 1.3);      // lấy mẫu ở mức ảnh mịn hơn: mép đĩa gọn như bong bóng trên film (lượt 328, mô phỏng khớp ảnh dựng)
+    float lod = max(0., log2(R * u.gap) - mix(1.3, .5, smoothstep(2.5, 6., R * u.gap)));      // lấy mẫu ở mức ảnh mịn hơn: mép đĩa gọn như bong bóng trên film (lượt 328, mô phỏng khớp ảnh dựng)
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
     float4 s = float4(0.); float3 tone = float3(1e-5); float full = 0.;
+    // mỗi điểm ảnh dịch bộ điểm lấy mẫu một chút theo hướng riêng: lấy mẫu mịn cho mép đĩa gọn mà không thành vân chấm, bước làm mịn sau cùng gộp lại. Dịch chứ không xoay để đốm lục giác, trái tim giữ hình
+    float a = fract(52.9829189 * fract(dot(p * z, float2(.06711056, .00583715)))) * 6.2832; float2 jit = float2(cos(a), sin(a)) * .5 * u.gap * (u.mode > 1.5 ? 0. : 1.);
     for (int i = 0; i < int(u.count); i++) {
-        float2 o = O[i].xy;
+        float2 o = O[i].xy + jit;
         if (u.eye > 0. && length(o + eye) > 1.08) continue;
         float2 q = p + o * R / z; float r = length(o) * R;
         float rq = coc.sample(lin, q).r * u.R;
@@ -567,7 +569,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
 }
 /// Lấp các khe giữa những điểm lấy mẫu, đốm sáng thành đĩa đều màu.
 fragment float4 fillFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]], texture2d<float> coc [[texture(1)]]) {
-    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * u.gap * .5; float4 s = t.sample(lin, p);
+    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * u.gap * .7; float4 s = t.sample(lin, p);
     if (r < .5) return s;
     for (int i = 0; i < 14; i++) { float f = float(i) + .5; s += t.sample(lin, p + gold(f, 1.3) * sqrt(f / 14.) * r / z); }
     return s.a > 1e-4 ? float4(s.rgb / s.a, 1.) : float4(0.);
