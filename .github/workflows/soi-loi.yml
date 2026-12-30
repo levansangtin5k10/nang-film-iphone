@@ -1,0 +1,72 @@
+# Soi lỗi toàn app: chạy hết các bài chạm và ảnh từng màn hình trên máy nhỏ, nhánh soi-loi.
+# Lời ghi commit chọn phần chạy: [nhanh] chỉ dịch thử; [a] [b] [c] [d] [e] [f] [nho] chỉ chạy nhóm đó; không có thẻ: chạy tất cả.
+# Kết quả ghi vào bản nháp ban-thu-swift-sl-<nhóm>-soi-loi.
+name: Soi lỗi
+on:
+  push:
+    branches: [soi-loi, 'soi-loi-*']
+    paths: ['swift-app/**', '.github/workflows/soi-loi.yml']
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+defaults: { run: { working-directory: swift-app } }
+env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
+permissions: { contents: write }
+jobs:
+  thu:
+    name: ${{ matrix.v.ten }}
+    if: ${{ !contains(github.event.head_commit.message, '[nhanh]') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 3        # chừa chỗ cho các luồng khác
+      matrix:
+        v:
+          - { ten: a, phan: 'test7DiHet test14DamChatFilm' }
+          - { ten: b, phan: 'test1ThuVien test2CaPhe test6Da test10RoiApp' }
+          - { ten: c, phan: 'test3PhoDem test4BeGai test5QuyOng' }
+          - { ten: d, phan: 'test8LienTiep test9MayPhim test11HoiMua test12ChupChong test13ToInThu' }
+          - { ten: nho, phan: nho }
+          - { ten: e, phan: 'test15SotRuot test16MayAnhDonDap' }
+          - { ten: f, phan: 'test17AnhLon test18ToDay' }
+    steps:
+      - name: Có chạy nhóm này không
+        id: chon
+        working-directory: .
+        env: { MSG: '${{ github.event.head_commit.message }}' }
+        run: |
+          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
+      - if: steps.chon.outputs.chay == '1'
+        uses: actions/checkout@v4
+      - if: steps.chon.outputs.chay == '1'
+        uses: actions/cache@v4
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
+      - if: steps.chon.outputs.chay == '1'
+        run: bash Tools/lay_mo_hinh.sh; python3 Tools/ngon_ngu.py
+      - if: steps.chon.outputs.chay == '1'
+        uses: actions/cache@v4
+        with: { path: /tmp/anh, key: 'gd-anh-${{ github.run_id }}-${{ matrix.v.ten }}', restore-keys: gd-anh- }
+      - if: steps.chon.outputs.chay == '1'
+        run: |
+          python3 Tools/lay_anh.py /tmp/anh Tools/anh_giao_dien.json
+          # ảnh 48 triệu điểm như iPhone chụp cỡ lớn nhất, phóng từ ảnh chân dung 3:4
+          [ -f /tmp/anh/danglong1.jpg ] && sips -z 8064 6048 /tmp/anh/danglong1.jpg --out /tmp/anh/to48.jpg > /dev/null && sips -g pixelWidth -g pixelHeight /tmp/anh/to48.jpg || true
+      - name: Dùng thử app
+        if: steps.chon.outputs.chay == '1'
+        env: { PHAN: '${{ matrix.v.phan }}' }
+        run: bash Tools/giao_dien.sh
+      - name: Gửi kết quả vào bản nháp
+        if: always() && steps.chon.outputs.chay == '1'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: mkdir -p /tmp/kq && mv /tmp/man /tmp/tay /tmp/sim.log /tmp/kq/ 2>/dev/null || true; bash Tools/gui.sh sl-${{ matrix.v.ten }} /tmp/kq
+  dich:
+    name: dịch thử
+    if: ${{ contains(github.event.head_commit.message, '[nhanh]') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: swift-app/NangFilm/Resources/XaGan.mlpackage, key: xagan-cfef6f6f }
+      - run: bash Tools/lay_mo_hinh.sh; python3 Tools/ngon_ngu.py
+      - run: |
+          xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ds ARCHS=x86_64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO build > /tmp/sim.log 2>&1 || { grep error: /tmp/sim.log | sort -u | head -40; exit 1; }

@@ -14,7 +14,7 @@ xcodebuild -project NangFilm.xcodeproj -scheme NangFilm -configuration Debug -sd
 [[ "$PHAN" == *CaPhe* || "$PHAN" == *PhoDem* || "$GITHUB_REF_NAME" == giao-dien* ]] || swiftc -typecheck -swift-version 5 NangFilm/Engine/*.swift Tools/SoNua.swift > /tmp/man/mac.log 2>&1 || { echo "LOI: Engine không dịch được cho macOS"; grep error: /tmp/man/mac.log | sort -u | head -40; exit 1; }
 echo "dịch xong sau $SECONDS giây"
 APP=/tmp/ds/Build/Products/Debug-iphonesimulator/NangFilm.app
-may() { D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; echo "bật máy xong ở giây $SECONDS"; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; }
+may() { D=$(xcrun simctl create "$1" "com.apple.CoreSimulator.SimDeviceType.$2" "$RT") || return 1; xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; echo "bật máy xong ở giây $SECONDS"; xcrun simctl install $D $APP; xcrun simctl privacy $D grant photos-add com.nangfilm.swift || true; xcrun simctl privacy $D grant camera com.nangfilm.swift || true; }
 E=SIMCTL_CHILD_NF; NN=vi
 # Chụp khi app báo màn hình đã yên (NF_SAN), hoặc sau đúng CHO giây nếu có đặt.
 shot() {
