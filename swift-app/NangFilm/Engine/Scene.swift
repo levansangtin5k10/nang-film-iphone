@@ -450,7 +450,7 @@ enum Auto {
         p.grain = close ? 0.15 : mono ? 0.32 : m == .night ? 0.24 : 0.18
         // Mỗi cuộn phim một khác: phim nhạy thấp nét và gần như sạch hạt, phim nhạy cao mềm và hạt to. Tấm nào cũng hạt đều như nhau thì lộ là ảnh dựng.
         let stock = p.lk / 3 % 4
-        p.grain *= [0.35, 0.6, 1.1, 0.9][stock]; p.mem = [0.1, 0.2, 0.28, 0.35][stock]; p.gz = (m == .night || mono ? 0.1 : 0) + [0, 0.05, 0.22, 0.15][stock]
+        p.grain *= [0.5, 0.6, 1.1, 0.9][stock]; p.mem = [0.15, 0.2, 0.28, 0.35][stock]; p.gz = (m == .night || mono ? 0.1 : 0) + [0.03, 0.05, 0.22, 0.15][stock]      // đoán mù vòng 17: cuộn sạch nhất bị bắt 7/8, cuộn hạt vừa lừa được 4/4
         // Ảnh quét từ phim gần như không có chỗ nào xám hẳn: màu đầy hơn, vùng tối và giữa ngả lục nhẹ. Mỗi cuộn, mỗi máy quét lệch một kiểu.
         // Hoàng hôn và ánh nến đã rực sẵn thì thêm rất ít. Có mặt người thì đi đường riêng: film chân dung, da hồng, không phủ vàng.
         // Da rất sẫm gần như xám nên máy quét dễ kéo lạnh: giữ màu nắng ấm của nút Tự động, không cân lại.
@@ -463,6 +463,7 @@ enum Auto {
                 let pick = ["mem160", "vang200", "mem160", "vang200", "xanh400"][p.lk % 5]
                 p.look = pick; p.amt = pick == "xanh400" ? 0.85 : pick == "mem160" ? 0.95 : 1
             }
+            else if turn == 0 && p.look == "demngoc" { p.look = p.lk % 2 == 0 ? "mem160" : "vang200"; p.amt = 1 }      // đêm: đoán mù 7/7 bị bắt vì đèn ra trắng xanh; film ban ngày chụp đêm cho đèn vàng cam ngả lục
             else if turn == 0 && p.look == "chieu" && s.has("food", "tableware") > 0.5 { p.look = p.lk % 2 == 0 ? "vang200" : "mem160"; p.sat += 0.2 }      // món ăn dưới đèn vàng không phải hoàng hôn, đừng phủ cam
             let g: Float = deep ? 0.35 : m == .golden ? 0.2 : 1
             p.sat += (deep ? 0.36 : m == .golden ? 0.1 : 0.52); p.tint -= [0.85, 0.35, -0.2, 0.65, 0.2][roll] * g; p.warm += (deep ? 0 : [-0.05, -0.33, -0.18, -0.4, 0.05][roll]) * g
@@ -482,6 +483,10 @@ enum Auto {
         if !s.wide && !face && !mono && m != .night { p.depth = min(p.depth, -0.45); p.mem = max(p.mem, 0.24); p.qk[3] -= 0.1; p.qk[5] -= 0.06; p.sh *= 0.8 }
         // vòng 15: ảnh đêm điện thoại sáng sạch, vùng tối được nâng. Film đêm tối hơn hẳn, đen sâu, hạt rõ
         if m == .night && !mono { p.sh *= 0.35; p.bk = min(p.bk, -0.14); p.con += 0.08; p.grain *= 1.3; p.exp -= 0.12 }
+        // đèn đêm trên film còn nguyên màu: không kéo trắng, màu đậm, ngả lục vừa, mỗi máy quét lệch một chút
+        if m == .night && !mono && !face && !deep && (p.look == "mem160" || p.look == "vang200") {
+            p.wh = 0.02; p.sat += 0.28; p.con += 0.1; p.warm = [-0.05, -0.2, -0.12, -0.25, 0][roll]; p.tint = [-0.55, -0.4, -0.3, -0.5, -0.4][roll]
+        }
         if s.wide && !person {
             p.depth = -0.7; p.mem = max(p.mem, 0.32); p.con += 0.06; p.sh *= 0.6; p.hi += 0.08
             // vòng 12: trời xanh đậm, mây xám nặng và cỏ cây xanh rực là dấu điện thoại. Film quét: trời nhạt ngả lơ, lá cây ngả ô liu
