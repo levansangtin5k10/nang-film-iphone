@@ -53,7 +53,7 @@ enum Overlay {
     static func dustCount(_ v: Float) -> [Int] { let o = Double(v); return [Int((o * 90).rounded()), Int((o * 6).rounded()), o > 0.4 ? Int(((o - 0.4) * 5).rounded()) : 0] }
     static func dust(_ p: Params, _ W: Double, _ H: Double, _ pm: Protect?, _ gpu: GPU) -> MTLTexture? {
         guard let bm = Bitmap(Int(W), Int(H)) else { return nil }
-        let c = bm.c, m = min(W, H), o = Double(p.dust), r = Renderer.rng(p.lk * 97 + 3)
+        let c = bm.c, m = min(W, H), o = Double(p.dust); var r = Renderer.rng(p.lk * 97 + 3)
         for _ in 0..<Int((o * 90).rounded()) {
             let px = r() * W, py = r() * H, s = m * (0.0005 + pow(r(), 4) * 0.0013), skip = (pm?.at(px / W, py / H) ?? 0) > 0.25      // bụi trên mặt nhìn như nốt ruồi
             if skip { _ = r(); continue }
@@ -62,6 +62,8 @@ enum Overlay {
             let rx = s * (1 + r() * 0.9); c.saveGState(); c.translateBy(x: px, y: py); c.rotate(by: r() * 3.14)
             c.fillEllipse(in: CGRect(x: -rx, y: -s, width: rx * 2, height: s * 2)); c.restoreGState()
         }
+        // vết xước đếm riêng: kéo thanh bụi thì thêm bớt từng hạt, các vết đã có không nhảy sang chỗ khác
+        r = Renderer.rng(p.lk * 89 + 41)
         c.setLineCap(.round)
         for _ in 0..<Int((o * 6).rounded()) {
             let px = r() * W, py = r() * H, l = m * (0.012 + r() * 0.035), a = r() * 6.283
@@ -74,6 +76,7 @@ enum Overlay {
             c.strokePath()
         }
         if o > 0.4 {
+            r = Renderer.rng(p.lk * 83 + 59)
             for _ in 0..<Int(((o - 0.4) * 5).rounded()) {
                 let px = r() * W; c.setStrokeColor(rgb(255, 250, 240, 0.12 + r() * 0.12)); c.setLineWidth(m * 0.0008); let ex = (r() - 0.5) * m * 0.02
                 for j in 0..<24 {

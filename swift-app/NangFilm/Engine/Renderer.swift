@@ -16,9 +16,9 @@ final class Source: @unchecked Sendable {
     var scene = Scene()
     var maskTexture: MTLTexture?
     var heal: Heal.Patch?             // lớp xóa mụn, tính sẵn lúc mở ảnh
-    private var subject: Subject?, lock = NSLock()
+    private var subject: Subject?, lock = NSLock(), brief = NSLock()     // `lock` giữ suốt lúc tách chủ thể, `brief` chỉ giữ lúc đọc ghi con trỏ
     /// Tách chủ thể ở lần dùng đầu tiên, mất khoảng nửa giây.
-    func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); subject = q; return q }
+    func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); brief.lock(); subject = q; brief.unlock(); return q }
     /// Chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người thì để nguyên.
     /// `people`: chỉ làm mờ phông khi chủ thể là người đủ lớn trong khung, hoặc vật chụp sát. Đoán mù vòng 11: tượng giữa quảng trường, máy bán hàng, xe bánh mì, mái vòm bị làm mờ phông đều lộ ngay là ảnh dựng.
     func soften(_ p: inout Params, _ bo: Float, people: Bool = false) -> Subject? {
@@ -30,10 +30,10 @@ final class Source: @unchecked Sendable {
     }
     /// Hỏi nhanh từ luồng màn hình, không bao giờ chờ: đã tách xong chủ thể cho kiểu nét này chưa.
     func focusReady(_ f: Params.Focus) -> Bool {
-        guard lock.try() else { return false }; let q = subject; lock.unlock()
+        brief.lock(); let q = subject; brief.unlock()      // không hỏi `lock`: luồng khác đang cầm nó một thoáng thì ảnh sẽ mất phông mờ đúng một khung hình, thành nháy
         guard let q else { return false }; return f.bx >= 0 || q.ready(f.bs)
     }
-    func share(from o: Source) { o.lock.lock(); subject = o.subject; o.lock.unlock() }
+    func share(from o: Source) { o.lock.lock(); let q = o.subject; o.lock.unlock(); brief.lock(); subject = q; brief.unlock() }
     init(texture: MTLTexture, headroom: Float) { self.texture = texture; self.headroom = headroom }
 }
 
@@ -163,6 +163,7 @@ final class Renderer {
     var rough = false
     /// Dùng cho màn hình: chưa tách xong chủ thể thì vẽ ảnh chưa xóa phông và bật `waiting`, thay vì bắt màn hình đứng chờ.
     var live = false, waiting = false
+    private(set) var blurred = false         // khung hình vừa dựng có xóa phông không
     var plainFX = false                      // ảnh thu nhỏ: bỏ hạt và bụi
 
     /// Mượn ảnh nền đã tính của Renderer kia, để lật sang màu mới không phải dựng lại từ đầu.
@@ -184,7 +185,10 @@ final class Renderer {
     private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ want: Params.Focus?, keep: Int) -> Base? {
         let id = s.id; var fo = want
         if live, let f = want, !s.focusReady(f) { fo = nil; waiting = true }
+        blurred = fo != nil
         if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus == fo && (rough || !$0.rough) }) { let b = bases.remove(at: i); bases.append(b); return b }
+        // kéo thanh màu mà máy vừa hạ cỡ ảnh: phông không đổi, dựng đủ nét một lần rồi dùng mãi, khỏi mềm đi lúc kéo rồi sắc lại lúc thả tay
+        let coarse = rough && !bases.contains { $0.src == id && $0.focus == fo && !$0.rough && $0.geo.resized(g) }
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
         func geom(_ t: MTLTexture) { gpu.pass(cb, gpu.geo, to: t) { e in
             e.setFragmentBytes(&u, length: 24, index: 0); e.setFragmentTexture(s.texture, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) } }
@@ -208,7 +212,7 @@ final class Renderer {
         var tex = raw
         if let fo {
             let spare = old.flatMap { $0.tex === $0.raw ? nil : same($0.tex, g.width, g.height) }
-            if let t = defocus(cb, s, g, fo, raw, thumb, spare) { tex = t }
+            if let t = defocus(cb, s, g, fo, raw, thumb, spare, coarse) { tex = t }
         }
         if tex === raw { geom(small) } else {
             var one: [Float] = [1, 0, 0, 1, 0, 0]
@@ -230,14 +234,14 @@ final class Renderer {
             }
         }
         blur(br, tight, mn * 0.011); blur(br, wide, mn * 0.042)
-        let b = Base(geo: g, src: id, focus: fo, raw: raw, tex: tex, grid: grid, tight: tight, wide: wide, rough: rough && fo != nil)
+        let b = Base(geo: g, src: id, focus: fo, raw: raw, tex: tex, grid: grid, tight: tight, wide: wide, rough: coarse && fo != nil)
         bases.append(b); return b
     }
 
     private struct Defocus { let coc, back, lens, fill: MTLTexture }
     private var spots: [SIMD4<Float>] = [], spotsOf = 0
     /// Làm mờ phông. Trả về ảnh cùng cỡ với `raw`.
-    private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?) -> MTLTexture? {
+    private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?, _ rough: Bool) -> MTLTexture? {
         let sub = s.focusSubject(), lens = Lens.at(f.bl), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
         let k = min(1, 2400 / Double(max(g.width, g.height))), w = max(8, Int(Double(g.width) * k)), h = max(8, Int(Double(g.height) * k))
         // giữ sẵn cả bộ đệm lúc kéo lẫn lúc buông, để chạm tay vào hay nhấc tay lên không phải xin lại bộ nhớ
@@ -337,8 +341,10 @@ final class Renderer {
 
     /// Dựng phần màu và hiệu ứng thân máy vào layer. Trả về false nếu thiếu bộ nhớ.
     @discardableResult
-    func encode(_ cb: MTLCommandBuffer, _ s: Source, _ p: Params, maxSide: CGFloat, into old: Layer?, keepBases: Int = 2, shared: Bool = false, topMax: CGFloat = 4096, bands: Int = 1) -> Layer? {
+    func encode(_ cb: MTLCommandBuffer, _ s: Source, _ p: Params, maxSide: CGFloat, into old: Layer?, keepBases: Int = 2, shared: Bool = false, topMax: CGFloat = 4096, bands: Int = 1, full fullSide: CGFloat? = nil) -> Layer? {
         let g = Geometry(p, source: s.size, maxSide: maxSide), id = s.id
+        // khuôn ảnh đo ở một cỡ cố định: đổi độ nét lúc kéo tay không tính là đổi khuôn, nên viền, ngày và bụi vẫn nằm yên trên ảnh
+        let mold = Geometry(p, source: s.size, maxSide: 1000)
         guard let b = base(cb, s, g, p.focus, keep: keepBases), let lut = lutTexture(p) else { return nil }
         let photo: MTLTexture
         if let t = old?.photo, t.width == g.width, t.height == g.height { photo = t } else {
@@ -348,7 +354,9 @@ final class Renderer {
         var u = ColorU()
         u.zx = Float(W); u.zy = Float(H)
         u.a = Float(g.m.a); u.b = Float(g.m.b); u.c = Float(g.m.c); u.d = Float(g.m.d); u.tx = Float(g.m.tx); u.ty = Float(g.m.ty)
-        u.amt = f.id == "goc" ? 0 : p.amt; u.smooth = p.smooth; u.bright = p.bright; u.rosy = p.rosy; u.even = p.even
+        // bảng màu đang hiện có thể chậm hơn tay một nhịp: độ đậm phải đi cùng bảng đó, không thì ảnh giật sáng tối
+        u.amt = f.id == "goc" ? 0 : lutKey?.amt ?? p.amt; if let q = fullSide { let f = Geometry(p, source: s.size, maxSide: q); u.x2 = Float(min(f.width, f.height)) }
+        u.smooth = p.smooth; u.bright = p.bright; u.rosy = p.rosy; u.even = p.even
         u.ex = p.exp; u.con = p.con; u.hi = p.hi; u.sh = p.sh; u.wh = p.wh; u.bk = p.bk; u.warm = p.warm; u.tint = p.tint; u.sat = p.sat; u.dh = p.dh; u.nr = p.nr
         u.grain = plainFX ? 0 : p.grain * (1 + 0.6 * max(0, p.push)) * (1 - 0.35 * max(0, -p.push)); u.gz = p.gz
         u.vig = p.vig; u.hal = p.hal; u.leak = p.leak; u.depth = p.depth; u.pop = sc.hasPerson ? p.pop : 0; u.shp = p.shp
@@ -384,7 +392,7 @@ final class Renderer {
         }
         if p.dust > 0 && !plainFX {
             // trên màn hình thì bụi vẽ ở luồng nền: đang kéo vẽ cỡ nhỏ cho kịp, thả tay mới vẽ đủ nét
-            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(Overlay.dustCount(p.dust))|\(p.lk)|\(g.width)x\(g.height)|", key = name + "\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|\(full)", low = min(full, 900 / long)
+            let long = CGFloat(max(g.width, g.height)), full = min(1, topMax / long), name = "\(Overlay.dustCount(p.dust))|\(p.lk)|\(mold.width)x\(mold.height)|", key = name + "\(g.width)|\(pm.map { ObjectIdentifier($0).hashValue } ?? 0)|\(full)", low = min(full, 1300 / long)
             if let g = bake.poll() { dust = (g.key, g.name, g.value) }
             if dust?.key != key {
                 if !live { dust = Overlay.dust(p, W * full, H * full, pm, gpu).map { (key, name, $0) } }
@@ -423,10 +431,9 @@ final class Renderer {
         let out = old ?? Layer(photo: photo); out.photo = photo
         let (canvas, rect, paper) = Overlay.frame(p, W, H)
         out.canvas = canvas; out.rect = rect; out.paper = paper
-        let tk = Overlay.topKey(p, canvas, s, dateInk)
-        let shape = "\(p.frame)|\(canvas)|\(rect)"
+        let shape = "\(p.frame)|\(mold.width)x\(mold.height)", same = Overlay.topKey(p, .zero, s, dateInk) + "|" + shape + "#", tk = same + "\(canvas)"
         if let g = tops.poll() { top = (g.key, g.name, g.value) }
-        if top?.key != tk {
+        if top?.key != tk, !(live && rough && top?.key.hasPrefix(same) == true) {     // đang kéo mà chỉ đổi độ nét thì giữ nguyên lớp cũ
             if !live || Overlay.bare(p) { top = (tk, shape, Overlay.top(p, canvas: canvas, rect: rect, source: s, ink: dateInk, maxSide: topMax, gpu: gpu)) } else {
                 if top?.name != shape { top = nil }
                 let ink = dateInk, gpu = gpu; tops.start(tk, shape, { Overlay.top(p, canvas: canvas, rect: rect, source: s, ink: ink, maxSide: topMax, gpu: gpu) }, baked)

@@ -334,6 +334,7 @@ struct ShareSheet: UIViewControllerRepresentable {
             if e["NF_ABOUT"] != nil { m.about = true }
             if e["NF_PRO"] != nil { Store.shared.showing = true }
             if e["NF_BENCH"] != nil, let s = m.source { Bench.run(s, m.p) }
+            if e["NF_NHAY"] != nil { await Blink.run(m) }
             if e["NF_TILT"] != nil { m.p.ang = 0.3; m.tilting = true; m.syncLive(); m.stage?.changed(final: true) }
             if e["NF_RESUME"] != nil { print("NF_RESUME chờ", m.rolling); for _ in 0..<480 where m.rolling > 0 { try? await Task.sleep(for: .milliseconds(250)) }; print("NF_RESUME còn", m.rolling, m.lastShot == nil ? "LOI" : "xong") }
             if e["NF_LOOSE"] != nil, let u = m.source?.url, let a = try? Editor.keep(u) {

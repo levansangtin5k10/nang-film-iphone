@@ -30,6 +30,9 @@ struct Geometry: Equatable {
         m = CGAffineTransform(scaleX: CGFloat(width), y: CGFloat(height)).concatenating(f.inverted()).concatenating(CGAffineTransform(scaleX: 1 / W, y: 1 / H))
     }
 
+    /// Cùng một khung cắt, chỉ khác cỡ dựng.
+    func resized(_ g: Geometry) -> Bool { span == g.span && offset == g.offset && (width != g.width || height != g.height) }
+
     /// Phóng ảnh `fw` × `fh` bao nhiêu thì khung `w` × `h` nằm giữa không hở góc khi ảnh nghiêng `an`.
     private static func grow(_ w: CGFloat, _ h: CGFloat, _ fw: CGFloat, _ fh: CGFloat, _ an: CGFloat) -> CGFloat { max((w * cos(an) + h * sin(an)) / fw, (w * sin(an) + h * cos(an)) / fh) }
 
