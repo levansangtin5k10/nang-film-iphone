@@ -163,6 +163,7 @@ final class Renderer {
     var rough = false
     /// Dùng cho màn hình: chưa tách xong chủ thể thì vẽ ảnh chưa xóa phông và bật `waiting`, thay vì bắt màn hình đứng chờ.
     var live = false, waiting = false
+    private(set) var blurred = false         // khung hình vừa dựng có xóa phông không
     var plainFX = false                      // ảnh thu nhỏ: bỏ hạt và bụi
 
     /// Mượn ảnh nền đã tính của Renderer kia, để lật sang màu mới không phải dựng lại từ đầu.
@@ -184,6 +185,7 @@ final class Renderer {
     private func base(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ want: Params.Focus?, keep: Int) -> Base? {
         let id = s.id; var fo = want
         if live, let f = want, !s.focusReady(f) { fo = nil; waiting = true }
+        blurred = fo != nil
         if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus == fo && (rough || !$0.rough) }) { let b = bases.remove(at: i); bases.append(b); return b }
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
         func geom(_ t: MTLTexture) { gpu.pass(cb, gpu.geo, to: t) { e in

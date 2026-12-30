@@ -125,6 +125,9 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         guard let d = currentDrawable, let rp = currentRenderPassDescriptor, let e = cb.makeRenderCommandEncoder(descriptor: rp) else { cb.commit(); gate.signal(); return }
         e.setRenderPipelineState(GPU.shared.layer8)
         let shown = model.comparing ? plain : current
+        #if DEBUG
+        if !model.comparing, let l = shown { Blink.frame(l, model.p, blurred: rA.blurred, fading: previous != nil) }
+        #endif
         if let l = shown {
             let r = fit(l), t = min(1, (now - fadeStart) / 0.28)
             if !model.comparing, let q = previous, t < 1 {
