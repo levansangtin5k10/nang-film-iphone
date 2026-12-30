@@ -422,4 +422,14 @@ final class Tay: XCTestCase {
         press("Dùng 1 Lần"); sleep(2); press("Lưu")
         if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: đổi về máy thường mà vẫn không lưu được") }; if buy.exists { note("LOI: máy thường mà vẫn hỏi mua") }; shot("luu")
     }
+
+    /// Ảnh RAW: mở, rời app ngay lúc đang tráng rồi quay lại, chỉnh đủ bước và lưu như ảnh thường.
+    func test23Raw() {
+        guard let f = (try? FileManager.default.contentsOfDirectory(atPath: "/tmp/anh"))?.sorted().first(where: { $0.hasPrefix("raw0.") }) else { print("TAY 24raw BO QUA: thiếu ảnh RAW"); return }
+        let photo = "/tmp/anh/" + f
+        bai = "24raw_roi"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_PHOTO": photo]; app.launch()
+        sleep(2); XCUIDevice.shared.press(.home); sleep(6); app.activate(); idle(); alive("rời app lúc tráng RAW"); shot("quaylai")
+        let bad = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Không' OR label CONTAINS 'lỗi'")).firstMatch; if bad.exists { note("LOI: RAW quay lại thấy báo \(bad.label)") }
+        run("24raw", photo: photo, auto: 2, look: "Điện Ảnh 50", lens: "Tròn mềm", open: -90, focus: CGVector(dx: 0.5, dy: 0.45))
+    }
 }
