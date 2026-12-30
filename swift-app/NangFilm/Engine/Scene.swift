@@ -349,8 +349,8 @@ enum Auto {
         case .golden: [("chieu", 1, 0.4), ("mem160", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
         case .person where warm: [("xanh400", 1, 0.25), ("mem160", 1, 0.25), ("vang200", 1, 0.25), ("bac", 0.9, 0.3)]     // ảnh đã ấm sẵn thì không phủ thêm nắng
         case .person: [("vang200", 1, 0.25), ("mem160", 1, 0.25), ("xanh400", 1, 0.25), ("bac", 0.9, 0.3)]
-        case .sky: [("hanoi", 1, 0.35), ("vang200", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật
-        case .green: [("hanoi", 1, 0.35), ("vang200", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
+        case .sky: [("hanoi", 1, 0.35), ("mem160", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]     // trời xanh vẫn phải là xanh thật; kiểu 2 là mem160 sáng nhẹ, vang200 quá gần hanoi (bộ thử: các kiểu khác nhau 7,7 lên 8,0)
+        case .green: [("hanoi", 1, 0.35), ("mem160", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
         case .indoor: [("vang200", 1, 0.25), ("mem160", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
         case .grey: [("xanh400", 1, 0.3), ("mem160", 1, 0.3), ("nauam", 1, 0.35), ("bac", 0.9, 0.35)]
         case .day: [("vang200", 1, 0.25), ("mem160", 1, 0.35), ("lamchieu", 1, 0.35), ("bac", 0.9, 0.35)]
