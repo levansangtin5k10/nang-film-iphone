@@ -45,7 +45,7 @@ jobs:
           bash Tools/gui.sh mo /tmp/mo
       - name: Dựng ảnh
         if: ${{ !contains(github.event.head_commit.message, '[giao dien]') }}
-        run: mkdir -p /tmp/ra && python3 Tools/viec.py /tmp/anh /tmp/ra mau > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt
+        run: mkdir -p /tmp/ra && python3 Tools/viec.py /tmp/anh /tmp/ra mau > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt; n=$(ls /tmp/ra/*.png 2>/dev/null | wc -l); echo "$n ảnh"; [ "$n" -gt 0 ]      # shader hỏng thì không ra ảnh nào: báo đỏ
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() && !contains(github.event.head_commit.message, '[giao dien]') }}
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -119,7 +119,7 @@ jobs:
       - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json
       - name: Dựng ảnh
         env: { NHANH: 1, PHONG: "${{ contains(github.event.head_commit.message, '[phong]') && '1' || '' }}", ONG: "${{ contains(github.event.head_commit.message, '[ong]') && '1' || '' }}", BOH: "${{ contains(github.event.head_commit.message, '[boh]') && '1' || '' }}" }
-        run: mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt | tail -20
+        run: mkdir -p /tmp/mo && python3 Tools/viec.py /tmp/anh /tmp/mo mo > /tmp/mo.json && /tmp/render NangFilm /tmp/mo.json /tmp/XaGan.mlmodelc | tee /tmp/mo/log.txt | tail -20; n=$(ls /tmp/mo/*.png 2>/dev/null | wc -l); echo "$n ảnh"; [ "$n" -gt 0 ]      # shader hỏng thì không ra ảnh nào: báo đỏ
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() }}
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -146,7 +146,7 @@ jobs:
         with: { path: /tmp/anh, key: "anhmau-${{ hashFiles(format('swift-app/Tools/{0}.json', env.BO)) }}-${{ github.run_id }}", restore-keys: "anhmau-${{ hashFiles(format('swift-app/Tools/{0}.json', env.BO)) }}-" }
       - run: python3 Tools/lay_anh.py /tmp/anh Tools/$BO.json
       - name: Dựng ảnh
-        run: mkdir -p /tmp/ra && python3 Tools/viec_mau.py /tmp/anh /tmp/ra > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt | tail -5
+        run: mkdir -p /tmp/ra && python3 Tools/viec_mau.py /tmp/anh /tmp/ra > /tmp/viec.json && /tmp/render NangFilm /tmp/viec.json /tmp/XaGan.mlmodelc | tee /tmp/ra/log.txt | tail -5; n=$(ls /tmp/ra/*.png 2>/dev/null | wc -l); echo "$n ảnh"; [ "$n" -gt 0 ]      # shader hỏng thì không ra ảnh nào: báo đỏ
       - name: Gửi kết quả vào bản nháp (chỉ chủ kho thấy)
         if: ${{ !cancelled() }}
         env: { GH_TOKEN: '${{ github.token }}' }
