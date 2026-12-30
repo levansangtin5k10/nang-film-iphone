@@ -16,9 +16,9 @@ final class Source: @unchecked Sendable {
     var scene = Scene()
     var maskTexture: MTLTexture?
     var heal: Heal.Patch?             // lớp xóa mụn, tính sẵn lúc mở ảnh
-    private var subject: Subject?, lock = NSLock()
+    private var subject: Subject?, lock = NSLock(), brief = NSLock()     // `lock` giữ suốt lúc tách chủ thể, `brief` chỉ giữ lúc đọc ghi con trỏ
     /// Tách chủ thể ở lần dùng đầu tiên, mất khoảng nửa giây.
-    func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); subject = q; return q }
+    func focusSubject() -> Subject { lock.lock(); defer { lock.unlock() }; if let subject { return subject }; let q = Subject(self); brief.lock(); subject = q; brief.unlock(); return q }
     /// Chân dung, hoa, thú cưng chụp gần thì xóa phông luôn, như chụp bằng ống kính mở lớn. Ảnh đông người thì để nguyên.
     /// `people`: chỉ làm mờ phông khi chủ thể là người đủ lớn trong khung, hoặc vật chụp sát. Đoán mù vòng 11: tượng giữa quảng trường, máy bán hàng, xe bánh mì, mái vòm bị làm mờ phông đều lộ ngay là ảnh dựng.
     func soften(_ p: inout Params, _ bo: Float, people: Bool = false) -> Subject? {
@@ -30,10 +30,10 @@ final class Source: @unchecked Sendable {
     }
     /// Hỏi nhanh từ luồng màn hình, không bao giờ chờ: đã tách xong chủ thể cho kiểu nét này chưa.
     func focusReady(_ f: Params.Focus) -> Bool {
-        guard lock.try() else { return false }; let q = subject; lock.unlock()
+        brief.lock(); let q = subject; brief.unlock()      // không hỏi `lock`: luồng khác đang cầm nó một thoáng thì ảnh sẽ mất phông mờ đúng một khung hình, thành nháy
         guard let q else { return false }; return f.bx >= 0 || q.ready(f.bs)
     }
-    func share(from o: Source) { o.lock.lock(); subject = o.subject; o.lock.unlock() }
+    func share(from o: Source) { o.lock.lock(); let q = o.subject; o.lock.unlock(); brief.lock(); subject = q; brief.unlock() }
     init(texture: MTLTexture, headroom: Float) { self.texture = texture; self.headroom = headroom }
 }
 
@@ -185,6 +185,8 @@ final class Renderer {
         let id = s.id; var fo = want
         if live, let f = want, !s.focusReady(f) { fo = nil; waiting = true }
         if let i = bases.firstIndex(where: { $0.src == id && $0.geo == g && $0.focus == fo && (rough || !$0.rough) }) { let b = bases.remove(at: i); bases.append(b); return b }
+        // kéo thanh màu mà máy vừa hạ cỡ ảnh: phông không đổi, dựng đủ nét một lần rồi dùng mãi, khỏi mềm đi lúc kéo rồi sắc lại lúc thả tay
+        let coarse = rough && !bases.contains { $0.src == id && $0.focus == fo && !$0.rough && $0.geo.resized(g) }
         var u: [Float] = [g.m.a, g.m.b, g.m.c, g.m.d, g.m.tx, g.m.ty].map(Float.init)
         func geom(_ t: MTLTexture) { gpu.pass(cb, gpu.geo, to: t) { e in
             e.setFragmentBytes(&u, length: 24, index: 0); e.setFragmentTexture(s.texture, index: 0); e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3) } }
@@ -208,7 +210,7 @@ final class Renderer {
         var tex = raw
         if let fo {
             let spare = old.flatMap { $0.tex === $0.raw ? nil : same($0.tex, g.width, g.height) }
-            if let t = defocus(cb, s, g, fo, raw, thumb, spare) { tex = t }
+            if let t = defocus(cb, s, g, fo, raw, thumb, spare, coarse) { tex = t }
         }
         if tex === raw { geom(small) } else {
             var one: [Float] = [1, 0, 0, 1, 0, 0]
@@ -230,14 +232,14 @@ final class Renderer {
             }
         }
         blur(br, tight, mn * 0.011); blur(br, wide, mn * 0.042)
-        let b = Base(geo: g, src: id, focus: fo, raw: raw, tex: tex, grid: grid, tight: tight, wide: wide, rough: rough && fo != nil)
+        let b = Base(geo: g, src: id, focus: fo, raw: raw, tex: tex, grid: grid, tight: tight, wide: wide, rough: coarse && fo != nil)
         bases.append(b); return b
     }
 
     private struct Defocus { let coc, back, lens, fill: MTLTexture }
     private var spots: [SIMD4<Float>] = [], spotsOf = 0
     /// Làm mờ phông. Trả về ảnh cùng cỡ với `raw`.
-    private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?) -> MTLTexture? {
+    private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?, _ rough: Bool) -> MTLTexture? {
         let sub = s.focusSubject(), lens = Lens.at(f.bl), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
         let k = min(1, 2400 / Double(max(g.width, g.height))), w = max(8, Int(Double(g.width) * k)), h = max(8, Int(Double(g.height) * k))
         // giữ sẵn cả bộ đệm lúc kéo lẫn lúc buông, để chạm tay vào hay nhấc tay lên không phải xin lại bộ nhớ
