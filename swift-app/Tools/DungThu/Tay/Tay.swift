@@ -350,4 +350,27 @@ final class Tay: XCTestCase {
         save.tap(); let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if ok.waitForExistence(timeout: 12) { ok.tap() }
         if !app.buttons["Chia sẻ"].firstMatch.waitForExistence(timeout: 180) { note("LOI: không lưu được tờ 36 ảnh") }; alive("lưu tờ 36 ảnh"); shot("luu")
     }
+
+    /// Soát tiếp cận của Apple trên từng màn, hai thứ tiếng: nút thiếu tên, chữ bị cắt, vùng chạm quá nhỏ, chữ không theo cỡ hệ thống, tương phản.
+    /// Chỉ ghi lại để đọc, không làm bài đỏ: nhiều mục là chủ ý (chữ cỡ cố định trên ảnh).
+    func test19SoatTiepCan() {
+        func audit(_ s: String) {
+            var n = 0
+            do { try app.performAccessibilityAudit(for: .all) { i in
+                n += 1; let e = i.element; print("TAY AUDIT", s, i.auditType.rawValue, i.compactDescription, "|", e?.label ?? "", "|", e.map { "\($0.elementType.rawValue)" } ?? "", "|", e.map { "\(Int($0.frame.minX)),\(Int($0.frame.minY)),\(Int($0.frame.width))x\(Int($0.frame.height))" } ?? ""); return true } }
+            catch { print("TAY AUDIT", s, "loi", error) }
+            print("TAY AUDIT", s, "tong", n); shot(s)
+        }
+        for lang in ["vi", "en"] {
+            bai = "20tiepcan_" + lang; step = 0
+            app.terminate(); app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang == "vi" ? "vi_VN" : "en_US"]; app.launchEnvironment = ["NF_PHOTO": "/tmp/anh/danglong1.jpg"]; app.launch()
+            let save = app.buttons.matching(NSPredicate(format: "label == 'Lưu' OR label == 'Save'")).firstMatch
+            let end = Date().addingTimeInterval(240); while Date() < end && !(save.exists && save.isEnabled) { usleep(500_000) }
+            let go = app.buttons.matching(NSPredicate(format: "label == 'Bắt đầu' OR label == 'Start' OR label == 'Get started'")).firstMatch; if go.waitForExistence(timeout: 5) { audit("huongdan"); go.tap(); sleep(1) }
+            let tabs = lang == "vi" ? ["Máy ảnh", "Film", "Chỉnh màu", "Da", "Xóa phông", "Cắt, khung"] : ["Camera", "Film", "Adjust", "Skin", "Blur", "Crop"]
+            for t in tabs { let b = app.buttons[t].firstMatch; if b.waitForExistence(timeout: 5) { b.tap(); sleep(2); audit(t.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: "")) } else { print("TAY AUDIT không thấy mục", t) } }
+            let cam = app.buttons.matching(NSPredicate(format: "label == 'Chụp ảnh' OR label == 'Open camera'")).firstMatch
+            if cam.exists { cam.tap(); sleep(4); audit("mayanh"); let x = app.buttons.matching(NSPredicate(format: "label == 'Đóng' OR label == 'Close'")).firstMatch; if x.exists { x.tap(); sleep(2) } }
+        }
+    }
 }
