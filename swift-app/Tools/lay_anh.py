@@ -6,14 +6,14 @@ out, cfg = sys.argv[1], json.load(open(sys.argv[2]))
 os.makedirs(out, exist_ok=True)
 UA = {'User-Agent': 'photo-test-fetcher/1.0'}
 
-def get(u, lan=4):
+def get(u, lan=6):
     for i in range(lan):
         try:
             b = urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=90).read()
             if b'too-busy' not in b[:400]: return b
         except urllib.error.HTTPError as e:
             if e.code not in (429, 503) or i == lan - 1: raise
-        time.sleep(12 * (i + 1))
+        time.sleep(15 * (i + 1))      # Commons hay báo bận: chờ lâu dần, đủ 6 lần
     return b
 
 info = []

@@ -82,7 +82,7 @@ if os.environ.get('LA'):
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, 'look': 'goc', **k} for n in P if os.path.exists(f'{a}/{n}.jpg') for t, k in (
             ('0goc', dict(p=goc)), ('ong0', dict(p=dict(goc, bo=.42))), ('ong1', dict(p=dict(goc, bo=.42, bl=1))), ('ongcham', dict(p=dict(goc, bo=.42, bl=1, bx=.5, by=.75))))]
     elif os.environ.get('ONG'):     # soi bong bóng trên ảnh ngoài trời nhiều lá (các ảnh này đã dùng để chỉnh, không còn là ảnh lạ)
-        K = [f'{n}{i}' for n in ('dandan', 'trasua', 'meoden', 'hoahong', 'caycanh', 'aodai', 'chochay', 'dachau', 'rung', 'tocbay', 'mu', 'nonla', 'kinh') for i in (0, 1)]
+        K = [f'{n}{i}' for n in ('dandan', 'trasua', 'meoden', 'hoahong', 'caycanh', 'aodai', 'chochay', 'dachau', 'rung', 'tocbay', 'mu', 'nonla', 'kinh', 'tocnang', 'gainang') for i in (0, 1)]
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, **k} for n in K if os.path.exists(f'{a}/{n}.jpg') for t, k in (
             ('0goc', dict(look='goc', p=goc)), ('ong1', dict(look='goc', p=dict(goc, bo=.4, bl=1))), ('ongmax1', dict(look='goc', p=dict(goc, bo=.7, bl=1))), ('ong0', dict(look='goc', p=dict(goc, bo=.4), matte=f'{o}/{n}_matte.png')),
             ('phim1', dict(look='hanoi', p=dict(goc, bo=.4, bl=1, amt=.85, grain=.18))), ('motd', dict(beauty=0, p={'date': False, 'bo': .4})))]
