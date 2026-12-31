@@ -59,20 +59,20 @@ import QuartzCore
 /// Tìm chỗ nhấp nháy: tự kéo thanh trượt như tay người rồi soi từng khung hình đã vẽ. Khung nào mất ngày in, mất viền, mất xóa phông
 /// hay đổi độ nét đột ngột thì mắt thấy nháy. Chạy trong máy giả lập bằng NF_NHAY=1.
 @MainActor enum Blink {
-    private static var on = false, side = 0, frames = 0, lost = 0, sharp = 0, jump = 0, sizes = Set<Int>()
+    private static var on = false, was: Bool?, flips = 0, side = 0, frames = 0, lost = 0, sharp = 0, jump = 0, sizes = Set<Int>()
     static func frame(_ l: Layer, _ p: Params, blurred: Bool, fading: Bool) {
         guard on else { return }
         let w = max(l.photo.width, l.photo.height); frames += 1; sizes.insert(w)
-        if l.top == nil && !Overlay.bare(p) { lost += 1 }; if p.focus != nil && !blurred { sharp += 1 }
+        if l.top == nil && !Overlay.bare(p) { lost += 1 }; if p.focus != nil && !blurred { sharp += 1 }; if let w = was, w && !blurred && p.focus != nil && !fading { flips += 1 }; was = blurred
         if side > 0 && abs(w - side) > 2 && !fading { jump += 1 }; side = w
     }
     static func run(_ m: Editor) async {
         func wait(_ ms: Int) async { try? await Task.sleep(for: .milliseconds(ms)) }
         func go(_ n: String, _ tab: Tab, _ id: String, _ set: (inout Params) -> Void) async {
             m.edit(set); m.go(tab); m.toolID[tab] = id; await wait(4000)
-            on = true; side = 0; frames = 0; lost = 0; sharp = 0; jump = 0; sizes = []
+            on = true; was = nil; flips = 0; side = 0; frames = 0; lost = 0; sharp = 0; jump = 0; sizes = []
             for k in 0..<6 { let v0: Float = m.tool.map { m.p[keyPath: $0.key] } ?? 0; for i in 1...40 { m.drag(v0 + (k % 2 == 0 ? 1 : -1) * Float(i) * 0.008); await wait(16) }; m.commit(); await wait(700) }
-            on = false; print("NF_NHAY", n, "khung \(frames)  mat vien \(lost)  mat xoa phong \(sharp)  nhay net \(jump)  co anh \(sizes.sorted())")
+            on = false; print("NF_NHAY", n, "khung \(frames)  mat vien \(lost)  mat xoa phong \(sharp)  phong mo roi lai net \(flips)  nhay net \(jump)  co anh \(sizes.sorted())")
         }
         await go("do sang", .light, "exp") { $0.date = true; $0.frame = 5; $0.bo = 0 }
         await go("do sang, xoa phong", .light, "exp") { $0.bo = 0.4 }
