@@ -86,7 +86,12 @@ final class StageView: MTKView, MTKViewDelegate, UIGestureRecognizerDelegate {
         if !lowered, times.count >= 30, level > ceiling, times.sorted()[times.count / 2] < budget * 0.4 { level -= 1 }
         times = []; lowered = false
     }
-    private var budget: Double { window?.screen.maximumFramesPerSecond ?? 60 > 60 ? 11 : 14 }
+    private var budget: Double {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["NF_CHAM"] != nil { return 0.05 }     // giả làm máy yếu: khung nào cũng quá giờ, để thử chỗ hạ độ nét
+        #endif
+        return window?.screen.maximumFramesPerSecond ?? 60 > 60 ? 11 : 14
+    }
     /// Chủ thể vừa tách xong: ảnh tan dần sang bản đã xóa phông, không ngắt tay đang kéo.
     func refresh() { if !active { wantFade = true }; dirty = true; wake() }
     func tabChanged() { cancelFlip(); wake() }
