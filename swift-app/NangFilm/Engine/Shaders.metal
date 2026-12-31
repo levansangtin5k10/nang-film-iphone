@@ -533,7 +533,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
         float ring = g; for (int i = 0; i < 8; i++) { float f = float(i) * .7854 + .39; ring = max(ring, sparks.sample(lin, aff(in.uv + float2(cos(f), sin(f)) * mn * .0045 / z, u.a, u.b, u.c, u.d, u.tx, u.ty)).r); }
         l *= 1. - .7 * smoothstep(.06, .3, ring) * smoothstep(.35, .8, max(o.r, max(o.g, o.b))) * smoothstep(.35, .75, x);
         float y = dot(c, L); float3 cream = mix(float3(1.26, 1., .42), float3(1.12, 1., .72), smoothstep(.55, .95, pow(y, .4545)));      // đốm yếu ngả vàng, đốm mạnh gần trắng
-        l += u.foam * grow * g * g * mix(c, y * cream, .8 * (1. - saturate(u.night)));
+        l += u.foam * grow * g * g * mix(c, y * cream, .8 * (1. - saturate(u.night))) * (1. - smoothstep(.65, .85, around));      // nền đã trắng (gối, giấy): chữ đen không được lóe kem
     }
     // Ảnh đêm: đèn cháy trắng thật ra sáng gấp nhiều lần mức máy ghi được. Trả lại phần đó thì đốm to vẫn trong và sáng, không xỉn thành xám.
     float clip = smoothstep(.9, 1., max(o.r, max(o.g, o.b)));
