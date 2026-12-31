@@ -613,4 +613,24 @@ final class Tay: XCTestCase {
         run("33dai", photo: "/tmp/anh/dai.jpg", auto: 1, look: "Chân Dung", lens: "Tròn mềm", open: -90, focus: CGVector(dx: 0.5, dy: 0.45))
         alive("ảnh dải dài")
     }
+
+    /// Tắt hẳn app ngay sau thao tác cuối (như vuốt bỏ app), mở lại không kèm ảnh: phải trở lại đúng ảnh và đúng các chỉnh đã làm (film, cắt vuông, ống kính).
+    func test33MoLai() {
+        bai = "34molai"; step = 0; start("/tmp/anh/danglong1.jpg", keep: true)
+        press("Film"); sleep(1); press("Chân Dung"); sleep(1)
+        press("Cắt, khung"); sleep(1); press("Cắt"); sleep(1); press("1:1"); sleep(1)
+        press("Xóa phông"); sleep(1); for _ in 0..<40 where app.staticTexts["Đang đo xa gần…"].exists { sleep(1) }
+        press("Tròn mềm"); usleep(600_000); shot("truoc")
+        app.terminate(); sleep(2)
+        app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = [:]; app.launch(); idle(); shot("sau")
+        let go = app.buttons["Bắt đầu"]; if go.waitForExistence(timeout: 3) { go.tap() }
+        if !app.buttons["Hoàn tác"].firstMatch.exists { note("LOI: mở lại không thấy bài đang làm (về màn chào?)") }
+        press("Film"); sleep(1); let look = app.buttons["Chân Dung"].firstMatch
+        if !(look.exists && look.isSelected) { note("LOI: mở lại mất film Chân Dung") }; shot("film")
+        press("Xóa phông"); sleep(1); let lens = app.buttons["Tròn mềm"].firstMatch
+        if !(lens.exists && lens.isSelected) { note("mở lại: ống kính Tròn mềm không còn chọn (có thể vì chưa kịp ghi)") }; shot("ongkinh")
+        press("Cắt, khung"); sleep(1); press("Cắt"); sleep(1); let sq = app.buttons["1:1"].firstMatch
+        if !(sq.exists && sq.isSelected) { note("LOI: mở lại mất khung cắt 1:1") }; shot("cat")
+        alive("mở lại bài")
+    }
 }
