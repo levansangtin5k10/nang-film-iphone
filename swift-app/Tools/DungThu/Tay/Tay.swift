@@ -497,8 +497,8 @@ final class Tay: XCTestCase {
             press("Mở ảnh"); sleep(4)
             let loading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đang tải' OR label BEGINSWITH 'Loading'")).firstMatch
             let from = Date(); while loading.exists && Date().timeIntervalSince(from) < 240 { sleep(2) }
-            // ô ảnh của bảng chọn rộng 90 tới 200 điểm; ô 64 điểm là dải máy ảnh của app, ảnh đang chỉnh thì rộng cả màn
-            func cells() -> [XCUIElement] { app.images.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 90 && $0.frame.width < 200 && $0.frame.minY > 150 } }
+            // chỉ chạm các ô ở nửa trên của bảng chọn: dải máy ảnh của app phía sau nằm dưới 600 điểm
+            func cells() -> [XCUIElement] { app.images.allElementsBoundByIndex.filter { $0.frame.width < 300 }.filter { $0.exists && $0.frame.width > 30 && $0.frame.minY > 150 && $0.frame.maxY < 600 } }
             var c: [XCUIElement] = []; let t0 = Date(); while Date().timeIntervalSince(t0) < 30 { c = cells(); if !c.isEmpty { break }; sleep(1) }
             if c.isEmpty { note("LOI: bảng chọn không có ảnh"); return false }
             let open = app.buttons["Mở ảnh"].firstMatch
