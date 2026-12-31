@@ -552,7 +552,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
     float4 s = float4(0.); float3 tone = float3(1e-5); float full = 0.;
     // mỗi điểm ảnh dịch bộ điểm lấy mẫu một chút theo hướng riêng: lấy mẫu mịn cho mép đĩa gọn mà không thành vân chấm, bước làm mịn sau cùng gộp lại. Dịch chứ không xoay để đốm lục giác, trái tim giữ hình. Lượt 331: hết vân chấm trên đĩa lớn (hoahong0 Bong bóng max) mà mép vẫn gọn
-    float a = fract(52.9829189 * fract(dot(p * z, float2(.06711056, .00583715)))) * 6.2832; float2 jit = float2(cos(a), sin(a)) * .5 * u.gap * (u.mode > 1.5 ? 0. : 1.);
+    float a = fract(52.9829189 * fract(dot(p * z, float2(.06711056, .00583715)))) * 6.2832; float2 jit = float2(cos(a), sin(a)) * .3 * u.gap * (u.mode > 1.5 ? 0. : 1.);
     for (int i = 0; i < int(u.count); i++) {
         float2 o = O[i].xy + jit;
         if (u.eye > 0. && length(o + eye) > 1.08) continue;
@@ -572,7 +572,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
 }
 /// Lấp các khe giữa những điểm lấy mẫu, đốm sáng thành đĩa đều màu.
 fragment float4 fillFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]], texture2d<float> coc [[texture(1)]]) {
-    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * u.gap * mix(.4, 1.1, u.dull); float4 s = t.sample(lin, p);      // .55: mép đốm nắng gọn thêm chút mà không lấm tấm lại (lượt 348)
+    float2 z = float2(u.zx, u.zy), p = in.uv; float r = coc.sample(lin, p).r * u.R * u.gap * mix(.55, 1.1, u.dull); float4 s = t.sample(lin, p);      // .55: mép đốm nắng gọn thêm chút mà không lấm tấm lại (lượt 348)
     if (r < .5) return s;
     for (int i = 0; i < 14; i++) { float f = float(i) + .5; s += t.sample(lin, p + gold(f, 1.3) * sqrt(f / 14.) * r / z); }
     return s.a > 1e-4 ? float4(s.rgb / s.a, 1.) : float4(0.);
