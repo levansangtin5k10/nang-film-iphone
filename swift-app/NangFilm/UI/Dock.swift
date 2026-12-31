@@ -154,7 +154,7 @@ struct Chip: View {
     var body: some View {
         HStack(spacing: 6) { if dot { Circle().fill(Theme.sun).frame(width: 5, height: 5) }; if let icon { Image(systemName: icon).font(.system(size: 13, weight: .medium)) }; Text(tr(t)).lineLimit(1); if ProTag.shows(pro) { ProTag() } }
             .font(.system(size: 13.5, weight: on ? .semibold : .regular)).padding(.horizontal, 13).frame(height: 34)
-            .background(on ? Theme.up : Theme.up.opacity(0.28), in: Capsule()).contentShape(Rectangle())
+            .background(on ? Theme.up : Theme.up.opacity(0.28), in: Capsule()).contentShape(Rectangle()).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
