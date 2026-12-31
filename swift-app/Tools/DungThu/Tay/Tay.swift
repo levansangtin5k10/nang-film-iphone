@@ -500,11 +500,15 @@ final class Tay: XCTestCase {
             let imgs = app.scrollViews.images.count > 0 ? app.scrollViews.images : app.images.matching(NSPredicate(format: "label CONTAINS 'hoto' OR label CONTAINS 'nh,'"))
             _ = imgs.firstMatch.waitForExistence(timeout: 20); let n = imgs.count
             if n == 0 { note("LOI: bảng chọn không có ảnh"); return false }
-            imgs.element(boundBy: i % n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             // bảng chọn đóng thì nút Mở ảnh của app chạm được trở lại (dải ô màu của app cũng là ảnh trong khung cuộn, không dùng để đoán được)
-            let open = app.buttons["Mở ảnh"].firstMatch, end = Date().addingTimeInterval(20)
-            while Date() < end && !(open.exists && open.isHittable) { usleep(500_000) }
-            return open.exists && open.isHittable
+            // bảng chọn của máy giả lập đôi khi bỏ qua cú chạm đầu khi còn đang trượt lên: chạm lại tối đa 3 lần
+            let open = app.buttons["Mở ảnh"].firstMatch
+            for _ in 0..<3 {
+                imgs.element(boundBy: i % n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                let end = Date().addingTimeInterval(10); while Date() < end && !(open.exists && open.isHittable) { usleep(500_000) }
+                if open.exists && open.isHittable { return true }
+            }
+            return false
         }
         var last = ""
         for (k, act) in [("tudong", { self.app.buttons["Tự động"].firstMatch.tap() }), ("xoaphong", { self.press("Xóa phông"); usleep(400_000); self.press("Tròn mềm") }), ("damchat", { self.press("Máy ảnh"); self.app.buttons["Đậm chất film"].firstMatch.tap() })] as [(String, () -> Void)] {
