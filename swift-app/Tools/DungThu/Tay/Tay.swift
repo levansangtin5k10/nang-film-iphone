@@ -5,6 +5,7 @@ import XCTest
 final class Tay: XCTestCase {
     private var app: XCUIApplication!
     private var out = "/tmp/tay", bai = "", step = 0
+    private var extra: [String: String] = [:]      // biến môi trường thêm cho start()
 
     override func setUp() {
         continueAfterFailure = true
@@ -47,7 +48,7 @@ final class Tay: XCTestCase {
         return seen()
     }
     private func start(_ photo: String?, keep: Bool = false) {
-        app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = photo.map { keep ? ["NF_PHOTO": $0, "NF_KEEP": "1"] : ["NF_PHOTO": $0] } ?? [:]
+        app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = (photo.map { keep ? ["NF_PHOTO": $0, "NF_KEEP": "1"] : ["NF_PHOTO": $0] } ?? [:]).merging(extra) { a, _ in a }
         let t = Date(); app.launch(); note(String(format: "mở app %.1f giây", Date().timeIntervalSince(t))); idle(); note(String(format: "xong ảnh %.1f giây", Date().timeIntervalSince(t)))
         let c = app.buttons["Bắt đầu"]; if c.waitForExistence(timeout: 3) || !app.buttons["Lưu"].isEnabled && c.waitForExistence(timeout: 60) { shot("huongdan"); c.tap() }
     }
@@ -448,5 +449,17 @@ final class Tay: XCTestCase {
         if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: ảnh phơi sáng từ video không lưu được") }
         // Chia sẻ hiện ngay khi tráng xong, còn ghi vào Ảnh thì xong sau: chờ báo đã lưu
         let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch; if ok.waitForExistence(timeout: 60) { note(ok.label) } else { note("LOI: không thấy báo đã lưu vào Ảnh") }; alive("lưu ảnh phơi sáng"); shot("luu")
+    }
+
+    /// Máy báo sắp hết bộ nhớ liên tục (mỗi 1,5 giây) trong suốt một lượt chỉnh đủ bước, kéo thanh trượt và lưu: không văng, không ảnh trống, lưu được.
+    func test26BoNho() {
+        extra = ["NF_BONHO": "1"]; defer { extra = [:] }
+        run("27bonho", photo: "/tmp/anh/danglong1.jpg", auto: 2, look: "Chân Dung", lens: "Tròn mềm", open: -90, focus: CGVector(dx: 0.55, dy: 0.32))
+        alive("lưu khi báo hết bộ nhớ")
+        // kéo độ đậm film qua lại giữa những lần báo
+        press("Máy ảnh"); sleep(1); let s = app.sliders.firstMatch
+        if s.exists { for v in [0.1, 0.9, 0.3, 1.0, 0.5] as [CGFloat] { s.adjust(toNormalizedSliderPosition: v); usleep(700_000) } } else { note("không thấy thanh trượt") }
+        sleep(2); alive("kéo khi báo hết bộ nhớ"); shot("keo")
+        press("Lưu"); if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: báo hết bộ nhớ liên tục thì lưu lần hai không xong") }; shot("luu2")
     }
 }

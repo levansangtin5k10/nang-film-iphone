@@ -392,12 +392,13 @@ enum Auto {
     /// Một chạm chỉnh cả ảnh: sáng, màu, da, film, hạt và quầng sáng. Khung, ngày, cắt cúp và xóa phông được giữ nguyên.
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
         let s = src.scene, m = mood(s), L = choices(s, m), r = L[turn % L.count]
-        light(&p, s); p.warm = p.aw; p.mem = 0; p.toc = 0
+        light(&p, s); p.warm = p.aw; p.mem = 0.2; p.toc = 0      // mem: hạ nổi khối vùng nhỏ, hạt mịn như film (đoán mù vòng 27: kiểu Tự động bị bắt 32/44, mây đá kiểu HDR); nút Đậm chất film đặt mem riêng sau đó
         if (0..<5).contains(where: { base($0, true) == p.cvs || base($0, false) == p.cvs }) { p.cvs = Params.Curves() }      // đường màu do nút Đậm chất film đặt lần trước, không phải của người dùng
         // vùng tối kéo sáng trưng và vùng sáng ép xám là dấu vết rõ nhất của ảnh điện thoại: film để tối ra tối, trắng ra trắng
         p.sh *= 0.65; p.hi *= 0.4
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg
+        p.depth = min(p.depth, s.hasPerson ? 0.15 : m == .night ? 0.1 : -0.15)      // nổi khối lớn dương làm mây, đá kiểu HDR điện thoại (đoán mù vòng 27, 28); nút Đậm chất film đặt lại sau
         if r.look == "lamchieu" { p.tint -= m == .grey ? 0.32 : 0.12 }     // nền xám ngả đỏ gặp xanh lam sẽ thành tím
         // chân trời hoàng hôn giữ màu cam, film không đẩy sang vàng chanh
         if m == .golden && p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 }
