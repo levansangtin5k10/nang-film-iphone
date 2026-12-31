@@ -78,8 +78,9 @@ struct EditorView: View {
             if m.canRedo { Button { m.redo() } label: { Image(systemName: "arrow.uturn.forward").font(.system(size: 17, weight: .semibold)).frame(width: 36, height: 44) }.accessibilityLabel("Làm lại") }
             Spacer(minLength: 0)
             if m.isRaw && m.saved == nil { Text("RAW").font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3).overlay { RoundedRectangle(cornerRadius: 5).stroke(Theme.sun, lineWidth: 1) }.foregroundStyle(Theme.sun) }
-            Button { m.beautify() } label: { HStack(spacing: 5) { Image(systemName: "wand.and.stars"); Text("Tự động").lineLimit(1).minimumScaleFactor(0.8) }.font(.system(size: 14.5, weight: .semibold)).padding(.horizontal, 12).frame(height: 40).foregroundStyle(Theme.sun).overlay { Capsule().stroke(Theme.sun, lineWidth: 1.3) }.contentShape(Capsule()) }
-                .buttonStyle(.plain).disabled(!m.hasPhoto || m.busy != nil).accessibilityHint("Chỉnh cả ảnh cho đẹp bằng một chạm")
+            // máy nhỏ mà thêm nút làm lại thì hết chỗ: còn mỗi hình đũa thần, không cắt chữ thành "Tự…"
+            Button { m.beautify() } label: { ViewThatFits(in: .horizontal) { HStack(spacing: 5) { Image(systemName: "wand.and.stars"); Text("Tự động").lineLimit(1).fixedSize() }.padding(.horizontal, 12); Image(systemName: "wand.and.stars").frame(width: 40) }.font(.system(size: 14.5, weight: .semibold)).frame(height: 40).foregroundStyle(Theme.sun).overlay { Capsule().stroke(Theme.sun, lineWidth: 1.3) }.contentShape(Capsule()) }
+                .buttonStyle(.plain).disabled(!m.hasPhoto || m.busy != nil).accessibilityLabel("Tự động").accessibilityHint("Chỉnh cả ảnh cho đẹp bằng một chạm")
             // lưu xong thì nút này thành Chia sẻ, chỉnh tiếp thì trở lại Lưu: khỏi lưu trùng và khỏi thêm một nút nữa
             Menu {
                 if m.saved != nil { Button { m.save() } label: { Label("Lưu thêm một bản", systemImage: "square.and.arrow.down") } }
