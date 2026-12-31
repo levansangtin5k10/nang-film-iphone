@@ -89,7 +89,8 @@ cat)
   # cắt tự do: khung đang kéo, sau khi cắt, cắt trên ảnh nghiêng, cắt khi khóa tỉ lệ
   may to iPhone-17-Pro; for i in 1 2 3 4; do shot cat$i ${E}_TAB=8 ${E}_CROP=$i; done ;;
 *)
-  may to iPhone-17-Pro; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
+  M=iPhone-17-Pro; [[ "$PHAN" == *MaySE* ]] && M=iPhone-SE-3rd-generation      # bài máy nhỏ chạy trên iPhone SE
+  may to $M; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
   # máy giả lập vừa tạo còn bận sắp xếp dữ liệu, thử ngay thì chậm gấp mấy lần hoặc không mở nổi bài thử
   # tắt các việc nền hay gọi mạng của hệ thống trong máy giả lập: app không dùng tới mà chúng chiếm gần hết máy sau khi bật
   for d in apsd triald amsengagementd mobileassetd coreidvd; do xcrun simctl spawn $D launchctl bootout system/com.apple.$d > /dev/null 2>&1 && echo "đã tắt $d" || echo "không tắt được $d"; done
