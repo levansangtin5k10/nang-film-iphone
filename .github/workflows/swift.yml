@@ -2,7 +2,7 @@
 name: Swift app
 on:
   push:
-    branches: [swift-native, sau-295, xoa-phong]
+    branches: [swift-native, sau-295, xoa-phong, xoa-phong-2]
     paths: ['swift-app/**', '.github/workflows/swift.yml']
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
