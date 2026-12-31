@@ -398,6 +398,7 @@ enum Auto {
         p.sh *= 0.65; p.hi *= 0.4
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg
+        p.depth = min(p.depth, s.hasPerson ? 0.15 : m == .night ? 0.1 : -0.15)      // nổi khối lớn dương làm mây, đá kiểu HDR điện thoại (đoán mù vòng 27, 28); nút Đậm chất film đặt lại sau
         if r.look == "lamchieu" { p.tint -= m == .grey ? 0.32 : 0.12 }     // nền xám ngả đỏ gặp xanh lam sẽ thành tím
         // chân trời hoàng hôn giữ màu cam, film không đẩy sang vàng chanh
         if m == .golden && p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 }
