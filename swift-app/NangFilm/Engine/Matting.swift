@@ -13,7 +13,7 @@ enum Matting {
     struct Result { var coef: [Float16]; var alpha: [UInt8] }     // độ phủ = coef.rgb · màu + coef.a
 
     /// `px`: ảnh RGBA8, `mask`: mặt nạ thô 0...1 cùng cỡ, `faces`: khung các khuôn mặt (0...1, gốc ở góc trên bên trái).
-    static func refine(_ px: [UInt8], _ mask: [Float], _ w: Int, _ h: Int, faces: [CGRect] = []) -> Result {
+    static func refine(_ px: [UInt8], _ mask: [Float], _ w: Int, _ h: Int, faces: [CGRect] = [], strands: Bool = false) -> Result {
         #if os(macOS)
         if let d = dump {
             var b = Data("\(w) \(h)\n".utf8); b.reserveCapacity(w * h * 4 + 16)
@@ -75,6 +75,8 @@ enum Matting {
         }
         for i in 0..<n where out.coef[i * 4 + 3] == 0 && !open[i] && out.coef[i * 4] == 0 { out.coef[i * 4 + 3] = Float16(x[i]) }
         out.alpha = Near.fill(n) { UInt8(max(0, min(1, x[$0])) * 255) }
+        // người và thú: ria, tóc bay ngược nắng chìa ra ngoài mặt nạ thì giữ nét (Strand)
+        if strands, let add = Strand.find(px, x, w, h) { Strand.apply(add, px, w, h, &out) }
         return out
     }
 
