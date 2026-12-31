@@ -521,9 +521,10 @@ enum Auto {
         // Lần bấm thứ hai, thứ tư...: mức "đậm", film cũ rõ chất (31/12, Sang xem ảnh gia đình: "chưa thấy tấm nào giống film").
         // Lần bấm đầu giữ nguyên như đã qua đoán mù. Ấm, phai nhẹ, hạt to, mềm, đen sâu, góc tối, quầng đèn, vệt sáng, bụi. Ngày in vẫn chỉ khi ảnh có ngày chụp.
         if turn % 2 == 1 && !mono {
-            p.grain = max(p.grain * 1.6, 0.32); p.gz = max(p.gz, 0.45); p.mem = max(p.mem, 0.35)
-            p.vig = max(p.vig, 0.42); p.hal = max(p.hal, 0.3); p.bk = min(p.bk, -0.1); p.con += 0.06
-            p.warm += 0.12; p.sat -= 0.08; p.lks = max(p.lks, m == .night ? 0.2 : 0.4); p.dust = max(p.dust, 0.22)
+            // lượt 393 bản đầu (hạt .32, góc tối .42) nhìn cạnh lần bấm 1 gần như một: đẩy gấp đôi để thấy được ở cỡ xem cả tấm
+            p.grain = max(p.grain * 2.6, 0.5); p.gz = max(p.gz, 0.65); p.mem = max(p.mem, 0.4)
+            p.vig = max(p.vig, 0.8); p.hal = max(p.hal, 0.5); p.bk = min(p.bk, -0.1); p.con += 0.08; p.fd = max(p.fd, 0.25)
+            p.warm += 0.28; p.sat -= 0.15; p.lks = max(p.lks, m == .night ? 0.4 : 0.8); p.leak = max(p.leak, 0.45); p.dust = max(p.dust, 0.45)
         }
     }
 
