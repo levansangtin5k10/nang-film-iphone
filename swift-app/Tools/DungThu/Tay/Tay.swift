@@ -542,7 +542,12 @@ final class Tay: XCTestCase {
                 guard let m = re.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)), let r = Range(m.range(at: 6), in: line) else { continue }
                 let rest = String(line[r]), label = rest.range(of: #"label: '([^']*)'"#, options: .regularExpression).map { String(rest[$0].dropFirst(8).dropLast()) } ?? ""
                 let symbol = label.range(of: #"^[a-z0-9]+(\.[a-z0-9]+)+$"#, options: .regularExpression) != nil
-                if label.isEmpty || symbol { let k = "\(s): \(line.trimmingCharacters(in: .whitespaces).prefix(140))"; if bad.insert(k).inserted { note("NHAN " + k) } }
+                if label.isEmpty || symbol {
+                    // phần tử khác cùng khung mà có tên (vỏ của Menu thường thế): VoiceOver đọc tên đó, ghi riêng để khỏi lẫn
+                    let frame = line[line.range(of: "{{")!.lowerBound..<line.range(of: "}}")!.upperBound], twin = d.split(separator: "\n").first { $0.contains(frame) && $0.contains("label: '") && !$0.contains("label: ''") }
+                    let k = "\(s): \(line.trimmingCharacters(in: .whitespaces).prefix(110))" + (twin.map { " | cung khung: " + $0.trimmingCharacters(in: .whitespaces).prefix(120) } ?? " | KHONG TEN")
+                    if bad.insert(k).inserted { note("NHAN " + k) }
+                }
             }
             shot(s)
         }
