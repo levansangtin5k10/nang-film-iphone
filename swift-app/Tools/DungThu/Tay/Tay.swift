@@ -530,4 +530,27 @@ final class Tay: XCTestCase {
         press("Lưu"); if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: mở ảnh liền rồi lưu không xong") }
         let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch; if ok.waitForExistence(timeout: 60) { note(ok.label) }; shot("luu")
     }
+
+    /// Nhãn VoiceOver của mọi nút trên từng màn: nút không tên, hoặc tên là mã biểu tượng (kiểu "wand.and.stars"), thì người khiếm thị không biết nút làm gì.
+    func test28NhanNut() {
+        bai = "29nhan"; step = 0; start("/tmp/anh/danglong1.jpg")
+        let re = try! NSRegularExpression(pattern: #"(Button|Slider|Switch|Adjustable), 0x[0-9a-f]+, \{\{([-\d.]+), ([-\d.]+)\}, \{([\d.]+), ([\d.]+)\}\}(.*)"#)
+        var bad = Set<String>()
+        func scan(_ s: String) {
+            let d = app.debugDescription
+            for line in d.split(separator: "\n").map(String.init) {
+                guard let m = re.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)), let r = Range(m.range(at: 6), in: line) else { continue }
+                let rest = String(line[r]), label = rest.range(of: #"label: '([^']*)'"#, options: .regularExpression).map { String(rest[$0].dropFirst(8).dropLast()) } ?? ""
+                let symbol = label.range(of: #"^[a-z0-9]+(\.[a-z0-9]+)+$"#, options: .regularExpression) != nil
+                if label.isEmpty || symbol { let k = "\(s): \(line.trimmingCharacters(in: .whitespaces).prefix(140))"; if bad.insert(k).inserted { note("NHAN " + k) } }
+            }
+            shot(s)
+        }
+        scan("mo")
+        for t in ["Máy ảnh", "Film", "Chỉnh màu", "Da", "Xóa phông", "Cắt, khung"] { press(t); sleep(2); scan(t.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: "")) }
+        press("Xóa phông"); sleep(1); press("Tròn mềm"); sleep(2); scan("ongkinh")
+        let cam = app.buttons["Chụp ảnh"].firstMatch; if cam.exists { cam.tap(); sleep(4); scan("mayanh"); let x = app.buttons["Đóng"].firstMatch; if x.exists { x.tap(); sleep(2) } }
+        app.buttons["Mở ảnh"].firstMatch.press(forDuration: 1.2); sleep(2); scan("menu_moanh")
+        note("tổng nút thiếu tên: \(bad.count)")
+    }
 }
