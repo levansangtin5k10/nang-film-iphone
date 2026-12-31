@@ -458,7 +458,9 @@ final class Tay: XCTestCase {
         let viet = CharacterSet(charactersIn: "ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịĩọỏốồổỗộớờởỡợụủũứừửữựỳỵỷỹĂÂĐÊÔƠƯẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊĨỌỎỐỒỔỖỘỚỜỞỠỢỤỦŨỨỪỬỮỰỲỴỶỸ")
         var seen = Set<String>()
         func scan(_ s: String) {
-            let all = app.staticTexts.allElementsBoundByIndex.map(\.label) + app.buttons.allElementsBoundByIndex.flatMap { [$0.label, ($0.value as? String) ?? ""] }
+            // đọc cả cây một lần: đếm từng phần tử thì phần tử biến mất giữa chừng làm bài hỏng
+            let d = app.debugDescription, re = try! NSRegularExpression(pattern: "(?:label|value): '([^']*)'")
+            let all = re.matches(in: d, range: NSRange(d.startIndex..., in: d)).compactMap { Range($0.range(at: 1), in: d).map { String(d[$0]) } }
             for t in all where t.unicodeScalars.contains(where: viet.contains) && !seen.contains(t) { seen.insert(t); note("CHUA DICH [\(s)] \(t)") }
             shot(s)
         }
