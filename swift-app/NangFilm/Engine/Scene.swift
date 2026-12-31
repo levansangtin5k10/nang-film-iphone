@@ -392,7 +392,7 @@ enum Auto {
     /// Một chạm chỉnh cả ảnh: sáng, màu, da, film, hạt và quầng sáng. Khung, ngày, cắt cúp và xóa phông được giữ nguyên.
     static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
         let s = src.scene, m = mood(s), L = choices(s, m), r = L[turn % L.count]
-        light(&p, s); p.warm = p.aw; p.mem = 0; p.toc = 0
+        light(&p, s); p.warm = p.aw; p.mem = 0.2; p.toc = 0      // mem: hạ nổi khối vùng nhỏ, hạt mịn như film (đoán mù vòng 27: kiểu Tự động bị bắt 32/44, mây đá kiểu HDR); nút Đậm chất film đặt mem riêng sau đó
         if (0..<5).contains(where: { base($0, true) == p.cvs || base($0, false) == p.cvs }) { p.cvs = Params.Curves() }      // đường màu do nút Đậm chất film đặt lần trước, không phải của người dùng
         // vùng tối kéo sáng trưng và vùng sáng ép xám là dấu vết rõ nhất của ảnh điện thoại: film để tối ra tối, trắng ra trắng
         p.sh *= 0.65; p.hi *= 0.4
