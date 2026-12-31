@@ -550,6 +550,7 @@ fragment float4 lensFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], c
     if (R < .5) { float4 s = back.sample(linM, p, level(0.)); return s.a > 1e-3 ? float4(s.rgb / s.a, 1.) : float4(0.); }
     float4 hs = back.sample(linM, p, level(max(0., log2(R * u.gap) + 2.)));
     float hot = smoothstep(.2, .4, max(hs.r, max(hs.g, hs.b)) / max(hs.a, 1e-3)) * (1. - u.dull);      // chỗ phông tối, phẳng (cột, tường) lấy mẫu ở mức thô như cũ cho mịn, khỏi lấm tấm (trasua0, lượt 331); chỗ có nắng lá lấy mẫu mịn cho mép đĩa gọn
+    { float4 hc = back.sample(linM, p, level(max(0., log2(R * u.gap) + 4.))); float e = max(hs.r, max(hs.g, hs.b)) / max(hs.a, 1e-3), c = max(hc.r, max(hc.g, hc.b)) / max(hc.a, 1e-3); hot *= smoothstep(1.05, 1.35, e / max(c, 1e-3)); }      // mảng sáng rộng đều (khung cửa sáng, tường trắng có hạt) không nổi hơn vùng quanh: lấy mẫu thô, khỏi thành chuỗi vòng tròn (kinh0)
     float lod = max(0., log2(R * u.gap) - mix(.2, mix(1.3, .5, smoothstep(2.5, 6., R * u.gap)), hot));      // lấy mẫu ở mức ảnh mịn hơn: mép đĩa gọn như bong bóng trên film (lượt 328, mô phỏng khớp ảnh dựng)
     float2 eye = (p - .5) * z / length(z) * u.eye;     // ra gần góc, đốm sáng dẹt dần như mắt mèo
     float4 s = float4(0.); float3 tone = float3(1e-5); float full = 0.;
