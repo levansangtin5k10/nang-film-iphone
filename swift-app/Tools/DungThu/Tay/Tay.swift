@@ -511,7 +511,7 @@ final class Tay: XCTestCase {
             act(); usleep(300_000)
             if !pick(step) { note("LOI: \(k): bảng chọn ảnh không đóng"); shot(k + "_bangchon"); app.swipeDown(velocity: .fast); sleep(2) }
             idle(); alive("mở ảnh khi đang \(k)"); shot(k)
-            let bad = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đang' OR label CONTAINS 'Không' OR label CONTAINS 'lỗi'")).firstMatch
+            let bad = app.staticTexts.matching(NSPredicate(format: "(label BEGINSWITH 'Đang' AND NOT label BEGINSWITH 'Đang đo xa gần') OR label CONTAINS 'Không' OR label CONTAINS 'lỗi'")).firstMatch      // đo xa gần chạy nền khi ở mục Xóa phông, là bình thường
             if bad.exists { note("LOI: \(k): mở ảnh mới mà còn thấy \(bad.label)") }
             let size = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '×'")).firstMatch; last = size.exists ? size.label : last
         }
