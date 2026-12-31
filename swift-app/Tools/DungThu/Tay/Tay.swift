@@ -584,4 +584,25 @@ final class Tay: XCTestCase {
         let cam = app.buttons["Chụp ảnh"].firstMatch; if cam.exists { cam.tap(); sleep(4); shot("mayanh"); reach("Đóng") }
         alive("máy nhỏ")
     }
+
+    /// Chỉnh thật nhiều bước liền (80 lần vuốt trên ảnh qua các mục), hoàn tác hết, làm lại một nửa, rồi lưu; đo bộ nhớ app trước và sau để thấy có phình mãi không.
+    func test31NhieuBuoc() {
+        bai = "32nhieubuoc"; step = 0; start("/tmp/anh/danglong1.jpg")
+        // bộ nhớ: đọc "Physical footprint" trong các mẫu app_N.txt mà giao_dien.sh ghi mỗi 100 giây
+        let photo = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        var n = 0; let t0 = Date()
+        for tab in ["Máy ảnh", "Chỉnh màu", "Da"] {
+            press(tab); sleep(1)
+            for k in 0..<27 { let dx: CGFloat = k % 2 == 0 ? 90 : -60; photo.press(forDuration: 0.03, thenDragTo: photo.withOffset(CGVector(dx: dx, dy: 0))); n += 1; usleep(150_000) }
+        }
+        idle(); alive("80 lần chỉnh"); shot("chinh"); note(String(format: "%d lần vuốt chỉnh trong %.0f giây", n, Date().timeIntervalSince(t0)))
+        let undo = app.buttons["Hoàn tác"].firstMatch, redo = app.buttons["Làm lại"].firstMatch
+        var u = 0; while undo.isEnabled && u < 200 { undo.tap(); u += 1; usleep(120_000) }
+        idle(); alive("hoàn tác hết"); shot("hoantac"); note("hoàn tác được \(u) bước")
+        if u < 10 { note("LOI: chỉnh 80 lần mà chỉ hoàn tác được \(u) bước") }
+        var r = 0; while redo.exists && r < u / 2 { redo.tap(); r += 1; usleep(120_000) }
+        idle(); alive("làm lại"); shot("lamlai"); note("làm lại \(r) bước")
+        press("Lưu"); if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: sau nhiều bước không lưu được") }
+        let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch; if ok.waitForExistence(timeout: 60) { note(ok.label) }; shot("luu")
+    }
 }
