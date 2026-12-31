@@ -462,4 +462,31 @@ final class Tay: XCTestCase {
         sleep(2); alive("kéo khi báo hết bộ nhớ"); shot("keo")
         press("Lưu"); if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: báo hết bộ nhớ liên tục thì lưu lần hai không xong") }; shot("luu2")
     }
+
+    /// Trọn luồng bằng tiếng Anh: mở ảnh, Auto, film, xóa phông, lưu. Trên mỗi màn ghi lại mọi chữ còn tiếng Việt (chưa dịch).
+    func test25TiengAnh() {
+        bai = "26tienganh"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]; app.launchEnvironment = ["NF_PHOTO": "/tmp/anh/danglong1.jpg"]; app.launch()
+        let save = app.buttons["Save"].firstMatch
+        func ready(_ s: String) { let end = Date().addingTimeInterval(240); while Date() < end && !(save.exists && save.isEnabled) { usleep(300_000) }; if Date() >= end { note("LOI: \(s): chờ quá 240 giây") }; usleep(900_000) }
+        let viet = CharacterSet(charactersIn: "ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịĩọỏốồổỗộớờởỡợụủũứừửữựỳỵỷỹĂÂĐÊÔƠƯẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊĨỌỎỐỒỔỖỘỚỜỞỠỢỤỦŨỨỪỬỮỰỲỴỶỸ")
+        var seen = Set<String>()
+        func scan(_ s: String) {
+            // đọc cả cây một lần: đếm từng phần tử thì phần tử biến mất giữa chừng làm bài hỏng
+            let d = app.debugDescription, re = try! NSRegularExpression(pattern: "(?:label|value): '([^']*)'")
+            let all = re.matches(in: d, range: NSRange(d.startIndex..., in: d)).compactMap { Range($0.range(at: 1), in: d).map { String(d[$0]) } }
+            for t in all where t.unicodeScalars.contains(where: viet.contains) && !seen.contains(t) { seen.insert(t); note("CHUA DICH [\(s)] \(t)") }
+            shot(s)
+        }
+        ready("mở ảnh"); let go = app.buttons["Start"].firstMatch; if go.waitForExistence(timeout: 3) { scan("huongdan"); go.tap(); sleep(1) }
+        scan("mo")
+        press("Auto"); usleep(400_000); ready("Auto"); scan("auto")
+        for t in ["Camera", "Film", "Adjust", "Skin", "Blur", "Crop"] { press(t); sleep(2); scan(t.lowercased()) }
+        press("Film"); sleep(1); press("Cine 50"); sleep(1); press("Blur"); sleep(1); for _ in 0..<40 where app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Measuring'")).firstMatch.exists { sleep(1) }
+        press("Soft Round"); sleep(2); scan("ongkinh")
+        press("Save"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Saved'")).firstMatch
+        if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: không thấy báo Saved") }
+        if !app.buttons["Share"].waitForExistence(timeout: 5) { note("LOI: lưu xong không thấy Share") }; scan("luu"); alive("tiếng Anh")
+        let cam = app.buttons["Open camera"].firstMatch; if cam.exists { cam.tap(); sleep(4); scan("mayanh") }
+        note("tổng chữ chưa dịch: \(seen.count)")
+    }
 }
