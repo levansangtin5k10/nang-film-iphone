@@ -522,7 +522,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
         lift = mix(1., mix(.3, 6., peak), spot * big * (1. - u.dull));
     }
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around))) * lift;
-    l *= mix(float3(1.), float3(1.05, 1., .82), saturate((lift - 1.) / 2.));      // kẽ lá dồn sáng ngả kem như film (chuẩn xanh/đỏ .93; .985 khi chưa có, .975 với 1.03/.89 lượt 378)
+    l *= mix(float3(1.), float3(1.08, 1., .74), saturate((lift - 1.) / 2.));      // kẽ lá dồn sáng ngả kem như film (chuẩn xanh/đỏ .93; .985 khi chưa có, .975 với 1.03/.89 lượt 378)
     if (u.foam > 0.) {      // kẽ lá, giọt nắng: lòng đốm ngả kem như trên film
         float g = sparks.sample(lin, aff(in.uv, u.a, u.b, u.c, u.d, u.tx, u.ty)).r; float3 c = pow(o, float3(2.2));
         // sát mặt nét đĩa còn nhỏ: bù ít theo diện tích đĩa, không thì thành chấm trắng gắt ngay quanh chủ thể
