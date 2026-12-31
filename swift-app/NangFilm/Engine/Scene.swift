@@ -390,7 +390,7 @@ enum Auto {
     static func suits(_ s: Scene) -> [String] { choices(s, mood(s)).map(\.look) }
 
     /// Một chạm chỉnh cả ảnh: sáng, màu, da, film, hạt và quầng sáng. Khung, ngày, cắt cúp và xóa phông được giữ nguyên.
-    static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
+    static func beauty(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0, forFilm: Bool = false) {
         let s = src.scene, m = mood(s), L = choices(s, m), r = L[turn % L.count]
         light(&p, s); p.warm = p.aw; p.mem = 0.2; p.toc = 0      // mem: hạ nổi khối vùng nhỏ, hạt mịn như film (đoán mù vòng 27: kiểu Tự động bị bắt 32/44, mây đá kiểu HDR); nút Đậm chất film đặt mem riêng sau đó
         if (0..<5).contains(where: { base($0, true) == p.cvs || base($0, false) == p.cvs }) { p.cvs = Params.Curves() }      // đường màu do nút Đậm chất film đặt lần trước, không phải của người dùng
@@ -399,7 +399,8 @@ enum Auto {
         if m == .golden { p.sat = max(0, p.sat); p.exp = max(-0.1, p.exp) }
         p.use(look: Catalog.look(r.look)); p.amt = r.amt; p.neg = r.neg
         p.depth = min(p.depth, s.hasPerson ? 0.15 : m == .night ? 0.1 : -0.15)      // nổi khối lớn dương làm mây, đá kiểu HDR điện thoại (đoán mù vòng 27, 28); nút Đậm chất film đặt lại sau
-        if r.look == "lamchieu" { p.tint -= m == .grey ? 0.32 : 0.12 }     // nền xám ngả đỏ gặp xanh lam sẽ thành tím
+        if r.look == "lamchieu" { p.tint -= m == .grey ? 0.32 : 0.12 }
+        if r.look == "mem160" && !forFilm && m != .night { p.bk = min(p.bk, -0.08) }      // vòng 29: đen của kiểu này xám 20, film quét đen khoảng 7     // nền xám ngả đỏ gặp xanh lam sẽ thành tím
         // chân trời hoàng hôn giữ màu cam, film không đẩy sang vàng chanh
         if m == .golden && p.qs[1] == 0 && p.qs[2] == 0 { p.qs[1] = -0.1; p.qs[2] = -0.3 }
         if m == .night {
@@ -429,9 +430,10 @@ enum Auto {
             let bright = y.map { $0 / 255 }, own = bright.isEmpty ? 0 : bright.reduce(0, +) / Double(bright.count)
             let room = m == .indoor && lamp(s) > 0.55     // phòng ánh đèn vẫn phải là buổi tối, không kéo sáng như ban ngày
             // ảnh film chụp ngoài trời ban ngày sáng và thoáng: ảnh tối thì nâng lên, ảnh vốn sáng thì giữ độ sáng, không kéo về xám
-            let base = m == .indoor || m == .person ? 0.46 : max(0.5, min(0.72, own * 0.97))
+            // nút Tự động (đoán mù vòng 29): ảnh nào cũng sáng như nhau (giữa 59, film 50 và chênh nhiều hơn), nên theo độ sáng vốn có của ảnh hơn
+            let base = m == .indoor || m == .person ? 0.46 : forFilm ? max(0.5, min(0.72, own * 0.97)) : max(0.36, min(0.7, own * 0.95))
             let white = 0.46 + keyed(bright) * max(0, min(0.24, own * 0.94 - 0.46))      // nền trắng thì giữ trắng
-            let goal = m == .night ? 0.27 : room ? 0.33 : m == .golden ? 0.42 : max(base, white)
+            let goal = m == .night ? 0.27 : room ? 0.33 : m == .golden ? 0.42 : max(base, forFilm ? white : white - 0.1)
             for _ in 0..<2 {
                 var q = p; q.turn = 0; q.flip = false; q.ratio = 0; q.ang = 0; q.cz = 1; q.frame = 0; q.date = false; q.bo = 0
                 guard let t = rd.still(src, q, maxSide: 360, flat: true) else { break }
@@ -450,7 +452,7 @@ enum Auto {
     /// Nút "Đậm chất film": ánh sáng và màu như nút Tự động, thêm đủ dấu vết của máy film. Bấm lần nữa thì đổi màu film và đổi chỗ vệt sáng, bụi.
     /// Xóa phông giữ nguyên như đang có. Khung chỉ thêm viền phim khi ảnh chưa có khung nào.
     static func film(_ p: inout Params, _ src: Source, _ rd: Renderer, turn: Int = 0) {
-        beauty(&p, src, rd, turn: turn)
+        beauty(&p, src, rd, turn: turn, forFilm: true)
         let s = src.scene, m = mood(s), mono = p.look == "bac", close = (s.faces.map { Double($0.box.height) }.max() ?? 0) > 0.12
         p.lk += 1
         // chân dung gần: hạt mịn hơn, để da không lấm tấm. Đêm và đen trắng: hạt to, như film độ nhạy cao
