@@ -489,4 +489,45 @@ final class Tay: XCTestCase {
         let cam = app.buttons["Open camera"].firstMatch; if cam.exists { cam.tap(); sleep(4); scan("mayanh") }
         note("tổng chữ chưa dịch: \(seen.count)")
     }
+
+    /// Mở ảnh này khi ảnh trước còn đang tính (Tự động, xóa phông), ba lần liền qua bảng chọn ảnh: ảnh cuối phải là ảnh hiện, không kẹt "Đang…", lưu được.
+    func test27MoLien() {
+        bai = "28molien"; step = 0; start("/tmp/anh/danglong1.jpg")
+        func pick(_ i: Int) -> Bool {
+            press("Mở ảnh"); sleep(4)
+            let loading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đang tải' OR label BEGINSWITH 'Loading'")).firstMatch
+            let from = Date(); while loading.exists && Date().timeIntervalSince(from) < 240 { sleep(2) }
+            // chỉ chạm các ô ở nửa trên của bảng chọn: dải máy ảnh của app phía sau nằm dưới 600 điểm
+            // đọc khung các ô ảnh từ một ảnh chụp cây giao diện (đếm từng phần tử thì bảng chọn đổi giữa chừng làm bài hỏng);
+            // chỉ lấy hàng ô đầu (320 tới 600 điểm): trên đó là biểu tượng Ảnh của bảng báo quyền riêng tư, dưới là dải máy ảnh của app phía sau
+            func cells() -> [CGRect] {
+                let d = app.debugDescription, re = try! NSRegularExpression(pattern: #"Image, 0x[0-9a-f]+, \{\{([\d.]+), ([\d.]+)\}, \{([\d.]+), ([\d.]+)\}\}"#)
+                return re.matches(in: d, range: NSRange(d.startIndex..., in: d)).compactMap { m in
+                    let v = (1...4).compactMap { Range(m.range(at: $0), in: d).flatMap { Double(d[$0]) } }; guard v.count == 4 else { return nil }
+                    let r = CGRect(x: v[0], y: v[1], width: v[2], height: v[3]); return r.width > 30 && r.width < 300 && r.minY > 320 && r.maxY < 600 ? r : nil
+                }
+            }
+            var c: [CGRect] = []; let t0 = Date(); while Date().timeIntervalSince(t0) < 30 { c = cells(); if !c.isEmpty { break }; sleep(1) }
+            if c.isEmpty { note("LOI: bảng chọn không có ảnh"); return false }
+            let open = app.buttons["Mở ảnh"].firstMatch, zero = app.coordinate(withNormalizedOffset: .zero)
+            for _ in 0..<3 {
+                let now = cells(); if now.isEmpty { break }; let r = now[i % now.count]
+                zero.withOffset(CGVector(dx: r.midX, dy: r.midY)).tap()
+                let end = Date().addingTimeInterval(10); while Date() < end && !(open.exists && open.isHittable) { usleep(500_000) }
+                if open.exists && open.isHittable { return true }
+            }
+            return false
+        }
+        var last = ""
+        for (k, act) in [("tudong", { self.app.buttons["Tự động"].firstMatch.tap() }), ("xoaphong", { self.press("Xóa phông"); usleep(400_000); self.press("Tròn mềm") }), ("damchat", { self.press("Máy ảnh"); self.app.buttons["Đậm chất film"].firstMatch.tap() })] as [(String, () -> Void)] {
+            act(); usleep(300_000)
+            if !pick(step) { note("LOI: \(k): bảng chọn ảnh không đóng"); shot(k + "_bangchon"); app.swipeDown(velocity: .fast); sleep(2) }
+            idle(); alive("mở ảnh khi đang \(k)"); shot(k)
+            let bad = app.staticTexts.matching(NSPredicate(format: "(label BEGINSWITH 'Đang' AND NOT label BEGINSWITH 'Đang đo xa gần') OR label CONTAINS 'Không' OR label CONTAINS 'lỗi'")).firstMatch      // đo xa gần chạy nền khi ở mục Xóa phông, là bình thường
+            if bad.exists { note("LOI: \(k): mở ảnh mới mà còn thấy \(bad.label)") }
+            let size = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '×'")).firstMatch; last = size.exists ? size.label : last
+        }
+        press("Lưu"); if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: mở ảnh liền rồi lưu không xong") }
+        let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch; if ok.waitForExistence(timeout: 60) { note(ok.label) }; shot("luu")
+    }
 }
