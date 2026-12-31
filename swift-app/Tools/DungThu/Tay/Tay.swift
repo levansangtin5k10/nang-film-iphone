@@ -499,12 +499,12 @@ final class Tay: XCTestCase {
             let from = Date(); while loading.exists && Date().timeIntervalSince(from) < 240 { sleep(2) }
             // chỉ chạm các ô ở nửa trên của bảng chọn: dải máy ảnh của app phía sau nằm dưới 600 điểm
             // đọc khung các ô ảnh từ một ảnh chụp cây giao diện (đếm từng phần tử thì bảng chọn đổi giữa chừng làm bài hỏng);
-            // chỉ lấy ô ở nửa trên: dải máy ảnh của app phía sau nằm dưới 600 điểm, ảnh đang chỉnh thì rộng cả màn
+            // chỉ lấy hàng ô đầu (320 tới 600 điểm): trên đó là biểu tượng Ảnh của bảng báo quyền riêng tư, dưới là dải máy ảnh của app phía sau
             func cells() -> [CGRect] {
                 let d = app.debugDescription, re = try! NSRegularExpression(pattern: #"Image, 0x[0-9a-f]+, \{\{([\d.]+), ([\d.]+)\}, \{([\d.]+), ([\d.]+)\}\}"#)
                 return re.matches(in: d, range: NSRange(d.startIndex..., in: d)).compactMap { m in
                     let v = (1...4).compactMap { Range(m.range(at: $0), in: d).flatMap { Double(d[$0]) } }; guard v.count == 4 else { return nil }
-                    let r = CGRect(x: v[0], y: v[1], width: v[2], height: v[3]); return r.width > 30 && r.width < 300 && r.minY > 150 && r.maxY < 600 ? r : nil
+                    let r = CGRect(x: v[0], y: v[1], width: v[2], height: v[3]); return r.width > 30 && r.width < 300 && r.minY > 320 && r.maxY < 600 ? r : nil
                 }
             }
             var c: [CGRect] = []; let t0 = Date(); while Date().timeIntervalSince(t0) < 30 { c = cells(); if !c.isEmpty { break }; sleep(1) }
