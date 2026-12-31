@@ -558,4 +558,19 @@ final class Tay: XCTestCase {
         app.buttons["Mở ảnh"].firstMatch.press(forDuration: 1.2); sleep(2); scan("menu_moanh")
         note("tổng nút thiếu tên: \(bad.count)")
     }
+
+    /// Chữ cỡ lớn nhất của hệ thống (người lớn tuổi hay bật): mọi mục vẫn chạm được, nút Lưu không bị đẩy ra ngoài màn, lưu được.
+    func test29ChuTo() {
+        bai = "30chuto"; step = 0; app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchEnvironment = ["NF_PHOTO": "/tmp/anh/danglong1.jpg"]; app.launch(); idle()
+        let go = app.buttons["Bắt đầu"]; if go.waitForExistence(timeout: 3) { shot("huongdan"); if go.isHittable { go.tap() } else { note("LOI: chữ to: nút Bắt đầu ra ngoài màn") } }
+        shot("mo")
+        func reach(_ s: String) { let b = app.buttons[s].firstMatch; if !b.exists { note("LOI: chữ to: không thấy \(s)") } else if !b.isHittable || b.frame.maxX > app.frame.width + 1 || b.frame.minX < -1 { note("LOI: chữ to: \(s) ra ngoài màn \(b.frame)") } }
+        for s in ["Mở ảnh", "Tự động", "Lưu"] { reach(s) }
+        for t in ["Máy ảnh", "Film", "Chỉnh màu", "Da", "Xóa phông", "Cắt, khung"] { reach(t); press(t); sleep(2); shot(t.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: "")) }
+        press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+        if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: chữ to: không thấy báo đã lưu") }; shot("luu"); alive("chữ to")
+        let cam = app.buttons["Chụp ảnh"].firstMatch; if cam.exists { cam.tap(); sleep(4); shot("mayanh"); for s in ["Đóng"] { reach(s) } }
+    }
 }
