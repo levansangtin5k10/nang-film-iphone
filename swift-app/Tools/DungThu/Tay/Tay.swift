@@ -489,4 +489,30 @@ final class Tay: XCTestCase {
         let cam = app.buttons["Open camera"].firstMatch; if cam.exists { cam.tap(); sleep(4); scan("mayanh") }
         note("tổng chữ chưa dịch: \(seen.count)")
     }
+
+    /// Mở ảnh này khi ảnh trước còn đang tính (Tự động, xóa phông), ba lần liền qua bảng chọn ảnh: ảnh cuối phải là ảnh hiện, không kẹt "Đang…", lưu được.
+    func test27MoLien() {
+        bai = "28molien"; step = 0; start("/tmp/anh/danglong1.jpg")
+        func pick(_ i: Int) -> Bool {
+            press("Mở ảnh"); sleep(4)
+            let loading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đang tải' OR label BEGINSWITH 'Loading'")).firstMatch
+            let from = Date(); while loading.exists && Date().timeIntervalSince(from) < 240 { sleep(2) }
+            let imgs = app.scrollViews.images.count > 0 ? app.scrollViews.images : app.images.matching(NSPredicate(format: "label CONTAINS 'hoto' OR label CONTAINS 'nh,'"))
+            _ = imgs.firstMatch.waitForExistence(timeout: 20); let n = imgs.count
+            if n == 0 { note("LOI: bảng chọn không có ảnh"); return false }
+            imgs.element(boundBy: i % n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3)
+            return !app.scrollViews.images.firstMatch.exists
+        }
+        var last = ""
+        for (k, act) in [("tudong", { self.app.buttons["Tự động"].firstMatch.tap() }), ("xoaphong", { self.press("Xóa phông"); usleep(400_000); self.press("Tròn mềm") }), ("damchat", { self.press("Máy ảnh"); self.app.buttons["Đậm chất film"].firstMatch.tap() })] as [(String, () -> Void)] {
+            act(); usleep(300_000)
+            if !pick(step) { note("LOI: \(k): chưa chọn được ảnh"); continue }
+            idle(); alive("mở ảnh khi đang \(k)"); shot(k)
+            let bad = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đang' OR label CONTAINS 'Không' OR label CONTAINS 'lỗi'")).firstMatch
+            if bad.exists { note("LOI: \(k): mở ảnh mới mà còn thấy \(bad.label)") }
+            let size = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '×'")).firstMatch; last = size.exists ? size.label : last
+        }
+        press("Lưu"); if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: mở ảnh liền rồi lưu không xong") }
+        let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch; if ok.waitForExistence(timeout: 60) { note(ok.label) }; shot("luu")
+    }
 }
