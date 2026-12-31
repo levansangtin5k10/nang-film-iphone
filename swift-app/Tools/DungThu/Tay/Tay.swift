@@ -605,4 +605,12 @@ final class Tay: XCTestCase {
         press("Lưu"); if !app.buttons["Chia sẻ"].waitForExistence(timeout: 240) { note("LOI: sau nhiều bước không lưu được") }
         let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch; if ok.waitForExistence(timeout: 60) { note(ok.label) }; shot("luu")
     }
+
+    /// Ảnh lạ: rất nhỏ (40×30) và dải rất dài (1920×240). Mở, Tự động, film, xóa phông, lưu: không văng, không kẹt, ảnh lưu ra đúng tỉ lệ.
+    func test32AnhLa() {
+        run("33tihon", photo: "/tmp/anh/tihon.jpg", auto: 1, look: "Chân Dung", lens: "Tròn mềm", open: -90, focus: nil)
+        alive("ảnh 40×30")
+        run("33dai", photo: "/tmp/anh/dai.jpg", auto: 1, look: "Chân Dung", lens: "Tròn mềm", open: -90, focus: CGVector(dx: 0.5, dy: 0.45))
+        alive("ảnh dải dài")
+    }
 }
