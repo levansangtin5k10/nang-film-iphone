@@ -497,14 +497,14 @@ final class Tay: XCTestCase {
             press("Mở ảnh"); sleep(4)
             let loading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đang tải' OR label BEGINSWITH 'Loading'")).firstMatch
             let from = Date(); while loading.exists && Date().timeIntervalSince(from) < 240 { sleep(2) }
-            let imgs = app.scrollViews.images.count > 0 ? app.scrollViews.images : app.images.matching(NSPredicate(format: "label CONTAINS 'hoto' OR label CONTAINS 'nh,'"))
-            _ = imgs.firstMatch.waitForExistence(timeout: 20); let n = imgs.count
-            if n == 0 { note("LOI: bảng chọn không có ảnh"); return false }
-            // bảng chọn đóng thì nút Mở ảnh của app chạm được trở lại (dải ô màu của app cũng là ảnh trong khung cuộn, không dùng để đoán được)
-            // bảng chọn của máy giả lập đôi khi bỏ qua cú chạm đầu khi còn đang trượt lên: chạm lại tối đa 3 lần
+            // ô ảnh của bảng chọn rộng 90 tới 200 điểm; ô 64 điểm là dải máy ảnh của app, ảnh đang chỉnh thì rộng cả màn
+            func cells() -> [XCUIElement] { app.images.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 90 && $0.frame.width < 200 && $0.frame.minY > 150 } }
+            var c: [XCUIElement] = []; let t0 = Date(); while Date().timeIntervalSince(t0) < 30 { c = cells(); if !c.isEmpty { break }; sleep(1) }
+            if c.isEmpty { note("LOI: bảng chọn không có ảnh"); return false }
             let open = app.buttons["Mở ảnh"].firstMatch
             for _ in 0..<3 {
-                imgs.element(boundBy: i % n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                let now = cells(); if now.isEmpty { break }
+                now[i % now.count].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 let end = Date().addingTimeInterval(10); while Date() < end && !(open.exists && open.isHittable) { usleep(500_000) }
                 if open.exists && open.isHittable { return true }
             }
