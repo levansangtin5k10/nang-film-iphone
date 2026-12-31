@@ -579,7 +579,7 @@ final class Tay: XCTestCase {
         run("31se", photo: "/tmp/anh/danglong1.jpg", auto: 1, look: "Chân Dung", lens: "Tròn mềm", open: -90, focus: CGVector(dx: 0.55, dy: 0.32))
         bai = "31se_muc"; step = 0; note("màn \(Int(app.frame.width))×\(Int(app.frame.height))")
         func reach(_ s: String) { let b = app.buttons[s].firstMatch; if !b.exists { note("LOI: máy nhỏ: không thấy \(s)") } else if !b.isHittable || b.frame.maxX > app.frame.width + 1 || b.frame.minX < -1 || b.frame.maxY > app.frame.height + 1 { note("LOI: máy nhỏ: \(s) ra ngoài màn \(b.frame)") } }
-        for s in ["Mở ảnh", "Tự động", "Chia sẻ"] { reach(s) }
+        for s in ["Mở ảnh", "Tự động", "Lưu"] { reach(s) }      // run() kết thúc bằng Hoàn tác nên nút đã về Lưu
         for t in ["Máy ảnh", "Film", "Chỉnh màu", "Da", "Xóa phông", "Cắt, khung"] { reach(t); press(t); sleep(2); shot(t.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: "")) }
         let cam = app.buttons["Chụp ảnh"].firstMatch; if cam.exists { cam.tap(); sleep(4); shot("mayanh"); reach("Đóng") }
         alive("máy nhỏ")
