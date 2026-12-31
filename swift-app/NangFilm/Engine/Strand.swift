@@ -91,7 +91,7 @@ enum Strand {
                 for b in max(0, v - 1)...min(h - 1, v + 1) { for a in max(0, u - 1)...min(w - 1, u + 1) { let j = b * w + a; if on[j] && lab[j] < 0 { lab[j] = 0; Q.append(j) } } }
             }
             let L = Float(max(x1 - x0 + 1, y1 - y0 + 1)), a = Float(Q.count), edge = x0 == 0 || y0 == 0 || x1 == w - 1 || y1 == h - 1
-            if a >= 6 && L <= Float(mn) * 0.2 && a <= L * 4 && far < Float(reach) * 0.85 && far >= 0.5 * L && !edge {
+            if a >= 6 && L >= 8 && L <= Float(mn) * 0.2 && a <= L * 4 && far < Float(reach) * 0.85 && far >= 0.5 * L && !edge {
                 for i in Q { add[i] = S[i] }; any = true
             }
         }
