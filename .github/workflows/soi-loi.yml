@@ -40,13 +40,14 @@ jobs:
           - { ten: p, phan: 'test29ChuTo' }
           - { ten: q, phan: 'test30MaySE' }
           - { ten: r, phan: 'test31NhieuBuoc' }
+          - { ten: s, phan: 'test32AnhLa' }
     steps:
       - name: Có chạy nhóm này không
         id: chon
         working-directory: .
         env: { MSG: '${{ github.event.head_commit.message }}' }
         run: |
-          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
+          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
       - if: steps.chon.outputs.chay == '1'
         uses: actions/checkout@v4
       - if: steps.chon.outputs.chay == '1'
@@ -65,6 +66,8 @@ jobs:
           # trang RAW vẫn không tới được: dùng ảnh NEF của NASA (của chung) trong bộ thử rawpy
           ls /tmp/anh/raw0.* > /dev/null 2>&1 || curl -sfL -m 120 -o /tmp/anh/raw0.nef https://raw.githubusercontent.com/letmaik/rawpy/main/test/iss030e122639.NEF || true; ls -l /tmp/anh/raw0.* || true
           # ảnh 48 triệu điểm như iPhone chụp cỡ lớn nhất, phóng từ ảnh chân dung 3:4
+          # ảnh lạ: rất nhỏ (40×30) và rất dài (dải ngang 1920×240)
+          [ -f /tmp/anh/danglong1.jpg ] && { sips -z 40 30 /tmp/anh/danglong1.jpg --out /tmp/anh/tihon.jpg > /dev/null; sips --cropToHeightWidth 240 1920 /tmp/anh/danglong1.jpg --out /tmp/anh/dai.jpg > /dev/null; sips -g pixelWidth -g pixelHeight /tmp/anh/tihon.jpg /tmp/anh/dai.jpg; } || true
           [ -f /tmp/anh/danglong1.jpg ] && sips -z 8064 6048 /tmp/anh/danglong1.jpg --out /tmp/anh/to48.jpg > /dev/null && sips -g pixelWidth -g pixelHeight /tmp/anh/to48.jpg || true
       - name: Dùng thử app
         if: steps.chon.outputs.chay == '1'
