@@ -16,7 +16,8 @@ for f in sorted(os.listdir(a)):
         J.append({'in': p, 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'scene': True, 'side': 1024, 'p': goc})
         J.append({'in': p, 'out': f'{o}/{n}_dc0.png', 'scene': True, 'film': 0, 'side': 1024, 'p': {'date': False, 'frame': 0}})
         c = MU[k % len(MU)]; k += 1      # đoán mù cho máy ảnh: mỗi ảnh một máy, xoay vòng
-        J.append({'in': p, 'out': f'{o}/{n}_M{c}.png', 'cam': c, 'auto': True, 'side': 1024, 'p': {'date': False, 'frame': 0}}); continue
+        J.append({'in': p, 'out': f'{o}/{n}_M{c}.png', 'cam': c, 'auto': True, 'side': 1024, 'p': {'date': False, 'frame': 0}})
+        J.append({'in': p, 'out': f'{o}/{n}_T{(k - 1) % 3}.png', 'scene': True, 'beauty': (k - 1) % 3, 'side': 1024, 'p': {'date': False, 'frame': 0}}); continue     # đoán mù cho nút Tự động: lần bấm 1 đến 3 xoay vòng
     J.append({'in': p, 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'scene': True, 'side': 900, 'p': goc, 'nhin': f'{o}/{n}_nguoi.png'})
     for i in range(2): J.append({'in': p, 'out': f'{o}/{n}_dc{i}.png', 'scene': True, 'film': i, 'side': 900})      # nút Đậm chất film
     for i in range(5): J.append({'in': p, 'out': f'{o}/{n}_td{i}.png', 'scene': True, 'beauty': i, 'side': 900, 'p': {'date': False}})
