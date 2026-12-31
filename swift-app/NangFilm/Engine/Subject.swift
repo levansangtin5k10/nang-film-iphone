@@ -492,7 +492,8 @@ final class Subject: @unchecked Sendable {
         // giải viền và gỡ độ gần của phông không phụ thuộc nhau, làm cùng lúc cho nhanh
         var r = Matting.Result(coef: [], alpha: []), rear: [UInt8] = [], far: Float = 1
         DispatchQueue.concurrentPerform(iterations: 2) { k in
-            if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h, faces: scene.faces.map(\.box), strands: scene.hasPerson || scene.has("animal", "mammal", "bird", "cat", "dog") > 0.3) }
+            // sợi mảnh chỉ cho thú không có người: ảnh có người ở bộ quen (lượt 364) bị nét nhầm dây lưới, cành rào, vệt tường, sỏi dưới chân
+            if k == 0 { r = Matting.refine(g.px, mask(g.w, g.h), g.w, g.h, faces: scene.faces.map(\.box), strands: !scene.hasPerson && scene.has("animal", "mammal", "bird", "cat", "dog") > 0.3) }
             else if !depthPx.isEmpty { let q = mask(dw, dh), d = Near.behind(depthPx, q, dw, dh); far = reach(d, q, depth); rear = loose(d, q, depth, far, foot, lean).map { UInt8($0 * 255) } }
         }
         guard let t = GPU.shared.rgba16(r.coef, g.w, g.h), let v = GPU.shared.r8(r.alpha, g.w, g.h) else { return nil }
