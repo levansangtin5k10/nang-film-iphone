@@ -31,7 +31,7 @@ struct Scene {
     /// Không hỏi nhãn "art": người xăm hình cũng được gắn art 0,65 (dandan0, lượt 325). Ảnh có người thật rõ thì không phải tranh.
     /// Trời âm u: nhãn mây cao mà không có trời xanh, nắng. Lá sáng lúc ấy là ánh trời tản đều, không phải nắng xuyên kẽ lá (xedap0 cloudy .89, treem0 .56; bộ lá nắng không có nhãn mây trong 8 nhãn đầu)
     var overcast: Float { has("blue_sky", "sunny", "sunset_sunrise") > 0.3 ? 0 : min(1, max(0, (has("cloudy", "overcast", "fog", "haze") - 0.4) / 0.4)) }
-    // tranh cổ động, tranh tường chụp thẳng: mặt vẽ cũng ra khuôn mặt, nhãn tranh chỉ .31 (aodai1 bị cắt cô gái vẽ ra nét, phần còn lại mờ). Ảnh người thật có people > .3 (ảnh cũ hangrao0 .34 vẫn mờ)
+    // tranh cổ động, tranh tường chụp thẳng: mặt vẽ cũng ra khuôn mặt, nhãn tranh chỉ .31 (aodai1 bị cắt cô gái vẽ ra nét, phần còn lại mờ). Ảnh người thật có people > .3 (ảnh cũ hangrao0 .34 vẫn giữ mờ)
     var flat: Bool { (has("illustrations", "document", "printed_page", "drawing", "painting", "sketch") > 0.5 && has("people", "adult", "child", "baby") < 0.5 && faces.isEmpty) || (has("illustrations", "painting", "drawing") > 0.28 && has("people", "adult", "child", "baby") < 0.3) }
 
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
