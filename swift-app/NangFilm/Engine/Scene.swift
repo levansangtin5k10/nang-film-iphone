@@ -518,6 +518,13 @@ enum Auto {
         p.date = !mono && src.dated; p.ds = 0; p.day = -1       // ngày chụp thật của ảnh, in cam ở góc; ảnh không ghi ngày thì thôi, in ngày hôm nay là lộ
         if face && m != .golden && m != .night { scan(&p, src, rd, roll) }
         if p.frame == 0 { p.frame = 5 }
+        // Lần bấm thứ hai, thứ tư...: mức "đậm", film cũ rõ chất (31/12, Sang xem ảnh gia đình: "chưa thấy tấm nào giống film").
+        // Lần bấm đầu giữ nguyên như đã qua đoán mù. Ấm, phai nhẹ, hạt to, mềm, đen sâu, góc tối, quầng đèn, vệt sáng, bụi. Ngày in vẫn chỉ khi ảnh có ngày chụp.
+        if turn % 2 == 1 && !mono {
+            p.grain = max(p.grain * 1.6, 0.32); p.gz = max(p.gz, 0.45); p.mem = max(p.mem, 0.35)
+            p.vig = max(p.vig, 0.42); p.hal = max(p.hal, 0.3); p.bk = min(p.bk, -0.1); p.con += 0.06
+            p.warm += 0.12; p.sat -= 0.08; p.lks = max(p.lks, m == .night ? 0.2 : 0.4); p.dust = max(p.dust, 0.22)
+        }
     }
 
     /// Đen và trắng của từng cuộn, từng máy quét: có cuộn đen sâu, có cuộn bạc, vùng tối ngả đỏ, lục hay tím nhẹ, trắng không phải lúc nào cũng tới đỉnh.
