@@ -519,7 +519,7 @@ fragment float4 backFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], t
         float spot = smoothstep(.04, .15, top - ring) * smoothstep(.65, .92, top);      // chỉ chỗ thật chói: trời âm u lá sáng vừa không thành rừng đốm (xedap0 đốm giảm 70%, ảnh nắng giảm 25%; lượt 339: bộ lá nắng gần như y nguyên, số đốm 66 xuống 63)
         // đỉnh thật: sáng hơn mọi điểm quanh nó. Mảng cháy trắng thì mọi điểm bằng nhau, chỉ lấy phần lõi, mép mảng nhường sáng cho lõi
         float peak = max(smoothstep(0., .02, top - nb), smoothstep(-.02, 0., top - nb) * smoothstep(.85, .98, low / max(top, 1e-3)));
-        lift = mix(1., mix(.3, 8., peak), spot * big * (1. - u.dull));
+        lift = mix(1., mix(.3, 6., peak), spot * big * (1. - u.dull));
     }
     float3 l = pow(o, float3(2.2)) * (1. + u.boh * 16. * hi * hi * (1. - smoothstep(.3, .72, around))) * lift;
     l *= mix(float3(1.), float3(1.08, 1., .74), saturate((lift - 1.) / 2.));      // kẽ lá dồn sáng ngả kem như film (chuẩn xanh/đỏ .93; .985 khi chưa có, .975 với 1.03/.89 lượt 378)
