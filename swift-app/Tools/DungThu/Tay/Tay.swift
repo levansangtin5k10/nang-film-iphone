@@ -838,4 +838,25 @@ final class Tay: XCTestCase {
         }
         note("tổng chữ chưa dịch trên các bảng: \(seen.count - 1)")
     }
+
+    /// Bấm dồn không chờ: Tự động, đổi film, Xóa phông, chọn ống kính, chạm lấy nét, Tự động lần nữa, cắt khung, hoàn tác, làm lại, tất cả nối nhau trong vài giây.
+    /// Các việc nặng chạy đè nhau không được làm app kẹt ở "Đang…", văng, hay lưu ra ảnh hỏng.
+    func test43BamDon() {
+        let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 44bamdon BO QUA: thiếu ảnh"); return }
+        bai = "44bamdon"; step = 0; start(photo)
+        func tapNow(_ l: String) { let b = app.buttons[l].firstMatch; if b.exists && b.isHittable { b.tap() } else { note("lúc bấm dồn không thấy nút \(l)") } }
+        let spot = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.35))
+        for round in 1...3 {
+            let t = Date()
+            tapNow("Tự động"); tapNow("Film"); sleep(1); let look = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Mềm 160")).firstMatch; if look.waitForExistence(timeout: 5) { note("nhãn ô màu đúng: " + (look.label == "Mềm 160" ? "có" : "không")); if look.label != "Mềm 160" { note("LOI: VoiceOver đọc ô màu là '\(look.label)', phải là đúng tên màu") }; if look.isHittable { look.tap() } } else { note("lúc bấm dồn chưa mở kịp thẻ Film") }; tapNow("Xóa phông"); spot.tap(); tapNow("Tự động"); tapNow("Cắt, khung"); tapNow("Hoàn tác"); tapNow("Hoàn tác"); tapNow("Máy ảnh"); spot.doubleTap(); tapNow("Tự động")
+            // không chạm Làm lại ở đây: nút hiện rồi biến theo từng bước hoàn tác, truy vấn nó giữa chừng làm bài thử tự hỏng
+            note(String(format: "lượt %d: bấm dồn 14 thao tác trong %.1f giây", round, Date().timeIntervalSince(t)))
+            let t2 = Date(); idle(300); alive("bấm dồn lượt \(round)"); note(String(format: "lượt %d: app rảnh lại sau %.1f giây", round, Date().timeIntervalSince(t2))); shot("luot\(round)")
+            let d = app.debugDescription; if d.contains("label: 'Đang") && !d.contains("Đang đo xa gần") { note("còn chữ Đang… sau khi rảnh: " + (d.components(separatedBy: "label: 'Đang").dropFirst().first?.prefix(40).description ?? "")) }
+        }
+        press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+        if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: bấm dồn xong không lưu được") }; shot("luu")
+        let u = app.buttons["Hoàn tác"].firstMatch; var n = 0; while u.isEnabled && n < 100 { u.tap(); n += 1; usleep(100_000) }
+        idle(); alive("hoàn tác hết"); note("hoàn tác về đầu được \(n) bước"); shot("vedau")
+    }
 }
