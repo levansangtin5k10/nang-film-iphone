@@ -441,6 +441,17 @@ final class Subject: @unchecked Sendable {
         if depthPx.isEmpty { return 0 }
         return depthPx[min(dh - 1, max(0, Int(p.y * CGFloat(dh)))) * dw + min(dw - 1, max(0, Int(p.x * CGFloat(dw))))]
     }
+    /// Độ gần để lấy nét tại chỗ người dùng chạm. Máy đo xa gần nhỏ và mịn, chạm trúng vật mảnh ở gần (lưng ghế, cột, cành) thì một điểm ảnh độ gần
+    /// thường đã lẫn với phông sau, nét rơi vào khoảng giữa nên cả vật lẫn phông đều mờ (ảnh quán của Sang, bản 405: "ko thấy điểm nét").
+    /// Như ô lấy nét của máy ảnh: xét một ô nhỏ quanh chỗ chạm và lấy phần gần nhất trong ô (phân vị 90%, để một điểm lạc không kéo nét).
+    func focusDepth(at p: CGPoint) -> Float {
+        if depthPx.isEmpty { return 0 }
+        let r = max(1, Int((Float(min(dw, dh)) * 0.03).rounded())), cx = Int(p.x * CGFloat(dw)), cy = Int(p.y * CGFloat(dh))
+        var v: [Float] = []
+        for y in max(0, cy - r)...min(dh - 1, max(0, cy + r)) { for x in max(0, cx - r)...min(dw - 1, max(0, cx + r)) where (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r { v.append(depthPx[y * dw + x]) } }
+        if v.isEmpty { return depth(at: p) }
+        v.sort(); return v[min(v.count - 1, v.count * 9 / 10)]
+    }
 
     /// Viền của kiểu chọn này đã tính xong chưa. Trả lời ngay, không chờ.
     func ready(_ pick: [Int]) -> Bool { done(pick.isEmpty ? auto : pick).0 }
