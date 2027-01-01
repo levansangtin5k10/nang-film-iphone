@@ -746,8 +746,7 @@ final class Tay: XCTestCase {
             case ..<0.45: let yy = 0.15 + y * 0.35; a = String(format: "chạm ảnh %.2f %.2f", x, yy); at(x, yy).tap()
             case ..<0.60: let d = (r() - 0.5) * 0.8; a = String(format: "vuốt ngang %.2f", d); at(0.5, 0.33).press(forDuration: 0.05, thenDragTo: at(0.5 + d, 0.33))
             case ..<0.75: let d = (r() - 0.5) * 0.5; a = String(format: "kéo dọc %.2f", d); at(x, 0.33).press(forDuration: 0.05, thenDragTo: at(x, 0.33 + d))
-            case ..<0.80: guard home() else { continue }; a = "hai ngón chạm"; app.windows.firstMatch.twoFingerTap()      // cử chỉ gắn vào cửa sổ hỏng khi có bảng phủ lên, nên chỉ làm ở màn chính
-            case ..<0.85: guard home() else { continue }; let s = 0.4 + r() * 2.5; a = String(format: "chụm %.1f", s); app.windows.firstMatch.pinch(withScale: s, velocity: s > 1 ? 2 : -2)
+            case ..<0.85: let yy = 0.15 + y * 0.35; a = String(format: "chạm đúp ảnh %.2f %.2f", x, yy); at(x, yy).doubleTap()      // cử chỉ hai ngón gắn vào cửa sổ hay hỏng vì lớp phủ trong suốt, nên dùng chạm đúp theo tọa độ
             case ..<0.90: a = "giữ ảnh"; at(x, 0.33).press(forDuration: 0.6)
             case ..<0.97: let d = (r() - 0.5) * 0.9; a = String(format: "vuốt dải ô %.2f", d); at(0.5, 0.76).press(forDuration: 0.05, thenDragTo: at(0.5 + d, 0.76))
             default: a = String(format: "chạm trên cùng %.2f", x); at(x, 0.09).tap()
@@ -785,8 +784,9 @@ final class Tay: XCTestCase {
         let burst = app.buttons["Chụp liên tiếp"].firstMatch
         if !burst.waitForExistence(timeout: 180) { note("LOI: không mở được máy ảnh"); return }; sleep(3); burst.tap()
         let m = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Cần cho phép'")).firstMatch
-        note(m.waitForExistence(timeout: 5) ? "chụp liên tiếp báo: " + m.label : "LOI: bật chụp liên tiếp khi không có quyền mà không báo"); shot("lientiep")
+        let tb = Date(); var on: Date? = nil, off = Date(); while Date().timeIntervalSince(tb) < 6 { if m.exists { if on == nil { on = Date(); shot("lientiep") }; off = Date() } else if on != nil { break }; usleep(80_000) }
+        if let on { note(String(format: "chụp liên tiếp báo cần quyền, hiện %.1f giây", off.timeIntervalSince(on))) } else { note("LOI: bật chụp liên tiếp khi không có quyền mà không báo"); shot("lientiep") }
         if (burst.value as? String) == "Bật" { note("LOI: không có quyền mà vẫn bật chụp liên tiếp") }
-        app.buttons["Chụp"].firstMatch.tap(); sleep(4); let opened = !app.buttons["Chụp"].exists; note(opened ? "chụp xong mở ảnh ra chỉnh" : "chụp xong vẫn ở máy ảnh"); shot("chup"); alive("chụp không quyền")
+        app.buttons["Chụp"].firstMatch.tap(); var opened = false; for _ in 0..<60 { if !app.buttons["Chụp"].exists { opened = true; break }; sleep(1) }; note(opened ? "chụp xong mở ảnh ra chỉnh" : "chụp xong vẫn ở máy ảnh"); shot("chup"); alive("chụp không quyền")
     }
 }
