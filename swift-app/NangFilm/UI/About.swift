@@ -22,7 +22,7 @@ struct AboutSheet: View {
     @Environment(Editor.self) private var m
     @Environment(\.dismiss) private var dismiss
     let guide: () -> Void
-    @State private var pro = false
+    @State private var pro = false, copied = false
     @AppStorage("motkhung") private var plain = true      // như trong menu Máy phim, xem Shooter.plain
     private var version: String {
         let i = Bundle.main.infoDictionary ?? [:]; return "\(i["CFBundleShortVersionString"] as? String ?? "") (\(i["CFBundleVersion"] as? String ?? ""))"
@@ -30,6 +30,12 @@ struct AboutSheet: View {
     var body: some View {
         NavigationStack {
             List { Group {
+                // đầu trang cho dễ tìm: bấm vào là chép số bản, gửi kèm khi báo lỗi
+                Section {
+                    Button { UIPasteboard.general.string = "\(Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String ?? "") \(version)"; Haptic.tap(); copied = true; DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { copied = false } } label: {
+                        LabeledContent("Phiên bản") { Text(copied ? tr("Đã chép") : version).monospacedDigit().foregroundStyle(copied ? Theme.sun : Theme.ink.opacity(0.7)) }.foregroundStyle(Theme.ink)
+                    }.accessibilityHint("Chạm để chép số bản")
+                }
                 Section {
                     Picker("Định dạng khi lưu", selection: Bindable(m).format) { ForEach(Photo.Format.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                     Button { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } label: { row("Ngôn ngữ và quyền truy cập", "arrow.up.forward") }
@@ -53,7 +59,6 @@ struct AboutSheet: View {
                     Text("Đo xa gần dùng mô hình Depth Anything V2 Small (Lihe Yang và cộng sự, 2024), bản Core ML của Apple, giấy phép Apache 2.0.").font(.footnote)
                     Link("Apache License 2.0", destination: URL(string: "https://www.apache.org/licenses/LICENSE-2.0")!).font(.footnote)
                 }
-                Section { LabeledContent("Phiên bản", value: version) }
             }.listRowBackground(Theme.up.opacity(0.4)) }
             .scrollContentBackground(.hidden).background(Theme.bg)
             .navigationTitle("Cài đặt").navigationBarTitleDisplayMode(.inline)
