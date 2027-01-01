@@ -716,7 +716,7 @@ final class Tay: XCTestCase {
         if let s = seen { note(String(format: "báo hết cuộn hiện %.1f giây", last.timeIntervalSince(s))) } else { note("LOI: tấm cuối không báo hết cuộn") }
         sleep(2); note("sau khi hết cuộn còn \(left()) tấm"); if left() != 36 { note("LOI: cuộn mới không phải 36 tấm") }
         shutter.tap(); sleep(3); let k = left(); note("chụp một tấm cuộn mới còn \(k)")
-        app.terminate(); app.launch(); if !lever.waitForExistence(timeout: 180) { note("LOI: mở lại không thấy Máy phim"); return }; sleep(3)
+        app.terminate(); app.launchEnvironment["NF_GIU"] = "1"; app.launch(); if !lever.waitForExistence(timeout: 180) { note("LOI: mở lại không thấy Máy phim"); return }; sleep(3)
         if left() != k { note("LOI: mở lại thì số tấm thành \(left()), trước đó \(k)") } else { note("mở lại vẫn còn \(k) tấm") }; shot("molai"); alive("hết cuộn")
     }
 }
