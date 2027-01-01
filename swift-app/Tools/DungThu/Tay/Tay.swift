@@ -848,8 +848,8 @@ final class Tay: XCTestCase {
         let spot = app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.35))
         for round in 1...3 {
             let t = Date()
-            tapNow("Tự động"); tapNow("Film"); press("Điện Ảnh 50"); tapNow("Xóa phông"); spot.tap(); tapNow("Tự động"); tapNow("Cắt, khung"); tapNow("Hoàn tác"); tapNow("Hoàn tác"); tapNow("Máy ảnh"); spot.doubleTap(); tapNow("Tự động")
-            let redo = app.buttons["Làm lại"].firstMatch; if redo.exists && redo.isEnabled { redo.tap() }
+            tapNow("Tự động"); tapNow("Film"); press("Mềm 160"); tapNow("Xóa phông"); spot.tap(); tapNow("Tự động"); tapNow("Cắt, khung"); tapNow("Hoàn tác"); tapNow("Hoàn tác"); tapNow("Máy ảnh"); spot.doubleTap(); tapNow("Tự động")
+            let redo = app.buttons["Làm lại"].firstMatch; if redo.exists && redo.isEnabled { let f = redo.frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap() }      // nút Làm lại có thể biến mất giữa lúc tìm và lúc chạm
             note(String(format: "lượt %d: bấm dồn 14 thao tác trong %.1f giây", round, Date().timeIntervalSince(t)))
             let t2 = Date(); idle(300); alive("bấm dồn lượt \(round)"); note(String(format: "lượt %d: app rảnh lại sau %.1f giây", round, Date().timeIntervalSince(t2))); shot("luot\(round)")
             let d = app.debugDescription; if d.contains("label: 'Đang") && !d.contains("Đang đo xa gần") { note("còn chữ Đang… sau khi rảnh: " + (d.components(separatedBy: "label: 'Đang").dropFirst().first?.prefix(40).description ?? "")) }
