@@ -633,4 +633,22 @@ final class Tay: XCTestCase {
         if !(sq.exists && sq.isSelected) { note("LOI: mở lại mất khung cắt 1:1") }; shot("cat")
         alive("mở lại bài")
     }
+
+    /// Ngày in trên ảnh: chạm vào số ngày trên ảnh mở bảng đổi ngày, chọn Ngày chụp, chọn một ngày trên lịch, Xong, lưu. Bảng phải mở được, đóng được, ảnh lưu được.
+    func test34NgayIn() {
+        bai = "35ngay"; step = 0; start("/tmp/anh/danglong1.jpg")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.695)).tap(); sleep(2)
+        let done = app.buttons["Xong"].firstMatch
+        if !done.waitForExistence(timeout: 5) {      // chạm trúng chữ ngày thì mở bảng; nếu trượt thì đi đường nút Đổi ngày
+            note("chạm vào ngày trên ảnh không mở bảng, thử nút Đổi ngày"); press("Cắt, khung"); sleep(1); press("Khung"); sleep(1); press("Đổi ngày"); sleep(2)
+        }
+        if !done.waitForExistence(timeout: 5) { note("LOI: không mở được bảng đổi ngày"); shot("khongmo"); return }
+        shot("bang"); press("Ngày chụp"); sleep(1); shot("ngaychup")
+        let day = app.buttons.matching(NSPredicate(format: "label CONTAINS '15'")).firstMatch
+        if day.exists { day.tap(); sleep(1); note("chọn ngày: " + day.label) } else { note("lịch không có ngày 15 để chạm") }
+        shot("chonngay"); done.tap(); sleep(2)
+        if done.exists { note("LOI: bấm Xong mà bảng đổi ngày không đóng") }
+        press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+        if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: đổi ngày rồi không lưu được") }; shot("luu"); alive("đổi ngày in")
+    }
 }
