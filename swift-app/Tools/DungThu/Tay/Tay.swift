@@ -906,4 +906,23 @@ final class Tay: XCTestCase {
         if ok.exists { note(ok.label) } else { note("LOI: không thấy báo Saved") }; shot("luu"); alive("video tiếng Anh")
         note("tổng chữ chưa dịch: \(seen.count - 1)")
     }
+
+    /// Ảnh định dạng lạ: HEIC, PNG, ảnh xám, TIFF, ảnh dọc lưu bằng cờ xoay EXIF. Phải mở đúng chiều, Tự động, lưu được, không văng.
+    func test46DinhDang() {
+        bai = "47dinhdang"; step = 0
+        for (k, f) in [("heic", "/tmp/anh/dd_heic.heic"), ("png", "/tmp/anh/dd_png.png"), ("xam", "/tmp/anh/dd_xam.jpg"), ("tiff", "/tmp/anh/dd_tiff.tiff"), ("xoay", "/tmp/anh/dd_xoay.jpg")] {
+            if !FileManager.default.fileExists(atPath: f) { note("BO QUA \(k): thiếu \(f)"); continue }
+            start(f); alive("mở " + k); shot(k + "_mo")
+            let img = app.otherElements.matching(NSPredicate(format: "label == 'Ảnh' OR identifier == 'anh'")).firstMatch
+            press("Tự động"); usleep(400_000); idle(); shot(k + "_tudong")
+            press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            if ok.waitForExistence(timeout: 240) {
+                note(k + ": " + ok.label)
+                // ảnh gốc danglong1 là ảnh dọc (cao hơn rộng): ảnh xoay bằng cờ EXIF cũng phải lưu ra dọc
+                let n = ok.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }
+                if k == "xoay", n.count >= 2, n[0] > n[1] { note("LOI: ảnh dọc gắn cờ xoay EXIF lưu ra nằm ngang \(n[0])×\(n[1])") }
+            } else { note("LOI: \(k) không lưu được") }
+            shot(k + "_luu"); _ = img
+        }
+    }
 }
