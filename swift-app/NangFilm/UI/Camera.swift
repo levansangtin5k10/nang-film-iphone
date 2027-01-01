@@ -541,7 +541,7 @@ struct CameraScreen: View {
             Button { bias = 0; shooter.swap() } label: { Label("Đổi máy trước, sau", systemImage: "arrow.triangle.2.circlepath.camera") }
             Button { waiting?.cancel(); shooter.stop(); library() } label: { Label("Mở thư viện ảnh", systemImage: "photo.on.rectangle") }
             Menu { pairItems } label: { Label("Hai ảnh trên một tấm", systemImage: "square.on.square") }
-            Toggle(isOn: $stay) { Label("Chụp xong ở lại máy", systemImage: "square.stack") }
+            Toggle(isOn: Binding(get: { stay }, set: { stay = $0; note = tr($0 ? "Chụp xong tự lưu vào Ảnh" : "Chụp xong mở ảnh để chỉnh"); fade() })) { Label("Chụp xong tự lưu vào Ảnh", systemImage: "square.stack") }
             Toggle(isOn: Binding(get: { plain }, set: { plain = $0; shooter.setPlain() })) { Label("Sáng tối tự nhiên", systemImage: "camera.filters") }
             if canDepth { Toggle(isOn: Binding(get: { portrait && long == 0 }, set: { portrait = $0; if $0 && long > 0 { setDial(0) }; shooter.setPortrait($0) })) { Label("Chân dung", systemImage: "person.and.background.dotted") } }
             Toggle(isOn: Binding(get: { sound }, set: { sound = $0; Clack.on = $0 })) { Label("Tiếng máy", systemImage: "speaker.wave.2") }
