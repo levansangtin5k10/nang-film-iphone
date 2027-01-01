@@ -19,9 +19,8 @@ jobs:
       max-parallel: 3        # chừa chỗ cho các luồng khác
       matrix:
         v:
-          - { ten: caidat, phan: caidat }
-          - { ten: mayphim, phan: mayphim }
-          - { ten: tay9, phan: test9MayPhim }
+          - { ten: nhay, phan: nhay }
+          - { ten: tay7, phan: test7DiHet }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
