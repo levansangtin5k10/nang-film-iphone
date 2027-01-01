@@ -141,11 +141,14 @@ struct LookCell: View {
             ZStack { RoundedRectangle(cornerRadius: 13).fill(Theme.up.opacity(0.6)); if let image { Image(uiImage: image).resizable().scaledToFill() } else if let wait { Image(uiImage: wait).resizable().scaledToFill().opacity(0.45) } }
                 .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 13))
                 .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(on ? Theme.sun : .clear, lineWidth: 2.5) }
-                .overlay(alignment: .topTrailing) { if hint { Circle().fill(Theme.sun).frame(width: 9, height: 9).padding(5).accessibilityLabel("Hợp ảnh này") } }
-                .overlay(alignment: .topLeading) { if pinned { Image(systemName: "pin.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.ink).padding(4).background(.black.opacity(0.45), in: Circle()).padding(3).accessibilityLabel("Đã ghim") } }
+                .overlay(alignment: .topTrailing) { if hint { Circle().fill(Theme.sun).frame(width: 9, height: 9).padding(5) } }
+                .overlay(alignment: .topLeading) { if pinned { Image(systemName: "pin.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.ink).padding(4).background(.black.opacity(0.45), in: Circle()).padding(3) } }
                 .overlay(alignment: .bottomTrailing) { if ProTag.shows(pro) { ProTag().padding(5) } }
             Text(name).font(.system(size: 11.5, weight: on ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.7).allowsTightening(true).foregroundStyle(on ? Theme.sun : Theme.ink.opacity(0.85))
-        }.frame(width: 72).accessibilityElement(children: .combine).accessibilityValue(ProTag.shows(pro) ? "Pro" : "").accessibilityAddTraits(on ? .isSelected : [])
+        }.frame(width: 72)
+        // VoiceOver đọc tên màu trước, chấm gợi ý, ghim, Pro nói sau ở phần giá trị
+        .accessibilityElement(children: .ignore).accessibilityLabel(name)
+        .accessibilityValue([hint ? tr("Hợp ảnh này") : nil, pinned ? tr("Đã ghim") : nil, ProTag.shows(pro) ? "Pro" : nil].compactMap { $0 }.joined(separator: ", ")).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
