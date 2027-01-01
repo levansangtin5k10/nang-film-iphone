@@ -22,7 +22,8 @@ struct AboutSheet: View {
     @Environment(Editor.self) private var m
     @Environment(\.dismiss) private var dismiss
     let guide: () -> Void
-    @State private var pro = false, copied = false
+    @State private var pro = false
+    @State private var copied = false
     @AppStorage("motkhung") private var plain = true      // như trong menu Máy phim, xem Shooter.plain
     private var version: String {
         let i = Bundle.main.infoDictionary ?? [:]; return "\(i["CFBundleShortVersionString"] as? String ?? "") (\(i["CFBundleVersion"] as? String ?? ""))"

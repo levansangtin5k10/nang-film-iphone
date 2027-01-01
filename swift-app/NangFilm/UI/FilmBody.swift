@@ -219,9 +219,13 @@ struct ReleaseButton: View {
 }
 
 /// Dòng báo dưới ô ngắm: tốc độ, kim đo sáng, số tấm còn lại.
+/// Kim đo sáng và ô nét đổi theo từng khung hình. Để riêng ở đây thì chỉ hai ô nhỏ vẽ lại, menu và nút trên màn không bị dựng lại liên tục nên bấm ăn ngay.
+@Observable final class Meter { var ev = 0.0, sharp = true }
+
 struct Readout: View {
-    let speed: String, needle: Double, left: Int
+    let speed: String, meter: Meter, left: Int
     var body: some View {
+        let needle = meter.ev
         HStack(spacing: 2) {
             Text(speed).frame(maxWidth: .infinity, alignment: .leading)
             Canvas { c, z in
@@ -238,9 +242,10 @@ struct Readout: View {
 
 /// Ô bắt nét ở giữa và các vạch khung ở mép ô ngắm. Hai nửa hình lệch nhau trong ô do khung ngắm tự vẽ theo ống kính thật.
 struct FocusScreen: View {
-    let sharp: Bool
+    let meter: Meter
     static let hole = CGSize(width: 84, height: 56)
     var body: some View {
+        let sharp = meter.sharp
         ZStack {
             Canvas { c, z in
                 let a: CGFloat = 12, L: CGFloat = min(30, z.width * 0.09), r = CGRect(origin: .zero, size: z).insetBy(dx: a, dy: a)

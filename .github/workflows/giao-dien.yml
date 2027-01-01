@@ -20,6 +20,8 @@ jobs:
       matrix:
         v:
           - { ten: caidat, phan: caidat }
+          - { ten: mayphim, phan: mayphim }
+          - { ten: tay9, phan: test9MayPhim }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
