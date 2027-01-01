@@ -679,4 +679,23 @@ final class Tay: XCTestCase {
         save.tap(); let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if ok.waitForExistence(timeout: 12) { ok.tap() }
         if !app.buttons["Chia sẻ"].firstMatch.waitForExistence(timeout: 240) { note("LOI: không lưu được tờ ảnh lạ") }; alive("lưu tờ ảnh lạ"); shot("luu")
     }
+
+    /// Chụp chồng và nửa khung với hai ảnh lệch hẳn nhau (dải 1920×240 và ảnh tí hon 40×30): ghép phải xong, mở ảnh ghép, lưu được.
+    func test37ChongLa() {
+        for f in ["/tmp/anh/dai.jpg", "/tmp/anh/tihon.jpg"] where !FileManager.default.fileExists(atPath: f) { print("TAY 38chongla BO QUA: thiếu", f); return }
+        bai = "38chongla"; step = 0
+        for (k, mode) in ["Chụp chồng", "Nửa khung"].enumerated() {
+            app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_LONG": "0", "NF_PHOTO": "/tmp/anh/dai.jpg", "NF_PHOTO2": "/tmp/anh/tihon.jpg"]; app.launch()
+            let two = app.buttons["Hai ảnh trên một tấm"].firstMatch, shutter = app.buttons["Chụp"].firstMatch
+            if !two.waitForExistence(timeout: 180) { note("LOI: không mở được máy ảnh"); return }; sleep(3)
+            two.tap(); let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", mode)).firstMatch
+            if !b.waitForExistence(timeout: 20) { note("LOI: không thấy mục \(mode)"); continue }; b.tap(); sleep(2)
+            shutter.tap(); sleep(3); shutter.tap()
+            var gone = false; for _ in 0..<120 { if !shutter.exists { gone = true; break }; sleep(1) }
+            if !gone { note("LOI: \(mode) với ảnh lệch cỡ: ghép xong mà không mở ảnh"); shot("ket\(k)"); continue }
+            idle(); alive(mode); shot("ghep\(k)")
+            press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            if ok.waitForExistence(timeout: 240) { note("\(mode): " + ok.label) } else { note("LOI: \(mode) với ảnh lệch cỡ không lưu được") }; shot("luu\(k)")
+        }
+    }
 }
