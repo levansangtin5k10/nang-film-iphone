@@ -65,7 +65,13 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         let top = min(d.maxAvailableVideoZoomFactor, d.activeFormat.videoMaxZoomFactor)
         var L: [CGFloat] = [1]; if wide { L.insert(1 / unit, at: 0) }; if unit * 2 <= top { L.append(2) }
         for h in hop.dropFirst(wide ? 1 : 0) where h / unit > 2.2 { L.append(h / unit) }
-        if (try? d.lockForConfiguration()) != nil { d.videoZoomFactor = unit; d.unlockForConfiguration() }
+        if (try? d.lockForConfiguration()) != nil {
+            d.videoZoomFactor = unit
+            // nét đặt hẳn vào giữa khung, đúng ô bắt nét nhỏ của Máy phim: để mặc định thì iPhone có khi tự chọn vùng khác trong cảnh
+            if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }; if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
+            if d.isExposurePointOfInterestSupported { d.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5) }
+            d.unlockForConfiguration()
+        }
         all = front ? [1] : L; ready = true; return true
     }
     /// Ảnh gốc gần kiểu film (không chắc tắt hết việc iPhone ghép nhiều khung khi chụp): một đường cong sáng chung cho cả khung, không tô sáng từng vùng như HDR của điện thoại.
@@ -219,6 +225,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     /// Trả nét, màu và độ sáng về tự động sau khi phơi.
     private func unlock() {
         guard let d = device, (try? d.lockForConfiguration()) != nil else { return }
+        if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }
         if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }; if d.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { d.whiteBalanceMode = .continuousAutoWhiteBalance }
         if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }; d.unlockForConfiguration()
     }
@@ -383,8 +390,7 @@ struct CameraScreen: View {
     @AppStorage("motkhung") private var plain = true      // ảnh gốc không HDR, xem Shooter.plain
     @AppStorage("phimlientiep") private var stay = true    // chụp xong ở lại máy, ảnh tự lưu
     @State private var turning: Int?                       // nấc đang xoay qua, chưa nhấc tay
-    @State private var ev = 0.0
-    @State private var sharp = true
+    @State private var meter = Meter()           // kim đo sáng, ô nét: chỉ hai ô nhỏ đọc, cả màn không vẽ lại theo từng khung hình
     @State private var curtain = 0
     @State private var swing = 0
     @State private var left = 0
@@ -400,7 +406,7 @@ struct CameraScreen: View {
                 // giữ nguyên một chỗ trong cây giao diện để khung ngắm không bị dựng lại khi đổi kiểu chụp
                 VStack(spacing: 0) {
                     sight.frame(width: film ? h * 0.75 : nil, height: film ? h : nil).clipShape(RoundedRectangle(cornerRadius: film ? 3 : 0))
-                    if film { Readout(speed: turning.map { SpeedDial.marks[$0] } ?? exposed.map { String(format: "%.0fs", ceil(Double(long) * (1 - $0))) } ?? SpeedDial.marks[dial], needle: ev, left: roll).frame(width: h * 0.75) }
+                    if film { Readout(speed: turning.map { SpeedDial.marks[$0] } ?? exposed.map { String(format: "%.0fs", ceil(Double(long) * (1 - $0))) } ?? SpeedDial.marks[dial], meter: meter, left: roll).frame(width: h * 0.75) }
                 }.padding(film ? EdgeInsets(top: 6, leading: 6, bottom: 0, trailing: 6) : EdgeInsets()).background { if film { RoundedRectangle(cornerRadius: 12).fill(.black).overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(LinearGradient(colors: [Color(white: 0.5), Color(white: 0.2)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5) } } }
                     .frame(maxHeight: .infinity)
                 if film { filmDeck } else { foot }
@@ -412,7 +418,7 @@ struct CameraScreen: View {
         .onAppear {
             pick(start); let v = finder; v.press = { press() }
             shooter.onFrame = { s, b in let f = Frame(s: s, b: b); DispatchQueue.main.async { v.show(f.s, f.b) } }
-            shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait && long == 0); shooter.setLong(long > 0); shooter.onLong = { if exposed != nil { exposed = $0 } }; readyFilm(); shooter.onMeter = { ev = $0 }; shooter.onFocus = { sharp = !$0; finder.apart = $0 ? 9 : 0 }; shooter.onZoom = { zoom = $0; note = String(format: "%.1fx", $0); if !pinching { fade() } }
+            shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait && long == 0); shooter.setLong(long > 0); shooter.onLong = { if exposed != nil { exposed = $0 } }; readyFilm(); shooter.onMeter = { e in if abs(e - meter.ev) > 0.04 { meter.ev = e } }; shooter.onFocus = { meter.sharp = !$0; finder.apart = $0 ? 9 : 0 }; shooter.onZoom = { zoom = $0; note = String(format: "%.1fx", $0); if !pinching { fade() } }
             #if DEBUG
             if ProcessInfo.processInfo.environment["NF_TIENG"] != nil { Clack.gauge() }
             if let s = Demo.source { stops = [0.5, 1, 2, 5]; canDepth = true; Task { while !Task.isCancelled { shooter.demo(first == nil ? s : Demo.second ?? s); try? await Task.sleep(for: .milliseconds(250)) } }; return }
@@ -451,7 +457,7 @@ struct CameraScreen: View {
                 if !film && stops.count > 1 && exposed == nil { zoomBar.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10) }
                 if !film || twice { twiceButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(film ? 20 : 10).opacity(exposed == nil ? 1 : 0) }
                 if pair == .half { halves.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(film ? 20 : 10).padding(.top, 54).allowsHitTesting(false) }
-                if film { FocusScreen(sharp: sharp); Curtain(run: curtain) }
+                if film { FocusScreen(meter: meter); Curtain(run: curtain) }
                 if twice && left == 0 && exposed == nil && !busy { steps.frame(maxHeight: .infinity, alignment: .bottom).padding(.horizontal, 16).padding(.bottom, film ? 24 : 84).allowsHitTesting(false).transition(.opacity) }
                 if !film {
                 longButton.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(.leading, 10).padding(.bottom, 10).opacity(exposed == nil ? 1 : 0)
@@ -542,7 +548,7 @@ struct CameraScreen: View {
             Button { bias = 0; shooter.swap() } label: { Label("Đổi máy trước, sau", systemImage: "arrow.triangle.2.circlepath.camera") }
             Button { waiting?.cancel(); shooter.stop(); library() } label: { Label("Mở thư viện ảnh", systemImage: "photo.on.rectangle") }
             Menu { pairItems } label: { Label("Hai ảnh trên một tấm", systemImage: "square.on.square") }
-            Toggle(isOn: $stay) { Label("Chụp xong ở lại máy", systemImage: "square.stack") }
+            Toggle(isOn: Binding(get: { stay }, set: { stay = $0; note = tr($0 ? "Chụp xong tự lưu vào Ảnh" : "Chụp xong mở ảnh để chỉnh"); fade() })) { Label("Chụp xong tự lưu vào Ảnh", systemImage: "square.stack") }
             Toggle(isOn: Binding(get: { plain }, set: { plain = $0; shooter.setPlain() })) { Label("Sáng tối tự nhiên", systemImage: "camera.filters") }
             if canDepth { Toggle(isOn: Binding(get: { portrait && long == 0 }, set: { portrait = $0; if $0 && long > 0 { setDial(0) }; shooter.setPortrait($0) })) { Label("Chân dung", systemImage: "person.and.background.dotted") } }
             Toggle(isOn: Binding(get: { sound }, set: { sound = $0; Clack.on = $0 })) { Label("Tiếng máy", systemImage: "speaker.wave.2") }

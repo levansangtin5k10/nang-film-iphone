@@ -283,6 +283,7 @@
 "Màn hình chụp gọn" = "Simple camera";
 "Sáng tối tự nhiên" = "Natural light and shadow";
 "Cả khung hình dùng chung một mức sáng tối, nên trời và bóng tối gần với phim hơn. Tắt thì để iPhone tự cân từng vùng." = "The whole frame shares one tone curve, so skies and shadows look closer to film. Turn off to let iPhone balance each area.";
+"Chụp xong tự lưu vào Ảnh" = "Save to Photos after each shot";
 "Chụp xong ở lại máy" = "Stay in camera after a shot";
 "Tiếng máy" = "Camera sounds";
 "Tùy chọn khác" = "More options";
@@ -382,3 +383,5 @@
 "Đang làm đậm chất film…" = "Adding the film look…";
 "Đậm chất film. Chạm lại để tắt." = "Real film look is on. Tap again to turn it off.";
 "Một chạm cho ảnh ra chất film, chạm lại để tắt" = "One tap for a real film look, tap again to turn it off";
+"Đã chép" = "Copied";
+"Chạm để chép số bản" = "Tap to copy the version";
