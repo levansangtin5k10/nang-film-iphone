@@ -65,7 +65,13 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
         let top = min(d.maxAvailableVideoZoomFactor, d.activeFormat.videoMaxZoomFactor)
         var L: [CGFloat] = [1]; if wide { L.insert(1 / unit, at: 0) }; if unit * 2 <= top { L.append(2) }
         for h in hop.dropFirst(wide ? 1 : 0) where h / unit > 2.2 { L.append(h / unit) }
-        if (try? d.lockForConfiguration()) != nil { d.videoZoomFactor = unit; d.unlockForConfiguration() }
+        if (try? d.lockForConfiguration()) != nil {
+            d.videoZoomFactor = unit
+            // nét đặt hẳn vào giữa khung, đúng ô bắt nét nhỏ của Máy phim: để mặc định thì iPhone có khi tự chọn vùng khác trong cảnh
+            if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }; if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
+            if d.isExposurePointOfInterestSupported { d.exposurePointOfInterest = CGPoint(x: 0.5, y: 0.5) }
+            d.unlockForConfiguration()
+        }
         all = front ? [1] : L; ready = true; return true
     }
     /// Ảnh gốc gần kiểu film (không chắc tắt hết việc iPhone ghép nhiều khung khi chụp): một đường cong sáng chung cho cả khung, không tô sáng từng vùng như HDR của điện thoại.
@@ -219,6 +225,7 @@ final class Shooter: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSamp
     /// Trả nét, màu và độ sáng về tự động sau khi phơi.
     private func unlock() {
         guard let d = device, (try? d.lockForConfiguration()) != nil else { return }
+        if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }
         if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }; if d.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) { d.whiteBalanceMode = .continuousAutoWhiteBalance }
         if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }; d.unlockForConfiguration()
     }
