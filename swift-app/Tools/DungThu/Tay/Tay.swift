@@ -664,4 +664,19 @@ final class Tay: XCTestCase {
         press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
         if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: vuốt máy ảnh nhiều rồi không lưu được") }; shot("luu")
     }
+
+    /// Tờ in thử trộn ảnh lạ: RAW, ảnh tí hon 40×30, dải rất dài, ảnh 48 triệu điểm, ảnh thường. Lên màu hết, đổi khung, lưu: không văng, không ô trống.
+    func test36ToLa() {
+        let raw = (try? FileManager.default.contentsOfDirectory(atPath: "/tmp/anh"))?.sorted().first { $0.hasPrefix("raw0.") }.map { "/tmp/anh/" + $0 }
+        let a = ([raw] + ["/tmp/anh/tihon.jpg", "/tmp/anh/dai.jpg", "/tmp/anh/to48.jpg", "/tmp/anh/danglong1.jpg", "/tmp/anh/caphe0.jpg"]).compactMap { $0 }.filter { FileManager.default.fileExists(atPath: $0) }
+        if a.count < 3 { print("TAY 37tola BO QUA: thiếu ảnh thử"); return }
+        bai = "37tola"; step = 0; note("ảnh: " + a.map { ($0 as NSString).lastPathComponent }.joined(separator: ", "))
+        app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_TO": a.joined(separator: ",")]; let t = Date(); app.launch()
+        let save = app.buttons["luuto"].firstMatch; if !save.waitForExistence(timeout: 180) { note("LOI: không mở được tờ in thử"); return }
+        func ready(_ s: String) { let t0 = Date(); for _ in 0..<300 { if save.isEnabled { note("\(s) \(Int(Date().timeIntervalSince(t0))) giây"); return }; sleep(1) }; note("LOI: \(s) quá 300 giây") }
+        ready("lên màu tờ ảnh lạ"); note(String(format: "mở tới lúc xong %.0f giây", Date().timeIntervalSince(t))); alive("tờ ảnh lạ"); shot("to")
+        app.buttons["Khung dọc"].firstMatch.tap(); ready("đổi khung dọc"); shot("doc")
+        save.tap(); let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if ok.waitForExistence(timeout: 12) { ok.tap() }
+        if !app.buttons["Chia sẻ"].firstMatch.waitForExistence(timeout: 240) { note("LOI: không lưu được tờ ảnh lạ") }; alive("lưu tờ ảnh lạ"); shot("luu")
+    }
 }
