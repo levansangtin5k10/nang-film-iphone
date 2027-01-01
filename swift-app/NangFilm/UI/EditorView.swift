@@ -165,7 +165,7 @@ struct DaySheet: View {
                 Button { m.edit(fade: false) { $0.day = 0 } } label: { Chip(t: "Hôm nay", on: p.day == 0) }
                 Button { m.edit(fade: false) { $0.day = -1 } } label: { Chip(t: "Ngày chụp", on: p.day < 0) }
                 Spacer()
-                Button { m.dating = false } label: { Text("Xong").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.sun).frame(height: 40) }
+                Button { m.dating = false } label: { Text("Xong").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.sun).padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
             }.buttonStyle(.plain)
             DatePicker("Ngày in trên ảnh", selection: Binding(get: { m.source.map { Overlay.stamp(p, $0) } ?? Date() }, set: { d in m.edit(fade: false) { $0.day = max(1, d.timeIntervalSince1970) } }), displayedComponents: .date)
                 .datePickerStyle(.graphical).labelsHidden().environment(\.locale, Locale(identifier: tr("vi_VN")))
