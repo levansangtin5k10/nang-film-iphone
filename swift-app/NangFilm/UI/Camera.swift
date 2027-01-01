@@ -418,7 +418,7 @@ struct CameraScreen: View {
         .onAppear {
             pick(start); let v = finder; v.press = { press() }
             shooter.onFrame = { s, b in let f = Frame(s: s, b: b); DispatchQueue.main.async { v.show(f.s, f.b) } }
-            shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait && long == 0); shooter.setLong(long > 0); shooter.onLong = { if exposed != nil { exposed = $0 } }; readyFilm(); shooter.onMeter = { e in if abs(e - meter.ev) > 0.04 { meter.ev = e } }; shooter.onFocus = { meter.sharp = !$0; finder.apart = $0 ? 9 : 0 }; shooter.onZoom = { zoom = $0; note = String(format: "%.1fx", $0); if !pinching { fade() } }
+            shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait && long == 0); shooter.setLong(long > 0); shooter.onLong = { if exposed != nil { exposed = $0 } }; readyFilm(); shooter.onMeter = { e in if abs(e - meter.ev) > 0.04 { meter.ev = e } }; shooter.onFocus = { meter.sharp = !$0; finder.apart = $0 ? 9 : 0 }; shooter.onZoom = { z in let t = String(format: "%.1fx", z); if t != note { note = t; zoom = z }; if !pinching { zoom = z; fade() } }     // chụm: chỉ dựng lại màn khi số hiện ra đổi, không theo từng khung hình
             #if DEBUG
             if ProcessInfo.processInfo.environment["NF_TIENG"] != nil { Clack.gauge() }
             if let s = Demo.source { stops = [0.5, 1, 2, 5]; canDepth = true; Task { while !Task.isCancelled { shooter.demo(first == nil ? s : Demo.second ?? s); try? await Task.sleep(for: .milliseconds(250)) } }; return }
