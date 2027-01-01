@@ -727,7 +727,7 @@ final class Tay: XCTestCase {
         bai = "40loan"; step = 0; start(photo); shot("dau")
         var seed: UInt64 = 20270101; func r() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 11) / Double(1 << 53) }
         func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
-        func home() -> Bool { app.buttons["Tự động"].exists && (app.buttons["Lưu"].exists || app.buttons["Chia sẻ"].exists) }
+        func home() -> Bool { app.buttons["Tự động"].exists && (app.buttons["Lưu"].exists || app.buttons["Chia sẻ"].exists) && !app.buttons["Chụp"].exists && !app.buttons["Lên phim"].exists }      // máy ảnh phủ lên trên, nút của màn chỉnh vẫn còn bên dưới
         func back() -> Bool {
             for _ in 0..<4 {
                 if home() { return true }
@@ -787,6 +787,6 @@ final class Tay: XCTestCase {
         let tb = Date(); var on: Date? = nil, off = Date(); while Date().timeIntervalSince(tb) < 6 { if m.exists { if on == nil { on = Date(); shot("lientiep") }; off = Date() } else if on != nil { break }; usleep(80_000) }
         if let on { note(String(format: "chụp liên tiếp báo cần quyền, hiện %.1f giây", off.timeIntervalSince(on))) } else { note("LOI: bật chụp liên tiếp khi không có quyền mà không báo"); shot("lientiep") }
         if (burst.value as? String) == "Bật" { note("LOI: không có quyền mà vẫn bật chụp liên tiếp") }
-        app.buttons["Chụp"].firstMatch.tap(); var opened = false; for _ in 0..<60 { if !app.buttons["Chụp"].exists { opened = true; break }; sleep(1) }; note(opened ? "chụp xong mở ảnh ra chỉnh" : "chụp xong vẫn ở máy ảnh"); shot("chup"); alive("chụp không quyền")
+        app.buttons["Chụp"].firstMatch.tap(); var opened = false; for _ in 0..<60 { if !app.buttons["Chụp"].exists { opened = true; break }; sleep(1) }; note(opened ? "chụp xong mở ảnh ra chỉnh" : "chụp xong vẫn ở máy ảnh (máy giả lập không chụp thật được, chỉ ghi lại)"); shot("chup"); alive("chụp không quyền")
     }
 }
