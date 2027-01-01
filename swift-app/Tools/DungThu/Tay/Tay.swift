@@ -859,4 +859,25 @@ final class Tay: XCTestCase {
         let u = app.buttons["Hoàn tác"].firstMatch; var n = 0; while u.isEnabled && n < 100 { u.tap(); n += 1; usleep(100_000) }
         idle(); alive("hoàn tác hết"); note("hoàn tác về đầu được \(n) bước"); shot("vedau")
     }
+
+    /// Soát tiếp cận của Apple (nhãn, cỡ chữ, tương phản, vùng chạm) trên các màn chưa soát: Máy phim, tờ in thử, Cài đặt, mua Pro, ngày in.
+    func test44SoatBang() {
+        bai = "45soatbang"; step = 0
+        func audit(_ s: String) {
+            var n = 0
+            do { try app.performAccessibilityAudit(for: .all) { i in
+                n += 1; let e = i.element; print("TAY AUDIT", s, i.auditType.rawValue, i.compactDescription, "|", e?.label ?? "", "|", e.map { "\($0.elementType.rawValue)" } ?? "", "|", e.map { "\(Int($0.frame.minX)),\(Int($0.frame.minY)),\(Int($0.frame.width))x\(Int($0.frame.height))" } ?? ""); return true } }
+            catch { print("TAY AUDIT", s, "loi", error) }
+            print("TAY AUDIT", s, "tong", n); shot(s)
+        }
+        let photo = "/tmp/anh/caphe0.jpg", to = [photo, "/tmp/anh/danglong1.jpg"].filter { FileManager.default.fileExists(atPath: $0) }.joined(separator: ",")
+        let cases: [(String, [String: String], String)] = [
+            ("mayphim", ["NF_SHOOT": "1", "NF_PHIM": "1", "NF_LONG": "0"], "Lên phim"), ("toin", ["NF_TO": to], "Thêm ảnh"),
+            ("caidat", ["NF_ABOUT": "1"], "Cài đặt"), ("pro", ["NF_PRO": "1"], "Khôi phục giao dịch"), ("ngay", ["NF_DAY": "1"], "Xong")]
+        for (k, env, mark) in cases {
+            app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = env.merging(["NF_PHOTO": photo]) { a, _ in a }; app.launch()
+            if !app.descendants(matching: .any)[mark].firstMatch.waitForExistence(timeout: 240) { note("LOI: màn \(k) không hiện (chờ '\(mark)')"); shot(k + "_kemo"); continue }
+            sleep(k == "toin" ? 40 : 5); audit(k); alive("soát " + k)
+        }
+    }
 }
