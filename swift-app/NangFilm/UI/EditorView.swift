@@ -16,7 +16,7 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Stage().overlay { StageOverlay() }.overlay(alignment: .bottom) { if m.isSample && m.busy == nil && m.hud == nil && m.menu == nil { cta } }
+            Stage().overlay { StageOverlay() }.overlay(alignment: .bottom) { Quiet { cta } }
                 .overlay(alignment: .bottomLeading) { if m.tab == .cam || m.tab == .film { FilmButton() } }
                 .overlay { if !coached && m.hasPhoto && !m.isSample && m.busy == nil { Coach { withAnimation(.easeOut(duration: 0.25)) { coached = true } } } }
                 .overlay(alignment: .topTrailing) { if m.isSample && m.busy == nil { gear } }
@@ -96,6 +96,14 @@ struct EditorView: View {
     private var cta: some View {
         Button { library = true } label: { Text("Chọn ảnh của bạn").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 22).frame(height: 46).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) }.padding(.bottom, 14)
     }
+}
+
+/// Nút "Chọn ảnh của bạn" trên ảnh mẫu. Đọc `hud` (đổi theo từng nhịp kéo thanh trượt) trong view riêng này, không trong thân EditorView:
+/// đọc ở đó thì cả đầu trang, các menu và thanh dưới bị dựng lại mỗi nhịp kéo.
+struct Quiet<C: View>: View {
+    @Environment(Editor.self) private var m
+    @ViewBuilder let content: () -> C
+    var body: some View { if m.isSample && m.busy == nil && m.hud == nil && m.menu == nil { content() } }
 }
 
 /// Nút bật tắt "Đậm chất film" nổi ở góc ảnh, thấy ngay khi vừa mở ảnh. Tay đang kéo hay đang xem ảnh gốc thì ẩn đi cho khỏi che.
