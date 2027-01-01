@@ -486,7 +486,9 @@ enum Auto {
         p.exp = max(low, (p.exp > 0 ? p.exp * keep : p.exp) + under); p.bright *= keep; p.sh *= keep; p.hi -= 0.06
         // ảnh quét từ phim dịu hơn ảnh điện thoại: gỡ bớt phần điện thoại làm nổi từng mảng mây, núi, đá
         p.con = p.con * 0.3 + (face ? 0.3 : -0.08); p.depth = person ? min(p.depth, 0.05) : -0.3; p.bk = [0, 0.05, 0.14, 0.02][stock]      // film quét có đen khá sâu (độ sáng 2 tới 6), chỉ cuộn cũ mới bạc
-        if !mono && !face { p.wh = 0.18; p.hi += 0.12; p.qk[5] -= 0.18; p.qk[6] -= 0.22 }      // trắng ra trắng, trời xanh bớt đậm
+        if !mono && !face { p.wh = 0.18; p.hi += 0.12
+            // trời xanh: 174 ảnh quét thật có trời lam đậm vừa (độ màu trung vị 16,5), nút này làm trời gần như trắng xám (9,8; ảnh lạ lượt 411: troixanh0, troixanh1). Màu film đã làm nhạt trời, không cắt thêm mà giữ lại một phần
+            if m == .night { p.qk[5] -= 0.18; p.qk[6] -= 0.22 } else { p.qs[4] += 0.3; p.qs[5] += 0.5; p.qs[6] += 0.5 } }
         if p.look == "vang200" { p.warm -= 0.22 }       // máy quét cân lại màu: giữ nắng ấm nhưng không phủ nâu cả tấm
         // đoán mù vòng 11 (32/40), 12 (34/40), 13 (26/40), 14 (24/40): cảnh rộng chụp điện thoại vẫn lộ nhất, phần lớn do ống góc rộng và HDR của máy, màu không gỡ hết được. Cảnh rộng lộ vì chi tiết xa nổi khối, vùng tối được nâng sáng kiểu HDR. Film quét nhìn xa mềm hơn, tương phản chung cao hơn
         // vòng 15: phố, món ăn chụp điện thoại vẫn lộ vì nét gắt, chi tiết nổi khối và màu rực đều khắp ảnh. Bớt nhẹ như cảnh rộng
