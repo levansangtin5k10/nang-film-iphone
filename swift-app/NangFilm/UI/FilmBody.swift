@@ -220,7 +220,10 @@ struct ReleaseButton: View {
 
 /// Dòng báo dưới ô ngắm: tốc độ, kim đo sáng, số tấm còn lại.
 /// Kim đo sáng và ô nét đổi theo từng khung hình. Để riêng ở đây thì chỉ hai ô nhỏ vẽ lại, menu và nút trên màn không bị dựng lại liên tục nên bấm ăn ngay.
-@Observable final class Meter { var ev = 0.0, sharp = true }
+@Observable final class Meter {
+    var ev = 0.0
+    var sharp = true
+}
 
 struct Readout: View {
     let speed: String, meter: Meter, left: Int
