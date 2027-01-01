@@ -698,4 +698,25 @@ final class Tay: XCTestCase {
             if ok.waitForExistence(timeout: 240) { note("\(mode): " + ok.label) } else { note("LOI: \(mode) với ảnh lệch cỡ không lưu được") }; shot("luu\(k)")
         }
     }
+    /// Máy phim chụp hết cuộn: đếm lùi đúng từng tấm, tấm cuối báo hết cuộn đủ lâu để đọc, lắp cuộn mới 36 tấm, tắt app mở lại vẫn nhớ số tấm.
+    func test38HetCuon() {
+        bai = "39hetcuon"; step = 0; app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN", "-tulenphim", "YES"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_PHIM": "1", "NF_LONG": "0"]; app.launch()
+        let lever = app.buttons["Lên phim"].firstMatch, shutter = app.buttons["Chụp"].firstMatch
+        if !lever.waitForExistence(timeout: 180) { note("LOI: không mở được Máy phim"); return }; sleep(3)
+        func left() -> Int { Int((lever.value as? String ?? "").filter(\.isNumber)) ?? -1 }
+        var n = left(); note("đầu cuộn còn \(n) tấm"); var miss = 0, t0 = Date()
+        while n > 1 && Date().timeIntervalSince(t0) < 600 {
+            shutter.tap(); var m = n; for _ in 0..<20 { usleep(250_000); m = left(); if m < n { break } }
+            if m != n - 1 { miss += 1; note("LOI: chụp lúc còn \(n) mà thành \(m)") }; n = m
+        }
+        note("chụp tới tấm cuối mất \(Int(Date().timeIntervalSince(t0))) giây, đếm sai \(miss) lần"); shot("tamcuoi")
+        shutter.tap(); let msg = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hết cuộn'")).firstMatch
+        let t1 = Date(); var seen: Date? = nil, last = Date()
+        while Date().timeIntervalSince(t1) < 8 { if msg.exists { if seen == nil { seen = Date(); shot("hetcuon") }; last = Date() } else if seen != nil { break }; usleep(100_000) }
+        if let s = seen { note(String(format: "báo hết cuộn hiện %.1f giây", last.timeIntervalSince(s))) } else { note("LOI: tấm cuối không báo hết cuộn") }
+        sleep(2); note("sau khi hết cuộn còn \(left()) tấm"); if left() != 36 { note("LOI: cuộn mới không phải 36 tấm") }
+        shutter.tap(); sleep(3); let k = left(); note("chụp một tấm cuộn mới còn \(k)")
+        app.terminate(); app.launch(); if !lever.waitForExistence(timeout: 180) { note("LOI: mở lại không thấy Máy phim"); return }; sleep(3)
+        if left() != k { note("LOI: mở lại thì số tấm thành \(left()), trước đó \(k)") } else { note("mở lại vẫn còn \(k) tấm") }; shot("molai"); alive("hết cuộn")
+    }
 }
