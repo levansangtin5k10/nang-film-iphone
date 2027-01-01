@@ -597,7 +597,10 @@ struct CameraScreen: View {
     private func step(_ d: Int) {
         let L = Catalog.cams, i = L.firstIndex { $0.id == cam } ?? 0; pick(L[(i + d + L.count) % L.count].id); Haptic.tap(); note = Catalog.cam(cam)?.title; fade()
     }
-    private func fade(_ s: Double = 0.8) { fading?.cancel(); fading = Task { try? await Task.sleep(for: .seconds(s)); if !Task.isCancelled { note = nil } } }
+    /// Lời báo tự tắt. Không nói bao lâu thì theo độ dài chữ: báo một hai chữ (nấc tốc độ, số zoom) 0,8 giây, câu dài đủ lâu để đọc kịp.
+    private func fade(_ t: Double? = nil) {
+        let n = note?.split(separator: " ").count ?? 0, s = t ?? (n <= 2 ? 0.8 : max(1.6, Double(n) * 0.28))
+        fading?.cancel(); fading = Task { try? await Task.sleep(for: .seconds(s)); if !Task.isCancelled { note = nil } } }
     private var zoomBar: some View {
         let near = stops.last { $0 <= zoom + 0.02 } ?? stops[0]
         return HStack(spacing: 4) {
@@ -617,7 +620,7 @@ struct CameraScreen: View {
         if left > 0 { waiting?.cancel(); left = 0; key(); return }
         // máy Pro thì cứ ngắm thử thoải mái. Chỉ hỏi mua khi tấm này sẽ tự lưu thẳng vào Ảnh, còn lại thì hỏi lúc bấm Lưu.
         if long > 0 || stay1 && Catalog.cam(cam)?.p ?? 0 != 0, !Store.shared.need() { return }
-        if film && !wound { Clack.dead(); nudge += 1; note = tr("Gạt hoặc chạm cần để lên phim"); fade(1.4); return }
+        if film && !wound { Clack.dead(); nudge += 1; note = tr("Gạt hoặc chạm cần để lên phim"); fade(); return }
         early = false; if delay == 0 { snap(); return }
         left = delay
         waiting = Task {
@@ -640,7 +643,7 @@ struct CameraScreen: View {
             .frame(minWidth: 58, minHeight: 46).padding(.horizontal, 5).background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 13)).foregroundStyle(on ? Theme.sun : Theme.ink).contentShape(Rectangle())
     }
     @ViewBuilder private var pairItems: some View {
-        if first != nil { Button(role: .destructive) { Haptic.tick(); drop1(); note = tr("Đã bỏ tấm thứ nhất, chụp lại"); fade(1.2) } label: { Label("Chụp lại tấm thứ nhất", systemImage: "arrow.uturn.backward") } }
+        if first != nil { Button(role: .destructive) { Haptic.tick(); drop1(); note = tr("Đã bỏ tấm thứ nhất, chụp lại"); fade() } label: { Label("Chụp lại tấm thứ nhất", systemImage: "arrow.uturn.backward") } }
         Button { setPair(.over) } label: { Text("Chụp chồng"); Text("Hai cảnh đè lên nhau"); Image(systemName: "square.on.square") }
         Button { setPair(.half) } label: { Text("Nửa khung"); Text("Hai ảnh dọc cạnh nhau"); Image(systemName: "rectangle.split.2x1") }
         if twice { Button { setPair(.off) } label: { Label("Tắt, chụp từng ảnh", systemImage: "xmark") } }
@@ -674,7 +677,7 @@ struct CameraScreen: View {
     }
     private func setPair(_ p: Pair) {
         key(); if p != pair { drop1() }; pair = p
-        if p == .off { note = tr("Chụp từng ảnh như thường"); fade(1.2) } else { note = nil }
+        if p == .off { note = tr("Chụp từng ảnh như thường"); fade() } else { note = nil }
     }
     private func drop1() { if let f = first { try? FileManager.default.removeItem(at: f.url) }; first = nil; seen = nil; shooter.setUnder(nil) }
     /// Một lần phơi đã xong. Đang chụp chồng thì giữ tấm đầu lại, có tấm thứ hai mới ghép thành ảnh.
@@ -700,7 +703,7 @@ struct CameraScreen: View {
             let k = await Task.detached(priority: .userInitiated) { () -> URL? in let b = Twice.Shot(url: u, turn: turn); guard let m = half ? Twice.half(a, b) : Twice.merge(a, b) else { return nil }; defer { try? FileManager.default.removeItem(at: m) }; return try? Editor.keep(m) }.value
             busy = false; note = nil
             // chưa ghép được thì vẫn còn tấm đầu, chụp lại tấm sau là xong
-            guard let k else { try? FileManager.default.removeItem(at: u); note = tr("Chưa ghép được, chụp lại tấm thứ hai nhé"); fade(2); return }
+            guard let k else { try? FileManager.default.removeItem(at: u); note = tr("Chưa ghép được, chụp lại tấm thứ hai nhé"); fade(); return }
             try? FileManager.default.removeItem(at: u); drop1(); took(k, false)
         }
     }
