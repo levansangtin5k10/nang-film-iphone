@@ -108,14 +108,15 @@ struct ProSheet: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 18) {
-                Button("Khôi phục giao dịch") { Task { await store.restore() } }.accessibilityIdentifier("pro.khoiphuc")
-                Button("Nhập mã tặng") { redeem = true }.accessibilityIdentifier("pro.nhapma")
+        // chữ nhỏ nhưng vùng chạm đủ 44 điểm (Apple khuyên), người duyệt hay bấm thử "Khôi phục giao dịch"
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Button { Task { await store.restore() } } label: { Text("Khôi phục giao dịch").tappable }.accessibilityIdentifier("pro.khoiphuc")
+                Button { redeem = true } label: { Text("Nhập mã tặng").tappable }.accessibilityIdentifier("pro.nhapma")
             }.font(.footnote).disabled(store.busy)
-            HStack(spacing: 18) {
-                Link("Điều khoản", destination: Store.terms)
-                Link("Quyền riêng tư", destination: Store.privacy)
+            HStack(spacing: 10) {
+                Link(destination: Store.terms) { Text("Điều khoản").tappable }
+                Link(destination: Store.privacy) { Text("Quyền riêng tư").tappable }
             }.font(.caption)
             if !Store.lock { Text("Bản thử: mọi tính năng đang mở, chưa cần mua.").font(.caption2).foregroundStyle(Theme.ink.opacity(0.5)) }
         }.padding(.top, 4)
@@ -164,4 +165,9 @@ struct ProSheet: View {
         if let d = trialDays(plan) { return tr("Sau %@ dùng thử, tự gia hạn %@/%@ qua Apple ID cho tới khi hủy.", d, p.displayPrice, per) + " " + cancel }
         return tr("Tự gia hạn %@/%@ qua Apple ID cho tới khi hủy.", p.displayPrice, per) + " " + cancel
     }
+}
+
+private extension Text {
+    /// Giữ cỡ chữ, nới vùng chạm ra ít nhất 44 điểm mỗi chiều.
+    var tappable: some View { padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
 }
