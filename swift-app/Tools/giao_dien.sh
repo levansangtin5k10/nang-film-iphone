@@ -91,6 +91,7 @@ cat)
 *)
   M=iPhone-17-Pro; [[ "$PHAN" == *MaySE* ]] && M=iPhone-SE-3rd-generation      # bài máy nhỏ chạy trên iPhone SE
   may to $M; xcrun simctl addmedia $D /tmp/anh/caphe0.jpg /tmp/anh/danglong1.jpg || true
+  [[ "$PHAN" == *KhongQuyen* ]] && { xcrun simctl privacy $D revoke photos-add com.nangfilm.swift; xcrun simctl privacy $D revoke photos com.nangfilm.swift; } || true      # bài không cho lưu vào Ảnh
   # máy giả lập vừa tạo còn bận sắp xếp dữ liệu, thử ngay thì chậm gấp mấy lần hoặc không mở nổi bài thử
   # tắt các việc nền hay gọi mạng của hệ thống trong máy giả lập: app không dùng tới mà chúng chiếm gần hết máy sau khi bật
   for d in apsd triald amsengagementd mobileassetd coreidvd; do xcrun simctl spawn $D launchctl bootout system/com.apple.$d > /dev/null 2>&1 && echo "đã tắt $d" || echo "không tắt được $d"; done

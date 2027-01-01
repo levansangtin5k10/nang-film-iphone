@@ -719,4 +719,74 @@ final class Tay: XCTestCase {
         app.terminate(); app.launchEnvironment["NF_GIU"] = "1"; app.launch(); if !lever.waitForExistence(timeout: 180) { note("LOI: mở lại không thấy Máy phim"); return }; sleep(3)
         if left() != k { note("LOI: mở lại thì số tấm thành \(left()), trước đó \(k)") } else { note("mở lại vẫn còn \(k) tấm") }; shot("molai"); alive("hết cuộn")
     }
+
+    /// Người dùng nghịch loạn 8 phút: chạm, vuốt, kéo, chụm, giữ ngẫu nhiên khắp màn hình (có hạt giống để lặp lại được).
+    /// App không được văng, không treo quá 15 giây một thao tác, cuối cùng vẫn lưu được ảnh.
+    func test39NghichLoan() {
+        let photo = "/tmp/anh/caphe0.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 40loan BO QUA: thiếu ảnh"); return }
+        bai = "40loan"; step = 0; start(photo); shot("dau")
+        var seed: UInt64 = 20270101; func r() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 11) / Double(1 << 53) }
+        func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        func home() -> Bool { app.buttons["Tự động"].exists && (app.buttons["Lưu"].exists || app.buttons["Chia sẻ"].exists) && !app.buttons["Chụp"].exists && !app.buttons["Lên phim"].exists }      // máy ảnh phủ lên trên, nút của màn chỉnh vẫn còn bên dưới
+        func back() -> Bool {
+            for _ in 0..<4 {
+                if home() { return true }
+                if app.state == .runningBackground || app.state == .runningBackgroundSuspended { app.activate(); sleep(2); continue }
+                var hit = false
+                for l in ["Xong", "Đóng", "Hủy", "Cancel", "Bắt đầu", "Để sau", "Không"] { let b = app.buttons[l].firstMatch; if b.exists && b.isHittable { b.tap(); hit = true; sleep(1); break } }
+                if !hit { at(0.5, 0.12).press(forDuration: 0.05, thenDragTo: at(0.5, 0.9)); sleep(1) }
+            }
+            return home()
+        }
+        var log: [String] = [], n = 0, lost = 0, slow = 0, worst = 0.0; let t0 = Date()
+        while Date().timeIntervalSince(t0) < 480 {
+            let k = r(), x = 0.06 + r() * 0.88, y = r(), t = Date(); var a = ""
+            switch k {
+            case ..<0.35: let yy = 0.56 + y * 0.42; a = String(format: "chạm %.2f %.2f", x, yy); at(x, yy).tap()
+            case ..<0.45: let yy = 0.15 + y * 0.35; a = String(format: "chạm ảnh %.2f %.2f", x, yy); at(x, yy).tap()
+            case ..<0.60: let d = (r() - 0.5) * 0.8; a = String(format: "vuốt ngang %.2f", d); at(0.5, 0.33).press(forDuration: 0.05, thenDragTo: at(0.5 + d, 0.33))
+            case ..<0.75: let d = (r() - 0.5) * 0.5; a = String(format: "kéo dọc %.2f", d); at(x, 0.33).press(forDuration: 0.05, thenDragTo: at(x, 0.33 + d))
+            case ..<0.85: let yy = 0.15 + y * 0.35; a = String(format: "chạm đúp ảnh %.2f %.2f", x, yy); at(x, yy).doubleTap()      // cử chỉ hai ngón gắn vào cửa sổ hay hỏng vì lớp phủ trong suốt, nên dùng chạm đúp theo tọa độ
+            case ..<0.90: a = "giữ ảnh"; at(x, 0.33).press(forDuration: 0.6)
+            case ..<0.97: let d = (r() - 0.5) * 0.9; a = String(format: "vuốt dải ô %.2f", d); at(0.5, 0.76).press(forDuration: 0.05, thenDragTo: at(0.5 + d, 0.76))
+            default: a = String(format: "chạm trên cùng %.2f", x); at(x, 0.09).tap()
+            }
+            n += 1; log.append(a); if log.count > 8 { log.removeFirst() }
+            let dt = Date().timeIntervalSince(t); worst = max(worst, dt); if dt > 15 { slow += 1; note("chậm \(Int(dt)) giây sau: " + a) }
+            if app.state == .notRunning { note("LOI: app văng sau \(n) thao tác, các bước cuối: " + log.joined(separator: " | ")); shot("vang"); return }
+            if n % 12 == 0 && !home() { if !back() { lost += 1; note("lạc màn hình sau: " + log.joined(separator: " | ")); shot("lac\(lost)"); start(photo) } }
+            if n % 60 == 0 { note("\(n) thao tác, \(Int(Date().timeIntervalSince(t0))) giây"); shot("giua") }
+        }
+        note(String(format: "xong %d thao tác, lạc %d lần, chậm %d lần, lâu nhất %.1f giây", n, lost, slow, worst))
+        if !back() { start(photo) }; idle(); alive("nghịch loạn"); shot("cuoi")
+        if app.buttons["Lưu"].exists { press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: nghịch xong không lưu được") } } else { note("cuối bài đã lưu sẵn") }
+        shot("luu")
+    }
+
+    /// Không cho app lưu vào Ảnh (giao_dien.sh thu quyền): bấm Lưu phải báo rõ và còn đường chia sẻ; chụp liên tiếp phải báo cần quyền.
+    func test40KhongQuyen() {
+        let photo = "/tmp/anh/caphe0.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 41khongquyen BO QUA: thiếu ảnh"); return }
+        func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        func texts() -> [String] { let d = app.debugDescription, re = try! NSRegularExpression(pattern: "StaticText.*?label: '([^']*)'"); return re.matches(in: d, range: NSRange(d.startIndex..., in: d)).compactMap { Range($0.range(at: 1), in: d).map { String(d[$0]) } } }      // đọc một lượt, tránh chạy đua khi danh sách chữ đổi giữa chừng
+        bai = "41khongquyen"; step = 0; start(photo)
+        press("Lưu"); let t = Date(); var said = ""
+        while Date().timeIntervalSince(t) < 240 { if let l = texts().first(where: { $0.hasPrefix("Chưa được phép") || $0.hasPrefix("Đã lưu") || $0.contains("lỗi") }) { said = l; break }; usleep(300_000) }
+        shot("luu"); note("bấm Lưu khi không có quyền: " + (said.isEmpty ? "không báo gì" : said))
+        if said.hasPrefix("Đã lưu") { note("LOI: không có quyền mà vẫn báo đã lưu") } else if said.isEmpty { note("LOI: không có quyền mà không báo gì") }
+        let share = app.buttons["Chia sẻ"].firstMatch
+        if share.waitForExistence(timeout: 5) { share.tap(); sleep(3); shot("chiase"); let sheet = app.otherElements["ActivityListView"].firstMatch
+            note(sheet.waitForExistence(timeout: 10) ? "bảng chia sẻ mở được" : "LOI: không mở được bảng chia sẻ")
+            let c = app.buttons.matching(NSPredicate(format: "label IN {'Đóng', 'Close'}")).firstMatch; if c.exists { c.tap() } else { at(0.5, 0.1).tap() }; sleep(2)
+        } else { note("LOI: báo bấm nút chia sẻ mà không thấy nút Chia sẻ") }
+        alive("lưu không quyền")
+        app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_SHOOT": "1", "NF_LONG": "0", "NF_PHOTO": photo]; app.launch()
+        let burst = app.buttons["Chụp liên tiếp"].firstMatch
+        if !burst.waitForExistence(timeout: 180) { note("LOI: không mở được máy ảnh"); return }; sleep(3); burst.tap()
+        let m = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Cần cho phép'")).firstMatch
+        let tb = Date(); var on: Date? = nil, off = Date(); while Date().timeIntervalSince(tb) < 6 { if m.exists { if on == nil { on = Date(); shot("lientiep") }; off = Date() } else if on != nil { break }; usleep(80_000) }
+        if let on { note(String(format: "chụp liên tiếp báo cần quyền, hiện %.1f giây", off.timeIntervalSince(on))) } else { note("LOI: bật chụp liên tiếp khi không có quyền mà không báo"); shot("lientiep") }
+        if (burst.value as? String) == "Bật" { note("LOI: không có quyền mà vẫn bật chụp liên tiếp") }
+        app.buttons["Chụp"].firstMatch.tap(); var opened = false; for _ in 0..<60 { if !app.buttons["Chụp"].exists { opened = true; break }; sleep(1) }; note(opened ? "chụp xong mở ảnh ra chỉnh" : "chụp xong vẫn ở máy ảnh (máy giả lập không chụp thật được, chỉ ghi lại)"); shot("chup"); alive("chụp không quyền")
+    }
 }
