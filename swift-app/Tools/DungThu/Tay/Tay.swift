@@ -746,8 +746,8 @@ final class Tay: XCTestCase {
             case ..<0.45: let yy = 0.15 + y * 0.35; a = String(format: "chạm ảnh %.2f %.2f", x, yy); at(x, yy).tap()
             case ..<0.60: let d = (r() - 0.5) * 0.8; a = String(format: "vuốt ngang %.2f", d); at(0.5, 0.33).press(forDuration: 0.05, thenDragTo: at(0.5 + d, 0.33))
             case ..<0.75: let d = (r() - 0.5) * 0.5; a = String(format: "kéo dọc %.2f", d); at(x, 0.33).press(forDuration: 0.05, thenDragTo: at(x, 0.33 + d))
-            case ..<0.80: a = "hai ngón chạm"; app.windows.firstMatch.twoFingerTap()
-            case ..<0.85: let s = 0.4 + r() * 2.5; a = String(format: "chụm %.1f", s); app.windows.firstMatch.pinch(withScale: s, velocity: s > 1 ? 2 : -2)
+            case ..<0.80: guard home() else { continue }; a = "hai ngón chạm"; app.windows.firstMatch.twoFingerTap()      // cử chỉ gắn vào cửa sổ hỏng khi có bảng phủ lên, nên chỉ làm ở màn chính
+            case ..<0.85: guard home() else { continue }; let s = 0.4 + r() * 2.5; a = String(format: "chụm %.1f", s); app.windows.firstMatch.pinch(withScale: s, velocity: s > 1 ? 2 : -2)
             case ..<0.90: a = "giữ ảnh"; at(x, 0.33).press(forDuration: 0.6)
             case ..<0.97: let d = (r() - 0.5) * 0.9; a = String(format: "vuốt dải ô %.2f", d); at(0.5, 0.76).press(forDuration: 0.05, thenDragTo: at(0.5 + d, 0.76))
             default: a = String(format: "chạm trên cùng %.2f", x); at(x, 0.09).tap()
@@ -769,9 +769,10 @@ final class Tay: XCTestCase {
     func test40KhongQuyen() {
         let photo = "/tmp/anh/caphe0.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 41khongquyen BO QUA: thiếu ảnh"); return }
         func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        func texts() -> [String] { let d = app.debugDescription, re = try! NSRegularExpression(pattern: "StaticText.*?label: '([^']*)'"); return re.matches(in: d, range: NSRange(d.startIndex..., in: d)).compactMap { Range($0.range(at: 1), in: d).map { String(d[$0]) } } }      // đọc một lượt, tránh chạy đua khi danh sách chữ đổi giữa chừng
         bai = "41khongquyen"; step = 0; start(photo)
         press("Lưu"); let t = Date(); var said = ""
-        while Date().timeIntervalSince(t) < 240 { if let l = app.staticTexts.allElementsBoundByIndex.map(\.label).first(where: { $0.hasPrefix("Chưa được phép") || $0.hasPrefix("Đã lưu") || $0.contains("lỗi") }) { said = l; break }; usleep(300_000) }
+        while Date().timeIntervalSince(t) < 240 { if let l = texts().first(where: { $0.hasPrefix("Chưa được phép") || $0.hasPrefix("Đã lưu") || $0.contains("lỗi") }) { said = l; break }; usleep(300_000) }
         shot("luu"); note("bấm Lưu khi không có quyền: " + (said.isEmpty ? "không báo gì" : said))
         if said.hasPrefix("Đã lưu") { note("LOI: không có quyền mà vẫn báo đã lưu") } else if said.isEmpty { note("LOI: không có quyền mà không báo gì") }
         let share = app.buttons["Chia sẻ"].firstMatch
