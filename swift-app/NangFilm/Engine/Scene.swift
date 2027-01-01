@@ -32,7 +32,8 @@ struct Scene {
     /// Trời âm u: nhãn mây cao mà không có trời xanh, nắng. Lá sáng lúc ấy là ánh trời tản đều, không phải nắng xuyên kẽ lá (xedap0 cloudy .89, treem0 .56; bộ lá nắng không có nhãn mây trong 8 nhãn đầu)
     var overcast: Float { has("blue_sky", "sunny", "sunset_sunrise") > 0.3 ? 0 : min(1, max(0, (has("cloudy", "overcast", "fog", "haze") - 0.4) / 0.4)) }
     // tranh cổ động, tranh tường chụp thẳng: mặt vẽ cũng ra khuôn mặt, nhãn tranh chỉ .31 (aodai1 bị cắt cô gái vẽ ra nét, phần còn lại mờ). Ảnh người thật có people > .3 (ảnh cũ hangrao0 .34 vẫn giữ mờ)
-    var flat: Bool { framed || (has("illustrations", "document", "printed_page", "drawing", "painting", "sketch") > 0.5 && has("people", "adult", "child", "baby") < 0.5 && faces.isEmpty) || (has("illustrations", "painting", "drawing") > 0.28 && has("people", "adult", "child", "baby") < 0.3) }
+    var flat: Bool { framed || has("painting") > 0.5 || (has("illustrations", "document", "printed_page", "drawing", "painting", "sketch") > 0.5 && has("people", "adult", "child", "baby") < 0.5 && faces.isEmpty) || (has("illustrations", "painting", "drawing") > 0.28 && has("people", "adult", "child", "baby") < 0.3) }
+    /// Nhãn painting rõ (> .5) chỉ gặp ở tranh thật, kể cả tranh vẽ người như thật (tranh1, people .62): tranh là mặt phẳng, không xóa phông.
     /// Ảnh chụp hay quét lại một tấm ảnh in, trang sách: có viền bìa trơn ở ít nhất ba cạnh, trong viền là ảnh có vân. Ảnh đó đã có độ nét riêng của nó,
     /// thêm xóa phông sẽ ra đốm giả trên mặt giấy (nhomban0 ảnh nhóm bạn xưa, hoadao0 trang sách). Đo trên ảnh nhỏ: ở mỗi cạnh, trong 12% ngoài cùng
     /// có một dải trơn dày 2% chạy suốt cạnh, rồi vào trong là chỗ có vân.
