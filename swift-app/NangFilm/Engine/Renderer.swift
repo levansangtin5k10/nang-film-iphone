@@ -252,7 +252,7 @@ final class Renderer {
         // chưa thấy chủ thể thì lấy nét ở giữa ảnh
         var at = point ? g.fromSource(CGFloat(f.bx), CGFloat(f.by)) : CGPoint(x: 0.5, y: 0.5)
         if lens.kind == .band, let o = m, o.foot < 1.5 { at.y = max(0.3, min(0.8, g.fromSource(0.5, CGFloat(o.foot)).y - 0.08)) }
-        let d0: Float = point ? sub.depth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? sub.middle
+        let d0: Float = point ? sub.focusDepth(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : m?.depth ?? sub.middle
         if spots.isEmpty || spotsOf != f.bl { spots = lens.samples(); spotsOf = f.bl }
         let lead: Float = m?.lead ?? 0, flat = lens.kind == .band || (lens.kind == .pan && m != nil), calm: Float = flat ? 0 : m == nil ? 1 : sub.still ? 0.6 : 0, ahead: Float = flat ? 0 : sub.front(d0 + lead, calm)
         // vòng mờ tính theo ảnh gốc: cắt gần thì phông mờ to theo
@@ -411,7 +411,7 @@ final class Renderer {
                 if let d = sub.depth {
                     let mine = at.bx >= 0 ? nil : sub.matte(at.bs)
                     gap = d; own = mine?.alpha ?? zero; u.lop = p.lop; u.haze = sub.airy
-                    u.near0 = at.bx >= 0 ? sub.depth(at: CGPoint(x: CGFloat(at.bx), y: CGFloat(at.by))) : mine?.depth ?? sub.middle
+                    u.near0 = at.bx >= 0 ? sub.focusDepth(at: CGPoint(x: CGFloat(at.bx), y: CGFloat(at.by))) : mine?.depth ?? sub.middle
                 }
             }
         }

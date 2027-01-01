@@ -67,7 +67,7 @@ for f in sorted(os.listdir(a)):
 for n in ('caphe0', 'hoa1', 'pho0', 'xe1', 'khinhkhi0', 'treem0', 'cho0'):
     if os.path.exists(f'{a}/{n}.jpg'):
         for l in json.load(open(os.path.join(here, '../NangFilm/Resources/looks.json'))): J.append({'in': f'{a}/{n}.jpg', 'out': f"{o}/{n}_F{l['id']}.png", 'look': l['id'], 'auto': True, 'side': 480, 'p': {'date': False, 'dust': 0, 'lks': 0}})
-LA = ('cogai', 'ongcu', 'dachau', 'embe', 'giadinh', 'nguoitrong', 'bacsi', 'dem', 'chobuoitoi', 'monan', 'phongkhach', 'hoa', 'cho', 'damcuoi', 'toanthan', 'aodai', 'nonla', 'capdoi', 'kinh', 'mu', 'nhayday', 'xemay', 'meoden', 'chim', 'caycanh', 'trasua', 'banhmi', 'dandan', 'bongtoi', 'tocbay', 'giuong', 'bepnha', 'banlam', 'sofa', 'banan', 'phongngu', 'saula', 'saurao', 'cotden', 'tuacay', 'bancong', 'luoirao', 'bongbay', 'nenlua', 'ochemua', 'longchim', 'xedap2', 'maiqua', 'phobo', 'nhan', 'oto', 'tiecuoi', 'bohoa', 'chonha', 'nhomban', 'xichlo')     # bộ ảnh lạ: chỉ để chấm, không chỉnh theo
+LA = ('cogai', 'ongcu', 'dachau', 'embe', 'giadinh', 'nguoitrong', 'bacsi', 'dem', 'chobuoitoi', 'monan', 'phongkhach', 'hoa', 'cho', 'damcuoi', 'toanthan', 'aodai', 'nonla', 'capdoi', 'kinh', 'mu', 'nhayday', 'xemay', 'meoden', 'chim', 'caycanh', 'trasua', 'banhmi', 'dandan', 'bongtoi', 'tocbay', 'giuong', 'bepnha', 'banlam', 'sofa', 'banan', 'phongngu', 'saula', 'saurao', 'cotden', 'tuacay', 'bancong', 'luoirao', 'bongbay', 'nenlua', 'ochemua', 'longchim', 'xedap2', 'maiqua', 'phobo', 'nhan', 'oto', 'tiecuoi', 'bohoa', 'chonha', 'nhomban', 'xichlo', 'karaoke', 'hoanghon', 'chosap', 'embe2', 'xemay2', 'nhang', 'tuyet', 'thuycung')     # bộ ảnh lạ: chỉ để chấm, không chỉnh theo
 if os.environ.get('LA'):
     J = []
     for f in sorted(os.listdir(a)):
@@ -81,6 +81,9 @@ if os.environ.get('LA'):
         P = [f'{n}{i}' for n in ('giuong', 'phongngu', 'bepnha', 'banlam', 'sofa', 'banan', 'banhmi', 'dandan', 'trasua', 'meoden', 'caycanh') for i in (0, 1)]
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, 'look': 'goc', **k} for n in P if os.path.exists(f'{a}/{n}.jpg') for t, k in (
             ('0goc', dict(p=goc)), ('ong0', dict(p=dict(goc, bo=.42))), ('ong1', dict(p=dict(goc, bo=.42, bl=1))), ('ongcham', dict(p=dict(goc, bo=.42, bl=1, bx=.5, by=.75))))]
+        # chạm lấy nét vào vật mảnh ở gần (ống hút, lưng ghế, ghế quầy): vật đó phải nét, viền không nhòe (ảnh quán của Sang, bản 405)
+        J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ongtay.png', 'side': 1200, 'scene': True, 'look': 'goc', 'p': dict(goc, bo=.55, bl=1, bx=x, by=y)}
+              for n, x, y in (('trasua0', .42, .32), ('banan0', .12, .62), ('bepnha1', .76, .78)) if os.path.exists(f'{a}/{n}.jpg')]
     elif os.environ.get('ONG'):     # soi bong bóng trên ảnh ngoài trời nhiều lá (các ảnh này đã dùng để chỉnh, không còn là ảnh lạ)
         K = [f'{n}{i}' for n in ('dandan', 'trasua', 'meoden', 'hoahong', 'caycanh', 'aodai', 'chochay', 'dachau', 'rung', 'tocbay', 'mu', 'nonla', 'kinh', 'tocnang', 'gainang') for i in (0, 1)]
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, **k} for n in K if os.path.exists(f'{a}/{n}.jpg') for t, k in (
