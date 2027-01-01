@@ -370,7 +370,25 @@ final class Subject: @unchecked Sendable {
         for (l, n) in pet where n > (area[l] ?? 0) * 0.6 { alive[l, default: 0] += n }
         let score = alive.isEmpty ? area : alive, top = score.values.max() ?? 0
         if top < Double(things.w * things.h) * 0.004 { return [] }
-        return o.allInstances.filter { score[$0, default: 0] > top * 0.35 }.sorted()
+        // ảnh chụp đồ trên phông trơn (ảnh hiện vật, đồ bày trên giấy trắng): mọi món cùng một mặt phẳng, món nhỏ cũng phải nét như món to (nenlua1)
+        let keep = alive.isEmpty && plain(s) ? 0.04 : 0.35
+        return o.allInstances.filter { score[$0, default: 0] > top * keep }.sorted()
+    }
+
+    /// Phần phông ngoài mọi vật gần như một màu, không vân: phông giấy, phông chụp đồ. Đo trên ảnh nhỏ: 3/4 phông gần một độ sáng và phẳng
+    /// (thước đo, mép khung nhỏ thì được); ảnh thật ngoài đường, quán, phòng chỉ tới .4 đến .6.
+    private func plain(_ s: Scene) -> Bool {
+        guard s.tw > 8, s.th > 8, s.thumb.count >= s.tw * s.th * 4, !things.v.isEmpty else { return false }
+        let L = { (j: Int) -> Float in (0.299 * Float(s.thumb[j]) + 0.587 * Float(s.thumb[j + 1]) + 0.114 * Float(s.thumb[j + 2])) / 255 }
+        var v: [Float] = [], flat = 0
+        for y in 0..<(s.th - 1) { for x in 0..<(s.tw - 1) {
+            if things.v[min(things.h - 1, y * things.h / s.th) * things.w + min(things.w - 1, x * things.w / s.tw)] != 0 { continue }
+            let i = (y * s.tw + x) * 4, c = L(i); v.append(c)
+            if abs(c - L(i + 4)) + abs(c - L(i + s.tw * 4)) < 0.02 { flat += 1 }
+        } }
+        if v.count < s.tw * s.th * 3 / 10 { return false }
+        let med = v.sorted()[v.count / 2], near = v.reduce(0) { $0 + (abs($1 - med) < 0.06 ? 1 : 0) }
+        return near * 4 >= v.count * 3 && flat * 4 >= v.count * 3
     }
 
     /// Vật nằm dưới điểm chạm, tính theo ảnh gốc. nil = chạm vào phông.
