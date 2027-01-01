@@ -828,7 +828,7 @@ final class Tay: XCTestCase {
             shot(s)
         }
         let photo = "/tmp/anh/caphe0.jpg"
-        let cases: [(String, [String: String], String)] = [("caidat", ["NF_ABOUT": "1"], "Settings"), ("pro", ["NF_PRO": "1"], ""), ("ngay", ["NF_DAY": "1"], "Done"), ("toin", ["NF_TO": [photo, "/tmp/anh/danglong1.jpg", "/tmp/anh/neon0.jpg"].filter { FileManager.default.fileExists(atPath: $0) }.joined(separator: ",")], "Save")]
+        let cases: [(String, [String: String], String)] = [("caidat", ["NF_ABOUT": "1"], "Settings"), ("pro", ["NF_PRO": "1"], "Restore purchases"), ("ngay", ["NF_DAY": "1"], "Done"), ("toin", ["NF_TO": [photo, "/tmp/anh/danglong1.jpg", "/tmp/anh/neon0.jpg"].filter { FileManager.default.fileExists(atPath: $0) }.joined(separator: ",")], "Save")]
         for (k, env, mark) in cases {
             app.terminate(); app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]; app.launchEnvironment = env.merging(["NF_PHOTO": photo]) { a, _ in a }; app.launch()
             if !mark.isEmpty { let m = app.descendants(matching: .any)[mark].firstMatch; if !m.waitForExistence(timeout: 240) { note("LOI: bảng \(k) không hiện (chờ '\(mark)')"); scan(k + "_kemo"); continue } }
