@@ -651,4 +651,17 @@ final class Tay: XCTestCase {
         press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
         if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: đổi ngày rồi không lưu được") }; shot("luu"); alive("đổi ngày in")
     }
+
+    /// Vuốt đổi máy ảnh thật nhanh 40 lần liền (qua lại), rồi dừng: màn hình phải đứng yên ở đúng máy đang chọn, không kẹt, lưu được; đo thời gian tới lúc yên.
+    func test35VuotMay() {
+        bai = "36vuot"; step = 0; start("/tmp/anh/danglong1.jpg"); press("Máy ảnh"); sleep(1)
+        let c = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        let t0 = Date()
+        for k in 0..<40 { let dx: CGFloat = (k / 5) % 2 == 0 ? -160 : 160; c.press(forDuration: 0.02, thenDragTo: c.withOffset(CGVector(dx: dx, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0) }
+        note(String(format: "40 lần vuốt trong %.1f giây", Date().timeIntervalSince(t0)))
+        let t1 = Date(); idle(); note(String(format: "yên sau %.1f giây", Date().timeIntervalSince(t1))); alive("vuốt máy ảnh"); shot("sau")
+        let sel = app.buttons.allElementsBoundByIndex.filter { $0.isSelected }.map(\.label); note("đang chọn: " + sel.joined(separator: ", "))
+        press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+        if ok.waitForExistence(timeout: 240) { note(ok.label) } else { note("LOI: vuốt máy ảnh nhiều rồi không lưu được") }; shot("luu")
+    }
 }
