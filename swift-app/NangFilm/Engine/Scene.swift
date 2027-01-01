@@ -32,7 +32,26 @@ struct Scene {
     /// Trời âm u: nhãn mây cao mà không có trời xanh, nắng. Lá sáng lúc ấy là ánh trời tản đều, không phải nắng xuyên kẽ lá (xedap0 cloudy .89, treem0 .56; bộ lá nắng không có nhãn mây trong 8 nhãn đầu)
     var overcast: Float { has("blue_sky", "sunny", "sunset_sunrise") > 0.3 ? 0 : min(1, max(0, (has("cloudy", "overcast", "fog", "haze") - 0.4) / 0.4)) }
     // tranh cổ động, tranh tường chụp thẳng: mặt vẽ cũng ra khuôn mặt, nhãn tranh chỉ .31 (aodai1 bị cắt cô gái vẽ ra nét, phần còn lại mờ). Ảnh người thật có people > .3 (ảnh cũ hangrao0 .34 vẫn giữ mờ)
-    var flat: Bool { (has("illustrations", "document", "printed_page", "drawing", "painting", "sketch") > 0.5 && has("people", "adult", "child", "baby") < 0.5 && faces.isEmpty) || (has("illustrations", "painting", "drawing") > 0.28 && has("people", "adult", "child", "baby") < 0.3) }
+    var flat: Bool { framed || (has("illustrations", "document", "printed_page", "drawing", "painting", "sketch") > 0.5 && has("people", "adult", "child", "baby") < 0.5 && faces.isEmpty) || (has("illustrations", "painting", "drawing") > 0.28 && has("people", "adult", "child", "baby") < 0.3) }
+    /// Ảnh chụp hay quét lại một tấm ảnh in, trang sách: có viền bìa trơn ở ít nhất ba cạnh, trong viền là ảnh có vân. Ảnh đó đã có độ nét riêng của nó,
+    /// thêm xóa phông sẽ ra đốm giả trên mặt giấy (nhomban0 ảnh nhóm bạn xưa, hoadao0 trang sách). Đo trên ảnh nhỏ: ở mỗi cạnh, trong 12% ngoài cùng
+    /// có một dải trơn dày 2% chạy suốt cạnh, rồi vào trong là chỗ có vân.
+    var framed: Bool {
+        guard tw > 40, th > 40, thumb.count >= tw * th * 4 else { return false }
+        let mn = min(tw, th), K = mn * 12 / 100, run = max(2, mn * 2 / 100)
+        func Y(_ x: Int, _ y: Int) -> Float { let i = (y * tw + x) * 4; return (0.299 * Float(thumb[i]) + 0.587 * Float(thumb[i + 1]) + 0.114 * Float(thumb[i + 2])) / 255 }
+        func sd(_ v: [Float]) -> Float { let m = v.reduce(0, +) / Float(v.count); return (v.reduce(0) { $0 + ($1 - m) * ($1 - m) } / Float(v.count)).squareRoot() }
+        func side(_ line: (Int) -> [Float]) -> Bool {
+            let s = (0...K).map { sd(line($0)) }
+            var cur = 0
+            for i in 0..<K { cur = s[i] < 0.02 ? cur + 1 : 0; if cur >= run && (s[(i + 1)...].max() ?? 0) > 0.035 { return true } }
+            return false
+        }
+        let x0 = tw / 10, x1 = tw * 9 / 10, y0 = th / 10, y1 = th * 9 / 10
+        let n = [side { k in (x0..<x1).map { Y($0, k) } }, side { k in (x0..<x1).map { Y($0, th - 1 - k) } },
+                 side { k in (y0..<y1).map { Y(k, $0) } }, side { k in (y0..<y1).map { Y(tw - 1 - k, $0) } }].filter { $0 }.count
+        return n >= 3
+    }
 
     func maskAt(_ x: CGFloat, _ y: CGFloat) -> Float {
         if mask.isEmpty || x < 0 || y < 0 || x > 1 || y > 1 { return 0 }
