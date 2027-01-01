@@ -815,4 +815,27 @@ final class Tay: XCTestCase {
         }
         note("tổng chữ chưa dịch trên máy ảnh: \(seen.count)")
     }
+
+    /// Các bảng phụ bằng tiếng Anh: Cài đặt (kéo hết), màn mua Pro, bảng ngày in, tờ in thử. Không được sót tiếng Việt.
+    func test42TiengAnhBang() {
+        bai = "43anhbang"; step = 0
+        let viet = CharacterSet(charactersIn: "ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịĩọỏốồổỗộớờởỡợụủũứừửữựỳỵỷỹĂÂĐÊÔƠƯẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊĨỌỎỐỒỔỖỘỚỜỞỠỢỤỦŨỨỪỬỮỰỲỴỶỸàáèéìíòóùúýÀÁÈÉÌÍÒÓÙÚÝãõÃÕ")
+        var seen = Set<String>(["Nắng Film 2"])
+        func scan(_ s: String) {
+            let d = app.debugDescription, re = try! NSRegularExpression(pattern: "(?:label|value|placeholderValue): '([^']*)'")
+            let all = re.matches(in: d, range: NSRange(d.startIndex..., in: d)).compactMap { Range($0.range(at: 1), in: d).map { String(d[$0]) } }
+            for t in all where t.unicodeScalars.contains(where: viet.contains) && !seen.contains(t) { seen.insert(t); note("CHUA DICH [\(s)] \(t)") }
+            shot(s)
+        }
+        let photo = "/tmp/anh/caphe0.jpg"
+        let cases: [(String, [String: String], String)] = [("caidat", ["NF_ABOUT": "1"], "Settings"), ("pro", ["NF_PRO": "1"], "Restore purchases"), ("ngay", ["NF_DAY": "1"], "Done"), ("toin", ["NF_TO": [photo, "/tmp/anh/danglong1.jpg", "/tmp/anh/neon0.jpg"].filter { FileManager.default.fileExists(atPath: $0) }.joined(separator: ",")], "Save")]
+        for (k, env, mark) in cases {
+            app.terminate(); app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]; app.launchEnvironment = env.merging(["NF_PHOTO": photo]) { a, _ in a }; app.launch()
+            if !mark.isEmpty { let m = app.descendants(matching: .any)[mark].firstMatch; if !m.waitForExistence(timeout: 240) { note("LOI: bảng \(k) không hiện (chờ '\(mark)')"); scan(k + "_kemo"); continue } }
+            sleep(k == "toin" ? 45 : 8); scan(k)
+            for i in 1...4 { app.swipeUp(); sleep(1); scan("\(k)_keo\(i)") }
+            alive("bảng " + k)
+        }
+        note("tổng chữ chưa dịch trên các bảng: \(seen.count - 1)")
+    }
 }
