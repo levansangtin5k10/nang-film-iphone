@@ -789,4 +789,30 @@ final class Tay: XCTestCase {
         if (burst.value as? String) == "Bật" { note("LOI: không có quyền mà vẫn bật chụp liên tiếp") }
         app.buttons["Chụp"].firstMatch.tap(); var opened = false; for _ in 0..<60 { if !app.buttons["Chụp"].exists { opened = true; break }; sleep(1) }; note(opened ? "chụp xong mở ảnh ra chỉnh" : "chụp xong vẫn ở máy ảnh (máy giả lập không chụp thật được, chỉ ghi lại)"); shot("chup"); alive("chụp không quyền")
     }
+
+    /// Máy ảnh và Máy phim bằng tiếng Anh: mọi chữ, nhãn VoiceOver, các bảng chọn, lời báo hết cuộn không được sót tiếng Việt.
+    func test41TiengAnhMay() {
+        bai = "42anhmay"; step = 0
+        let viet = CharacterSet(charactersIn: "ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịĩọỏốồổỗộớờởỡợụủũứừửữựỳỵỷỹĂÂĐÊÔƠƯẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊĨỌỎỐỒỔỖỘỚỜỞỠỢỤỦŨỨỪỬỮỰỲỴỶỸàáèéìíòóùúýÀÁÈÉÌÍÒÓÙÚÝãõÃÕ")
+        var seen = Set<String>()
+        func scan(_ s: String) {
+            let d = app.debugDescription, re = try! NSRegularExpression(pattern: "(?:label|value|placeholderValue): '([^']*)'")
+            let all = re.matches(in: d, range: NSRange(d.startIndex..., in: d)).compactMap { Range($0.range(at: 1), in: d).map { String(d[$0]) } }
+            for t in all where t.unicodeScalars.contains(where: viet.contains) && !seen.contains(t) { seen.insert(t); note("CHUA DICH [\(s)] \(t)") }
+            shot(s)
+        }
+        func tapIf(_ l: String) -> Bool { let b = app.buttons[l].firstMatch; if b.waitForExistence(timeout: 4) && b.isHittable { b.tap(); sleep(2); return true }; note("không thấy nút \(l)"); return false }
+        func closeMenu() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap(); sleep(1) }
+        for film in [false, true] {
+            app.terminate(); app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            app.launchEnvironment = film ? ["NF_SHOOT": "1", "NF_PHIM": "1", "NF_LONG": "0", "NF_PHOTO": "/tmp/anh/caphe0.jpg"] : ["NF_SHOOT": "1", "NF_LONG": "0", "NF_PHOTO": "/tmp/anh/caphe0.jpg"]; app.launch()
+            let shutter = app.buttons["Take photo"].firstMatch; if !shutter.waitForExistence(timeout: 180) { note("LOI: không mở được máy ảnh tiếng Anh (máy phim: \(film))"); scan("kemo"); continue }; sleep(3)
+            let k = film ? "mayphim" : "mayanh"; scan(k)
+            if tapIf("More options") { scan(k + "_menu"); closeMenu() }
+            if !film { if tapIf("Two shots, one frame") { scan(k + "_haianh"); closeMenu() }; if tapIf("Keep shooting") { scan(k + "_lientiep") } }
+            else { for _ in 0..<2 { shutter.tap(); sleep(2) }; scan(k + "_chup") }
+            alive("tiếng Anh máy ảnh")
+        }
+        note("tổng chữ chưa dịch trên máy ảnh: \(seen.count)")
+    }
 }
