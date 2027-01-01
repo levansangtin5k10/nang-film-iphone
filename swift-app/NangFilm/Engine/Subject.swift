@@ -453,6 +453,33 @@ final class Subject: @unchecked Sendable {
         v.sort(); return v[min(v.count - 1, v.count * 9 / 10)]
     }
 
+    /// Chạm vào chỗ Vision không nhận ra là đồ vật (lưng ghế, ghế quầy, ống hút): trước đây chỉ có độ gần để chia nét mờ, mà độ gần thì nhỏ và mịn,
+    /// chân ghế mảnh hay mép ống hút lẫn vào phông nên nhòe. Lấy vùng liền với chỗ chạm có độ gần ngang mặt nét làm khung, rồi giải viền theo màu
+    /// như một chủ thể thật (cut), để vật được chạm có mép sắc. Vùng quá to (chạm vào tường, sàn rộng) hay quá vụn thì thôi, giữ cách cũ.
+    func pointMatte(at p: CGPoint) -> Matte? {
+        if depthPx.isEmpty || dw < 16 || dh < 16 { return nil }
+        let key = [-1, Int(p.x * 64), Int(p.y * 64)]
+        var had = done(key); if had.0 { return had.1 }
+        lock.lock(); defer { lock.unlock() }
+        had = done(key); if had.0 { return had.1 }
+        let d0 = focusDepth(at: p), lo = d0 - 0.06, r = max(1, Int((Float(min(dw, dh)) * 0.03).rounded()))
+        let cx = min(dw - 1, max(0, Int(p.x * CGFloat(dw)))), cy = min(dh - 1, max(0, Int(p.y * CGFloat(dh))))
+        var a = [Float](repeating: 0, count: dw * dh), st: [Int] = []
+        for y in max(0, cy - r)...min(dh - 1, cy + r) { for x in max(0, cx - r)...min(dw - 1, cx + r) where depthPx[y * dw + x] >= lo { let i = y * dw + x; a[i] = 1; st.append(i) } }
+        var n = st.count
+        while let i = st.popLast() {
+            let x = i % dw, y = i / dw
+            for (u, v) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] where u >= 0 && v >= 0 && u < dw && v < dh {
+                let j = v * dw + u; if a[j] == 0 && depthPx[j] >= lo { a[j] = 1; n += 1; st.append(j) }
+            }
+        }
+        var m: Matte?
+        let part = Float(n) / Float(dw * dh)
+        if part > 0.002 && part < 0.45 { m = cut(a, dw, dh, d0, nil) }
+        quick.lock(); tried.insert(key); mattes[key] = m; quick.unlock()
+        return m
+    }
+
     /// Viền của kiểu chọn này đã tính xong chưa. Trả lời ngay, không chờ.
     func ready(_ pick: [Int]) -> Bool { done(pick.isEmpty ? auto : pick).0 }
     private func done(_ ids: [Int]) -> (Bool, Matte?) { quick.lock(); defer { quick.unlock() }; return (tried.contains(ids), mattes[ids]) }

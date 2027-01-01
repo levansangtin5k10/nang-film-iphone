@@ -280,7 +280,7 @@ final class Editor {
             await early?.value
             let r = await Task.detached(priority: .userInitiated) { () -> (Subject, [Int]?, Int?) in
                 let sub = s.focusSubject()
-                guard let i = sub.instance(at: q) else { return (sub, nil, nil) }
+                guard let i = sub.instance(at: q) else { _ = sub.pointMatte(at: q); return (sub, nil, nil) }     // tính sẵn viền vật được chạm, lúc vẽ khỏi chờ
                 // đang để máy tự chọn: chạm đâu thì nét chuyển hẳn sang đó. Đã tự chọn rồi: chạm thêm vật khác thì giữ nét cả hai, chạm lại vật đang nét thì bỏ ra
                 var L = old
                 if let k = L.firstIndex(of: i) { if L.count > 1 { L.remove(at: k) } } else { L.append(i) }

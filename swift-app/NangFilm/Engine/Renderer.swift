@@ -242,7 +242,7 @@ final class Renderer {
     private var spots: [SIMD4<Float>] = [], spotsOf = 0
     /// Làm mờ phông. Trả về ảnh cùng cỡ với `raw`.
     private func defocus(_ cb: MTLCommandBuffer, _ s: Source, _ g: Geometry, _ f: Params.Focus, _ raw: MTLTexture, _ thumb: MTLTexture, _ spare: MTLTexture?, _ rough: Bool) -> MTLTexture? {
-        let sub = s.focusSubject(), lens = Lens.at(f.bl), point = f.bx >= 0, m = point ? nil : sub.matte(f.bs)
+        let sub = s.focusSubject(), lens = Lens.at(f.bl), point = f.bx >= 0, m = point ? sub.pointMatte(at: CGPoint(x: CGFloat(f.bx), y: CGFloat(f.by))) : sub.matte(f.bs)
         let k = min(1, 2400 / Double(max(g.width, g.height))), w = max(8, Int(Double(g.width) * k)), h = max(8, Int(Double(g.height) * k))
         // giữ sẵn cả bộ đệm lúc kéo lẫn lúc buông, để chạm tay vào hay nhấc tay lên không phải xin lại bộ nhớ
         let n = rough ? 2 : 1, tag = rough ? "keo" : ""
