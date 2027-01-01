@@ -880,4 +880,30 @@ final class Tay: XCTestCase {
             sleep(k == "toin" ? 40 : 5); audit(k); alive("soát " + k)
         }
     }
+
+    /// Video thành ảnh phơi sáng bằng tiếng Anh: chữ tiến độ, lời báo, nút đều phải tiếng Anh; gộp xong, Tự động, lưu được.
+    func test45PhoiSangAnh() {
+        let v = "/tmp/thu.mov"; if !FileManager.default.fileExists(atPath: v) { print("TAY 46videoanh BO QUA: thiếu video thử"); return }
+        bai = "46videoanh"; step = 0
+        let viet = CharacterSet(charactersIn: "ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịĩọỏốồổỗộớờởỡợụủũứừửữựỳỵỷỹĂÂĐÊÔƠƯẠẢẤẦẨẪẬẮẰẲẴẶẸẺẼẾỀỂỄỆỈỊĨỌỎỐỒỔỖỘỚỜỞỠỢỤỦŨỨỪỬỮỰỲỴỶỸàáèéìíòóùúýÀÁÈÉÌÍÒÓÙÚÝãõÃÕ")
+        var seen = Set<String>(["Nắng Film 2"])
+        func scan(_ s: String) {
+            let d = app.debugDescription, re = try! NSRegularExpression(pattern: "(?:label|value|placeholderValue): '([^']*)'")
+            let all = re.matches(in: d, range: NSRange(d.startIndex..., in: d)).compactMap { Range($0.range(at: 1), in: d).map { String(d[$0]) } }
+            for t in all where t.unicodeScalars.contains(where: viet.contains) && !seen.contains(t) { seen.insert(t); note("CHUA DICH [\(s)] \(t)") }
+        }
+        app.terminate(); app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]; app.launchEnvironment = ["NF_PHOTO": "/tmp/anh/danglong1.jpg", "NF_FILM": v, "NF_DAQUEN": "1"]; app.launch()
+        let merging = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Merging video'")).firstMatch
+        let t0 = Date(); var saw = false
+        while Date().timeIntervalSince(t0) < 400 { scan("gop"); if merging.exists { if !saw { saw = true; shot("gop") } } else if saw { break }; usleep(700_000) }
+        if !saw { note("LOI: không thấy chữ 'Merging video' khi gộp video bằng tiếng Anh"); shot("khongthay") }
+        let save = app.buttons["Save"].firstMatch; let end = Date().addingTimeInterval(240); while Date() < end && !(save.exists && save.isEnabled) { scan("cho"); usleep(500_000) }
+        note(String(format: "gộp video và mở ảnh xong sau %.0f giây", Date().timeIntervalSince(t0))); shot("xong"); scan("xong")
+        let go = app.buttons["Start"].firstMatch; if go.exists { go.tap(); sleep(1) }
+        let auto = app.buttons["Auto"].firstMatch; if auto.exists { auto.tap(); sleep(1); let e2 = Date().addingTimeInterval(240); while Date() < e2 && !(save.exists && save.isEnabled) { scan("auto"); usleep(500_000) } }
+        save.tap(); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Saved'")).firstMatch
+        let e3 = Date().addingTimeInterval(240); while Date() < e3 && !ok.exists { scan("luu"); usleep(500_000) }
+        if ok.exists { note(ok.label) } else { note("LOI: không thấy báo Saved") }; shot("luu"); alive("video tiếng Anh")
+        note("tổng chữ chưa dịch: \(seen.count - 1)")
+    }
 }
