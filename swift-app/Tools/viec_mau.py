@@ -15,7 +15,7 @@ for f in sorted(os.listdir(a)):
     if os.environ.get('BO') == 'anh_mu':      # đoán mù: chỉ nút Đậm chất film, bỏ ngày và viền, cùng cỡ với ảnh quét
         J.append({'in': p, 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'scene': True, 'side': 1024, 'p': goc})
         J.append({'in': p, 'out': f'{o}/{n}_dc0.png', 'scene': True, 'film': 0, 'side': 1024, 'p': {'date': False, 'frame': 0}})
-        c = 'nang' if n.startswith('muN') else 'dung' if n.startswith('muD') else MU[k % len(MU)]; k += 1      # đoán mù cho máy ảnh: mỗi ảnh một máy, xoay vòng; ảnh muN* chỉ máy Nắng (máy mặc định)
+        c = 'nang' if n.startswith('muN') else 'dung' if n.startswith('muD') else 'dem' if n.startswith('muE') else MU[k % len(MU)]; k += 1      # đoán mù cho máy ảnh: mỗi ảnh một máy, xoay vòng; ảnh muN* chỉ máy Nắng (máy mặc định)
         J.append({'in': p, 'out': f'{o}/{n}_M{c}.png', 'cam': c, 'auto': True, 'side': 1024, 'p': {'date': False, 'frame': 0}})
         J.append({'in': p, 'out': f'{o}/{n}_T{(k - 1) % 3}.png', 'scene': True, 'beauty': (k - 1) % 3, 'side': 1024, 'p': {'date': False, 'frame': 0}}); continue     # đoán mù cho nút Tự động: lần bấm 1 đến 3 xoay vòng
     J.append({'in': p, 'out': f'{o}/{n}_0goc.png', 'look': 'goc', 'scene': True, 'side': 900, 'p': goc, 'nhin': f'{o}/{n}_nguoi.png'})
