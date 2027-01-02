@@ -1141,4 +1141,77 @@ final class Tay: XCTestCase {
         press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
         if ok.waitForExistence(timeout: 300) { note(ok.label) } else { note("LOI: có vùng sáng rồi không lưu được") }; shot("luu"); alive("lưu")
     }
+
+    /// Mọi khung ảnh: chọn từng khung rồi lưu, ghi cỡ ảnh lưu ra; chú thích Ảnh lấy liền gõ dài thì cắt ở 40 chữ, có dấu tiếng Việt; in ngày ba màu; về Không thì cỡ như ảnh gốc.
+    func test55Khung() {
+        let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 56khung BO QUA: thiếu ảnh"); return }
+        bai = "56khung"; step = 0; start(photo)
+        func save(_ k: String) -> String {
+            press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            if ok.waitForExistence(timeout: 300) { note(k + ": " + ok.label); let l = ok.label; sleep(3); return l }; note("LOI: khung \(k) không lưu được"); return ""
+        }
+        let base = save("trước khi chọn khung")
+        press("Cắt, khung"); sleep(1); let kb = app.buttons["Khung"].firstMatch; if kb.waitForExistence(timeout: 4) { kb.tap(); sleep(1) }
+        for n in ["Viền trắng", "Ảnh lấy liền", "Cuộn film", "Rạp phim", "Viền phim", "Không"] {
+            let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch
+            guard b.waitForExistence(timeout: 4), reveal(b) else { note("LOI: không thấy khung \(n)"); continue }
+            b.tap(); idle(); alive(n)
+            if !b.isSelected { note("LOI: bấm khung \(n) mà khung chưa được chọn") }
+            if n == "Ảnh lấy liền" {
+                let f = app.textFields.firstMatch
+                if f.waitForExistence(timeout: 4) { f.tap(); f.typeText("Chiều Hà Nội, phố cổ đông vui quá trời ơi là vui luôn"); app.keyboards.buttons.element(boundBy: app.keyboards.buttons.count - 1).tap(); usleep(600_000)
+                    let v = (f.value as? String) ?? ""; note("chú thích: \(v) (\(v.count) chữ)"); if v.count > 40 { note("LOI: chú thích dài hơn 40 chữ") }; if !v.hasPrefix("Chiều Hà Nội") { note("LOI: chú thích mất dấu tiếng Việt") }
+                    if app.keyboards.count > 0 { note("LOI: bấm Xong mà bàn phím không đóng") }
+                } else { note("LOI: khung Ảnh lấy liền không có ô viết chú thích") }
+            }
+            shot(n.replacingOccurrences(of: " ", with: ""))
+            let l = save(n); if n == "Không", !base.isEmpty, l != base { note("LOI: về khung Không mà cỡ ảnh khác ban đầu: \(l) / \(base)") }
+            press("Cắt, khung"); if kb.exists { kb.tap() }; usleep(500_000)
+        }
+        let d = app.buttons["In ngày"].firstMatch
+        if d.waitForExistence(timeout: 4) { if !d.isSelected { d.tap(); usleep(500_000) }
+            for c in ["Đỏ", "Trắng", "Cam"] { let b = app.buttons[c].firstMatch; if b.waitForExistence(timeout: 3) { b.tap(); idle(); if !b.isSelected { note("LOI: màu ngày \(c) bấm không nhận") }; shot("ngay" + c) } else { note("LOI: không thấy màu ngày \(c)") } }
+            _ = save("ngày màu cam") } else { note("LOI: không thấy nút In ngày") }
+    }
+
+    /// Xóa phông: đủ 11 ống kính bấm được, ảnh có đổi; Độ xóa và Đốm sáng hết cỡ; chạm đổi chỗ nét rồi Tự chọn; lưu ba ống kính khác nhau, đo thời gian lưu.
+    func test56XoaPhong() {
+        let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 57xoaphong BO QUA: thiếu ảnh"); return }
+        bai = "57xoaphong"; step = 0; start(photo)
+        func grab() -> [UInt8] {
+            guard let cg = XCUIScreen.main.screenshot().image.cgImage, let c = cg.cropping(to: CGRect(x: 0, y: Double(cg.height) * 0.14, width: Double(cg.width), height: Double(cg.height) * 0.56)) else { return [] }
+            var px = [UInt8](repeating: 0, count: 64 * 64)
+            let ctx = CGContext(data: &px, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 64, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+            ctx.draw(c, in: CGRect(x: 0, y: 0, width: 64, height: 64)); return px
+        }
+        func diff(_ a: [UInt8], _ b: [UInt8]) -> Double { guard a.count == b.count, !a.isEmpty else { return -1 }; return zip(a, b).map { abs(Double($0) - Double($1)) }.reduce(0, +) / Double(a.count) }
+        let plain = grab()
+        press("Xóa phông"); let t0 = Date(); let busy = app.staticTexts["Đang đo xa gần…"]
+        while busy.exists && Date().timeIntervalSince(t0) < 240 { usleep(300_000) }; note(String(format: "đo xa gần xong sau %.1f giây", Date().timeIntervalSince(t0))); idle()
+        var last = grab(), shots = 0
+        for n in ["Tròn mềm", "Kem mịn", "Mơ màng", "Bong bóng", "Xoáy", "Điện ảnh", "Lục giác", "Trái tim", "Ngôi sao", "Dải nét", "Lia máy"] {
+            let b = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", n)).firstMatch
+            guard b.waitForExistence(timeout: 4), reveal(b) else { note("LOI: không thấy ống kính \(n)"); continue }
+            b.tap(); idle(); alive(n); let g = grab(); note(String(format: "%@: khác ảnh gốc %.1f, khác ống trước %.1f", n, diff(g, plain), diff(g, last)))
+            if diff(g, plain) < 0.5 { note("LOI: bấm ống kính \(n) mà ảnh không xóa phông") }; last = g
+            if ["Tròn mềm", "Trái tim", "Lia máy"].contains(n) { shot(n.replacingOccurrences(of: " ", with: "")); shots += 1
+                let s0 = Date(); press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+                if ok.waitForExistence(timeout: 300) { note(String(format: "%@ lưu sau %.1f giây: %@", n, Date().timeIntervalSince(s0), ok.label)) } else { note("LOI: ống kính \(n) không lưu được") }; sleep(3) }
+        }
+        for t in ["Độ xóa", "Đốm sáng"] {
+            let chip = app.buttons[t].firstMatch; if chip.exists { chip.tap(); usleep(400_000) }
+            let sl = app.otherElements[t].firstMatch; guard sl.exists else { note("LOI: không thấy thanh \(t)"); continue }
+            for (dir, k) in [(1.0, "max"), (-1.0, "min")] {
+                for _ in 0..<2 { let c = sl.coordinate(withNormalizedOffset: CGVector(dx: dir > 0 ? 0.05 : 0.78, dy: 0.5)); c.press(forDuration: 0.05, thenDragTo: c.withOffset(CGVector(dx: sl.frame.width * 0.72 * dir, dy: 0))); usleep(200_000) }
+                idle(); alive(t + k); note("\(t) \(k) = " + ((sl.value as? String) ?? "?") + String(format: ", khác ảnh gốc %.1f", diff(grab(), plain))); shot(t.replacingOccurrences(of: " ", with: "") + k)
+                if t == "Độ xóa", k == "min", diff(grab(), plain) > 6 { note("độ xóa về 0 mà ảnh vẫn khác gốc nhiều") }
+            }
+            let c = sl.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)); c.press(forDuration: 0.05, thenDragTo: c.withOffset(CGVector(dx: sl.frame.width * 0.5, dy: 0))); idle()
+        }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.2)).tap(); idle()
+        let auto = app.buttons["Tự chọn"].firstMatch
+        if auto.waitForExistence(timeout: 5) { note("chạm đổi chỗ nét: hiện nút Tự chọn"); shot("donet"); auto.tap(); idle(); if auto.exists { note("LOI: bấm Tự chọn rồi nút vẫn còn") } } else { note("LOI: chạm lên ảnh mà không đổi chỗ nét (không hiện Tự chọn)") }
+        press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+        if ok.waitForExistence(timeout: 300) { note("cuối: " + ok.label) } else { note("LOI: không lưu được sau khi đổi chỗ nét") }; alive("lưu")
+    }
 }
