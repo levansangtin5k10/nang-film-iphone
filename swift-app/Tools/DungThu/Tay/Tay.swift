@@ -1170,7 +1170,7 @@ final class Tay: XCTestCase {
         }
         let d = app.buttons["In ngày"].firstMatch
         if d.waitForExistence(timeout: 4) { if !d.isSelected { d.tap(); usleep(500_000) }
-            for c in ["Cam", "Đỏ", "Trắng"] { let b = app.buttons[c].firstMatch; if b.waitForExistence(timeout: 3) { b.tap(); idle(); if !b.isSelected { note("LOI: màu ngày \(c) bấm không nhận") }; shot("ngay" + c) } else { note("LOI: không thấy màu ngày \(c)") } }
-            _ = save("ngày màu trắng") } else { note("LOI: không thấy nút In ngày") }
+            for c in ["Đỏ", "Trắng", "Cam"] { let b = app.buttons[c].firstMatch; if b.waitForExistence(timeout: 3) { b.tap(); idle(); if !b.isSelected { note("LOI: màu ngày \(c) bấm không nhận") }; shot("ngay" + c) } else { note("LOI: không thấy màu ngày \(c)") } }
+            _ = save("ngày màu cam") } else { note("LOI: không thấy nút In ngày") }
     }
 }
