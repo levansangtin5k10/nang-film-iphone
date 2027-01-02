@@ -1107,4 +1107,38 @@ final class Tay: XCTestCase {
             if ok.waitForExistence(timeout: 300) { note(k + ": " + ok.label) } else { note("LOI: kéo hết cỡ về \(k) rồi không lưu được") }; shot("luu_" + k); sleep(3)
         }
     }
+
+    /// Điểm sáng: chạm đặt vùng thì chỗ đó sáng lên còn chỗ xa không đổi; Bên ngoài thì ngược lại; kéo vùng đi thì chỗ sáng đi theo; Bỏ thì về như cũ; hoàn tác được; lưu được.
+    func test54DiemSang() {
+        let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 55diemsang BO QUA: thiếu ảnh"); return }
+        bai = "55diemsang"; step = 0; start(photo)
+        func box(_ x: Double, _ y: Double) -> Double {
+            guard let cg = XCUIScreen.main.screenshot().image.cgImage, let c = cg.cropping(to: CGRect(x: Double(cg.width) * (x - 0.06), y: Double(cg.height) * (y - 0.03), width: Double(cg.width) * 0.12, height: Double(cg.height) * 0.06)) else { return -1 }
+            var px = [UInt8](repeating: 0, count: 4)
+            let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.draw(c, in: CGRect(x: 0, y: 0, width: 1, height: 1)); return (Double(px[0]) + Double(px[1]) + Double(px[2])) / 3
+        }
+        let A = (0.3, 0.3), B = (0.7, 0.62)
+        func both(_ k: String) -> (Double, Double) { idle(); usleep(600_000); let r = (box(A.0, A.1), box(B.0, B.1)); note(String(format: "%@: gần %.0f, xa %.0f", k, r.0, r.1)); return r }
+        press("Chỉnh màu"); sleep(1); let sub = app.buttons["Điểm sáng"].firstMatch
+        guard sub.waitForExistence(timeout: 5) else { note("LOI: không thấy mục Điểm sáng"); return }; sub.tap(); sleep(1)
+        let o = both("trước khi chạm")
+        app.coordinate(withNormalizedOffset: CGVector(dx: A.0, dy: A.1)).tap(); sleep(1)
+        if !app.buttons["Bỏ"].firstMatch.waitForExistence(timeout: 4) { note("LOI: chạm lên ảnh mà không đặt vùng sáng (không hiện nút Bỏ)") }
+        let sl = app.otherElements["Sáng"].firstMatch
+        if sl.exists { let c = sl.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)); c.press(forDuration: 0.05, thenDragTo: c.withOffset(CGVector(dx: sl.frame.width * 0.6, dy: 0))); note("thanh Sáng = " + ((sl.value as? String) ?? "?")) } else { note("LOI: không thấy thanh Sáng") }
+        let on = both("vùng sáng ở chỗ gần"); shot("dat")
+        if on.0 < o.0 + 12 { note("LOI: đặt vùng sáng mà chỗ chạm không sáng lên") }; if abs(on.1 - o.1) > 10 { note("LOI: đặt vùng sáng mà chỗ xa cũng đổi") }
+        let out = app.buttons["Bên ngoài"].firstMatch
+        if out.exists { out.tap(); let v = both("Bên ngoài"); shot("benngoai"); if v.1 < o.1 + 12 { note("LOI: bấm Bên ngoài mà chỗ xa không sáng lên") }; if abs(v.0 - o.0) > 12 { note("LOI: bấm Bên ngoài mà chỗ chạm vẫn đổi") }; out.tap(); usleep(500_000) } else { note("LOI: không thấy nút Bên ngoài") }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: A.0, dy: A.1)); from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: B.0, dy: B.1)))
+        let mv = both("kéo vùng sang chỗ xa"); shot("keo")
+        if mv.1 < o.1 + 12 { note("LOI: kéo vùng sáng đi mà chỗ mới không sáng") }; if mv.0 > o.0 + 10 { note("LOI: kéo vùng sáng đi mà chỗ cũ vẫn sáng") }
+        let undo = app.buttons["Hoàn tác"].firstMatch
+        if undo.exists && undo.isEnabled { undo.tap(); let u = both("hoàn tác bước kéo"); if u.0 < o.0 + 12 { note("LOI: hoàn tác bước kéo mà vùng sáng không về chỗ cũ") } } else { note("không thấy nút Hoàn tác") }
+        if app.buttons["Bỏ"].firstMatch.exists { app.buttons["Bỏ"].firstMatch.tap(); let b = both("bấm Bỏ"); shot("bo"); if abs(b.0 - o.0) > 8 || abs(b.1 - o.1) > 8 { note("LOI: bấm Bỏ mà ảnh không về như trước") }; if app.buttons["Bỏ"].firstMatch.exists { note("LOI: bấm Bỏ rồi nút Bỏ vẫn còn") } }
+        app.coordinate(withNormalizedOffset: CGVector(dx: B.0, dy: B.1)).tap(); sleep(1); _ = both("đặt lại ở chỗ xa rồi lưu")
+        press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+        if ok.waitForExistence(timeout: 300) { note(ok.label) } else { note("LOI: có vùng sáng rồi không lưu được") }; shot("luu"); alive("lưu")
+    }
 }
