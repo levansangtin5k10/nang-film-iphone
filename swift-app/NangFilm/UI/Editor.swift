@@ -221,6 +221,12 @@ final class Editor {
     /// Kiểu màu bạn tự đặt tên và giữ lại, nằm đầu dải máy ảnh.
     struct Style: Codable, Identifiable { var id: String, name: String, p: Params }
     private(set) var styles: [Style] = Editor.readStyles()
+    /// Tên kiểu tối đa 24 ký tự: dài hơn thì cắt ở khoảng trắng gần nhất, không cắt giữa chữ.
+    static func shortName(_ t: String) -> String {
+        guard t.count > 24 else { return t }
+        let c = t.prefix(24); if let sp = c.lastIndex(of: " "), c.distance(from: c.startIndex, to: sp) >= 8 { return String(c[..<sp]) + "…" }
+        return String(t.prefix(23)) + "…"
+    }
     nonisolated private static var stylesFile: URL { folder.deletingLastPathComponent().appendingPathComponent("kieu-cua-toi.json") }
     /// Đọc từng kiểu qua `restore` để bản app sau thêm thông số mới vẫn mở được kiểu cũ.
     nonisolated private static func readStyles() -> [Style] {
@@ -237,7 +243,7 @@ final class Editor {
     func addStyle(_ name: String) {
         let t = name.trimmingCharacters(in: .whitespaces); var n = styles.count + 1
         while styles.contains(where: { $0.name == tr("Kiểu %ld", n) }) { n += 1 }
-        let s = Style(id: UUID().uuidString, name: String((t.isEmpty ? tr("Kiểu %ld", n) : t).prefix(24)), p: p)
+        let s = Style(id: UUID().uuidString, name: Self.shortName(t.isEmpty ? tr("Kiểu %ld", n) : t), p: p)
         styles.insert(s, at: 0); writeStyles(); Haptic.done(); flash(tr("Đã giữ kiểu %@", s.name))
         if let src = source { let q = p, id = loadID; Task.detached(priority: .userInitiated) { await self.draw([("s" + s.id, q)], src, id) } }
     }
