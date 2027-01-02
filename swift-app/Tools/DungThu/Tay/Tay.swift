@@ -1141,4 +1141,36 @@ final class Tay: XCTestCase {
         press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
         if ok.waitForExistence(timeout: 300) { note(ok.label) } else { note("LOI: có vùng sáng rồi không lưu được") }; shot("luu"); alive("lưu")
     }
+
+    /// Mọi khung ảnh: chọn từng khung rồi lưu, ghi cỡ ảnh lưu ra; chú thích Ảnh lấy liền gõ dài thì cắt ở 40 chữ, có dấu tiếng Việt; in ngày ba màu; về Không thì cỡ như ảnh gốc.
+    func test55Khung() {
+        let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 56khung BO QUA: thiếu ảnh"); return }
+        bai = "56khung"; step = 0; start(photo)
+        func save(_ k: String) -> String {
+            press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            if ok.waitForExistence(timeout: 300) { note(k + ": " + ok.label); let l = ok.label; sleep(3); return l }; note("LOI: khung \(k) không lưu được"); return ""
+        }
+        let base = save("trước khi chọn khung")
+        press("Cắt, khung"); sleep(1); let kb = app.buttons["Khung"].firstMatch; if kb.waitForExistence(timeout: 4) { kb.tap(); sleep(1) }
+        for n in ["Viền trắng", "Ảnh lấy liền", "Cuộn film", "Rạp phim", "Viền phim", "Không"] {
+            let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch
+            guard b.waitForExistence(timeout: 4), reveal(b) else { note("LOI: không thấy khung \(n)"); continue }
+            b.tap(); idle(); alive(n)
+            if !b.isSelected { note("LOI: bấm khung \(n) mà khung chưa được chọn") }
+            if n == "Ảnh lấy liền" {
+                let f = app.textFields.firstMatch
+                if f.waitForExistence(timeout: 4) { f.tap(); f.typeText("Chiều Hà Nội, phố cổ đông vui quá trời ơi là vui luôn"); app.keyboards.buttons.element(boundBy: app.keyboards.buttons.count - 1).tap(); usleep(600_000)
+                    let v = (f.value as? String) ?? ""; note("chú thích: \(v) (\(v.count) chữ)"); if v.count > 40 { note("LOI: chú thích dài hơn 40 chữ") }; if !v.hasPrefix("Chiều Hà Nội") { note("LOI: chú thích mất dấu tiếng Việt") }
+                    if app.keyboards.count > 0 { note("LOI: bấm Xong mà bàn phím không đóng") }
+                } else { note("LOI: khung Ảnh lấy liền không có ô viết chú thích") }
+            }
+            shot(n.replacingOccurrences(of: " ", with: ""))
+            let l = save(n); if n == "Không", !base.isEmpty, l != base { note("LOI: về khung Không mà cỡ ảnh khác ban đầu: \(l) / \(base)") }
+            press("Cắt, khung"); if kb.exists { kb.tap() }; usleep(500_000)
+        }
+        let d = app.buttons["In ngày"].firstMatch
+        if d.waitForExistence(timeout: 4) { if !d.isSelected { d.tap(); usleep(500_000) }
+            for c in ["Cam", "Đỏ", "Trắng"] { let b = app.buttons[c].firstMatch; if b.waitForExistence(timeout: 3) { b.tap(); idle(); if !b.isSelected { note("LOI: màu ngày \(c) bấm không nhận") }; shot("ngay" + c) } else { note("LOI: không thấy màu ngày \(c)") } }
+            _ = save("ngày màu trắng") } else { note("LOI: không thấy nút In ngày") }
+    }
 }
