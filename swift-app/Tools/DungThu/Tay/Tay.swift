@@ -996,4 +996,27 @@ final class Tay: XCTestCase {
         app.terminate(); start(p2); press("Máy ảnh"); sleep(2)
         note(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kiểu của tôi'")).firstMatch.exists ? "LOI: đã xóa kiểu mà mở lại vẫn còn" : "xóa kiểu xong mở lại không còn"); shot("cuoi"); alive("kiểu riêng")
     }
+
+    /// Cắt theo tỉ lệ: mỗi tỉ lệ lưu ra ảnh đúng tỉ lệ đó (sai dưới 1%), xoay 90 độ thì "Gốc" đổi chiều, tỉ lệ vẫn đúng sau khi xoay và lật.
+    func test50CatTiLe() {
+        let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 51tile BO QUA: thiếu ảnh"); return }
+        bai = "51tile"; step = 0; start(photo)
+        press("Cắt, khung"); sleep(1)
+        func save(_ k: String) -> (Int, Int)? {
+            press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            guard ok.waitForExistence(timeout: 240) else { note("LOI: \(k) không lưu được"); return nil }
+            let n = ok.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }; shot(k)
+            usleep(2_800_000); return n.count >= 2 ? (n[0], n[1]) : nil
+        }
+        guard let g = save("goc") else { return }; note("gốc \(g.0)×\(g.1)")
+        for (name, want) in [("1:1", 1.0), ("4:5", 0.8), ("9:16", 0.5625), ("16:9", 16.0 / 9), ("3:2", 1.5)] {
+            press(name); idle()
+            if let d = save("tl_" + name.replacingOccurrences(of: ":", with: "_")) { let r = Double(d.0) / Double(d.1); note(String(format: "%@: %d×%d, tỉ lệ %.4f", name, d.0, d.1, r)); if abs(r / want - 1) > 0.01 { note("LOI: chọn \(name) mà ảnh lưu ra \(d.0)×\(d.1)") } }
+        }
+        press("Gốc"); idle(); press("Xoay"); idle()
+        if let d = save("xoay_goc") { note("xoay 90 độ, Gốc: \(d.0)×\(d.1)"); if !(d.0 == g.1 && d.1 == g.0) { note("LOI: xoay 90 độ mà ảnh Gốc lưu ra \(d.0)×\(d.1), mong \(g.1)×\(g.0)") } }
+        press("4:5"); idle(); press("Lật"); idle()
+        if let d = save("xoay_45_lat") { let r = Double(d.0) / Double(d.1); note(String(format: "xoay + 4:5 + lật: %d×%d, tỉ lệ %.4f", d.0, d.1, r)); if abs(r / 0.8 - 1) > 0.01 { note("LOI: xoay rồi chọn 4:5 mà ảnh lưu ra \(d.0)×\(d.1)") } }
+        alive("cắt tỉ lệ")
+    }
 }
