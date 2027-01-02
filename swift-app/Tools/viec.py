@@ -83,7 +83,7 @@ if os.environ.get('LA'):
             ('0goc', dict(p=goc)), ('ong0', dict(p=dict(goc, bo=.42))), ('ong1', dict(p=dict(goc, bo=.42, bl=1))), ('ongcham', dict(p=dict(goc, bo=.42, bl=1, bx=.5, by=.75))))]
         # chạm lấy nét vào vật mảnh ở gần (ống hút, lưng ghế, ghế quầy): vật đó phải nét, viền không nhòe (ảnh quán của Sang, bản 405)
         J += [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_ongtay.png', 'side': 1200, 'scene': True, 'look': 'goc', 'p': dict(goc, bo=.55, bl=1, bx=x, by=y)}
-              for n, x, y in (('trasua0', .42, .32), ('banan0', .12, .62), ('bepnha1', .76, .78)) if os.path.exists(f'{a}/{n}.jpg')]
+              for n, x, y in (('trasua0', .42, .32), ('banan0', .12, .62), ('bepnha1', .76, .78), ('banan0', .57, .66)) if os.path.exists(f'{a}/{n}.jpg')]
     elif os.environ.get('ONG'):     # soi bong bóng trên ảnh ngoài trời nhiều lá (các ảnh này đã dùng để chỉnh, không còn là ảnh lạ)
         K = [f'{n}{i}' for n in ('dandan', 'trasua', 'meoden', 'hoahong', 'caycanh', 'aodai', 'chochay', 'dachau', 'rung', 'tocbay', 'mu', 'nonla', 'kinh', 'tocnang', 'gainang') for i in (0, 1)]
         J = [{'in': f'{a}/{n}.jpg', 'out': f'{o}/{n}_{t}.png', 'side': 1200, 'scene': True, **k} for n in K if os.path.exists(f'{a}/{n}.jpg') for t, k in (
