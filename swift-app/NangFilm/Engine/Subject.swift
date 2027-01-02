@@ -70,8 +70,9 @@ final class Subject: @unchecked Sendable {
         if crowd { auto = [] } else if auto.isEmpty && s.scene.hasPerson { person = s.scene.mask }
         // tranh vẽ, bản khắc chụp lại: mặt giấy phẳng nên nét đều. Máy đo xa gần vẫn đoán ra nổi khối theo nét vẽ, làm mờ theo đó thì loang lổ (tocxoan1, tocbay0)
         if s.scene.flat { auto = []; person = nil; if !depthPx.isEmpty { depthPx = [Float](repeating: 0.5, count: depthPx.count); depth = GPU.shared.r8(depthPx.map { UInt8($0 * 255) }, dw, dh) } }
-        // không có chủ thể để tách thì ảnh nét mờ hoàn toàn theo độ gần, nên ngọn cây và mái nhà phải thật gọn
-        if auto.isEmpty && person == nil && !shot.isEmpty && !s.scene.flat { depthPx = Near.crisp(depthPx, shot, dw, dh, upTo: { min($0 * 1.6 + 0.1, $0 + 0.2) }(findMiddle())); depth = GPU.shared.r8(depthPx.map { UInt8($0 * 255) }, dw, dh) }
+        // ngọn cây và mái nhà in lên trời phải thật gọn
+        // có chủ thể cũng vậy: tán cây sau lưng in lên trời mà nửa nét nửa mờ thì mép lá bị cắt như dán, phần lá ngoài nhòe thành bóng tối loang ra trời (ảnh Sang bản 433; chuẩn: ảnh Fuji của Sang, mép cây mềm, không viền)
+        if !shot.isEmpty && !s.scene.flat { depthPx = Near.crisp(depthPx, shot, dw, dh, upTo: { min($0 * 1.6 + 0.1, $0 + 0.2) }(findMiddle())); depth = GPU.shared.r8(depthPx.map { UInt8($0 * 255) }, dw, dh) }
         shot = []; airy = haze(); middle = findMiddle(); isCloseUp = checkCloseUp()
     }
 
