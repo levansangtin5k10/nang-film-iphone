@@ -925,4 +925,18 @@ final class Tay: XCTestCase {
             shot(k + "_luu"); _ = img
         }
     }
+
+    /// Tờ in thử với ảnh định dạng lạ: ảnh dọc bằng cờ xoay EXIF phải đứng như ảnh gốc, HEIC, PNG, xám, TIFF đều lên màu, lưu được.
+    func test47ToDinhDang() {
+        let a = ["/tmp/anh/danglong1.jpg", "/tmp/anh/dd_xoay.jpg", "/tmp/anh/dd_heic.heic", "/tmp/anh/dd_png.png", "/tmp/anh/dd_xam.jpg", "/tmp/anh/dd_tiff.tiff"].filter { FileManager.default.fileExists(atPath: $0) }
+        if a.count < 3 { print("TAY 48todd BO QUA: thiếu ảnh thử"); return }
+        bai = "48todd"; step = 0; note("ảnh: " + a.map { ($0 as NSString).lastPathComponent }.joined(separator: ", ") + " (ô 1 là ảnh gốc, ô 2 là ảnh xoay bằng cờ EXIF: hai ô phải giống nhau)")
+        app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_TO": a.joined(separator: ",")]; app.launch()
+        let save = app.buttons["luuto"].firstMatch; if !save.waitForExistence(timeout: 180) { note("LOI: không mở được tờ in thử"); return }
+        var ok = false; let t0 = Date(); for _ in 0..<300 { if save.isEnabled { ok = true; break }; sleep(1) }
+        note(ok ? "lên màu \(Int(Date().timeIntervalSince(t0))) giây" : "LOI: tờ định dạng lạ lên màu quá 300 giây"); sleep(3); shot("to")
+        app.buttons["Khung dọc"].firstMatch.tap(); sleep(5); shot("doc")
+        save.tap(); let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if allow.waitForExistence(timeout: 12) { allow.tap() }
+        if !app.buttons["Chia sẻ"].firstMatch.waitForExistence(timeout: 240) { note("LOI: không lưu được tờ định dạng lạ") }; alive("tờ định dạng lạ"); shot("luu")
+    }
 }
