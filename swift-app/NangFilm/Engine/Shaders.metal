@@ -444,12 +444,14 @@ struct FocusU {
 constexpr sampler linM(coord::normalized, address::clamp_to_edge, filter::linear, mip_filter::linear);
 
 /// Vòng mờ của ống kính tỉ lệ thẳng với độ lệch độ gần. Phông xa nhất luôn mờ đủ, dù chủ thể đứng gần hay xa.
+// độ mờ bắt đầu từ 0 với độ dốc 0 rồi mới lên thẳng: chỗ nét chuyển sang mờ êm như ống kính thật, không có một đường gãy (ảnh Fuji X-T30 của Sang)
+static float ease(float x) { x = max(x, 0.); if (x >= .3) return x; float t = x / .3; return .3 * t * t * (2. - t); }
 static float lensCoc(float d0, float d, float lead, float far, float calm) {
     float e = d0 - d;
-    if (e <= 0.) return clamp((-e - .06 - .08 * calm - lead) / (.5 + .3 * calm), 0., 1.);
+    if (e <= 0.) return min(1., ease((-e - .06 - .08 * calm - lead) / (.5 + .3 * calm)));
     // sau chủ thể: lớp giữa mờ vừa, lớp xa nhất mới mờ hết cỡ, nên phông còn thấy nhiều lớp chứ không bệt thành một mảng
     float x = (e - min(.035 + .045 * calm, far * (.18 + .1 * calm))) / far, most = max(1., d0 / far - .18);
-    return x < .6 ? max(x, 0.) : min(1., .6 + .4 * pow((x - .6) / (most - .6), .6));
+    return x < .6 ? ease(x) : min(1., .6 + .4 * pow((x - .6) / (most - .6), .6));
 }
 /// r: độ mờ của phông tại đây (0..1), g: phần chủ thể giữ nét, tính từ màu theo hệ số của Matting
 fragment float4 cocFS(VOut in [[stage_in]], constant FocusU &u [[buffer(0)]], texture2d<float> t [[texture(0)]],
