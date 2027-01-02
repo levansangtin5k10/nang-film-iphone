@@ -1040,4 +1040,39 @@ final class Tay: XCTestCase {
         if ok.waitForExistence(timeout: 240) { let n = ok.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }; note(ok.label); if n.count >= 2 && n[0] != n[1] { note("LOI: mở lại mất cắt 1:1, lưu ra \(n[0])×\(n[1])") } } else { note("LOI: không lưu được sau khi đổi tiếng") }
         alive("đổi tiếng mở lại")
     }
+
+    /// Mọi thanh chỉnh kéo hết cỡ về một phía (tối đa rồi tối thiểu): ảnh không được đen kịt, trắng xóa hay ra màu lạ vì tràn số, lưu vẫn được, không văng.
+    func test52CucTri() {
+        let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 53cuctri BO QUA: thiếu ảnh"); return }
+        bai = "53cuctri"; step = 0; start(photo)
+        func mean() -> (Double, Double, Double) {
+            guard let cg = XCUIScreen.main.screenshot().image.cgImage else { return (-1, -1, -1) }
+            let r = CGRect(x: 0, y: Double(cg.height) * 0.16, width: Double(cg.width), height: Double(cg.height) * 0.42)
+            guard let c = cg.cropping(to: r) else { return (-1, -1, -1) }
+            var px = [UInt8](repeating: 0, count: 4)
+            let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.interpolationQuality = .medium; ctx.draw(c, in: CGRect(x: 0, y: 0, width: 1, height: 1)); return (Double(px[0]), Double(px[1]), Double(px[2]))
+        }
+        let names = ["Độ sáng", "Tương phản", "Vùng sáng", "Vùng tối", "Ấm lạnh", "Sắc hồng", "Độ đậm màu", "Điểm trắng", "Điểm đen", "Nổi chủ thể", "Khử mờ", "Giảm nhiễu",
+                     "Độ nét", "Chiều sâu", "Lớp gần xa", "Hạt film", "Cỡ hạt", "Quầng sáng đỏ", "Tỏa sáng", "Tối góc", "Phai màu", "Màu sâu", "Đẩy, kéo film", "Lọt sáng"]
+        let base = mean(); note(String(format: "màu trung bình ảnh gốc %.0f %.0f %.0f", base.0, base.1, base.2))
+        for (dir, k) in [(1.0, "max"), (-1.0, "min")] {
+            press("Chỉnh màu"); sleep(1); var done: [String] = []
+            for n in names {
+                let chip = app.buttons[n].firstMatch; if !chip.exists { continue }
+                if !reveal(chip) { continue }; chip.tap(); usleep(400_000)
+                let sl = app.otherElements[n].firstMatch; if !sl.exists { continue }
+                let c = sl.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)); c.press(forDuration: 0.05, thenDragTo: c.withOffset(CGVector(dx: 420 * dir, dy: 0)))
+                done.append(n + "=" + ((sl.value as? String) ?? "?")); usleep(300_000)
+            }
+            idle(); alive("kéo hết cỡ " + k); shot("cuctri_" + k)
+            let m = mean(); note("kéo \(done.count) thanh về \(k): " + done.joined(separator: ", ")); note(String(format: "màu trung bình sau khi kéo về %@: %.0f %.0f %.0f", k, m.0, m.1, m.2))
+            if m.0 + m.1 + m.2 < 6 { note("LOI: kéo hết cỡ về \(k) thì ảnh đen kịt") }
+            if m.0 > 252 && m.1 > 252 && m.2 > 252 { note("LOI: kéo hết cỡ về \(k) thì ảnh trắng xóa") }
+            if done.count < 8 { note("LOI: chỉ tìm được \(done.count) thanh chỉnh") }
+            press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            if ok.waitForExistence(timeout: 240) { note(k + ": " + ok.label) } else { note("LOI: kéo hết cỡ về \(k) rồi không lưu được") }; shot("luu_" + k)
+            sleep(3)
+        }
+    }
 }
