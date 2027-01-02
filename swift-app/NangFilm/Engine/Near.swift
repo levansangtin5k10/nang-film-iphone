@@ -80,7 +80,7 @@ enum Near {
             if had[i] < 0.3 || top[i] <= d[i] { return d[i] }
             return d[i] + (top[i] - d[i]) * ramp(0.07, 0.17, e[i]) * ramp(0.3, 0.8, had[i]) * ramp(0.1, 0.28, d[i] / top[i]) * open[i / w] * (1 - ramp(most, most + 0.12, close[i]))     // chưa hề nổi lên thì là cảnh xa, để yên
         }
-        return stand(up, e.map { $0 > 0.07 }, sure, w, h, reach: max(4, long / 32))
+        return stand(up, e.map { $0 > 0.07 }, sure, w, h, reach: max(4, long / 20))
     }
 
     /// Thân và cành mảnh in trên trời: cả cây đứng ở một khoảng cách, nên khúc nào bị đo xa hơn thì lấy theo khúc liền kề.
@@ -97,7 +97,7 @@ enum Near {
         func take(_ i: Int, _ x: Int, _ y: Int, _ s: Int) {
             for (dx, dy) in [(-1, 0), (-1, -1), (0, -1), (1, -1)] {
                 let u = x + dx * s, v = y + dy * s; if u < 0 || v < 0 || u >= w || v >= h { continue }
-                let j = v * w + u, near = o[j]; if solid[j] && near > o[i] && d[i] > near * 0.52 { o[i] = near }
+                let j = v * w + u, near = o[j]; if solid[j] && near > o[i] && d[i] > near * 0.35 { o[i] = near }      // .52 thì cành ngọn cây hoa nhìn ngược lên trời (hoatao1, đo xa gấp đôi tán) bị bỏ lại, mờ nhòe thành bóng tối
             }
         }
         for _ in 0..<3 {
