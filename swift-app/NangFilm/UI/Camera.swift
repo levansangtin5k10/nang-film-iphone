@@ -439,7 +439,7 @@ struct CameraScreen: View {
                 round("person.and.background.dotted", "Chân dung") { if long > 0 { portrait = true; long = 0; shooter.setLong(false) } else { portrait.toggle() }; shooter.setPortrait(portrait); note = tr(portrait ? "Chân dung: xóa phông" : "Tắt chân dung"); fade() }
                     .foregroundStyle(portrait && long == 0 ? Theme.sun : Theme.ink).accessibilityValue(tr(portrait && long == 0 ? "Bật" : "Tắt"))
             } else { Color.clear.frame(width: 46, height: 46) }
-            Spacer(); Text(Catalog.cam(cam)?.title ?? "").font(.system(size: 17, weight: .semibold)); Spacer()
+            Spacer(); Text(shotTitle).font(.system(size: 17, weight: .semibold)); Spacer()
             Button { delay = delay == 0 ? 3 : delay == 3 ? 10 : 0; Haptic.tick(); note = delay == 0 ? tr("Tắt hẹn giờ") : tr("Hẹn giờ %ld giây", delay); fade() } label: {
                 HStack(spacing: 2) { Image(systemName: "timer").font(.system(size: delay == 0 ? 18 : 15, weight: .medium)); if delay > 0 { Text("\(delay)").font(.system(size: 14, weight: .semibold)) } }
                     .frame(width: 46, height: 46).background(Theme.up.opacity(0.6), in: Circle()).foregroundStyle(delay == 0 ? Theme.ink : Theme.sun)
@@ -537,7 +537,11 @@ struct CameraScreen: View {
             }.padding(.horizontal, 4)
             Menu {
                 ForEach(Catalog.cams) { c in Button { pick(c.id); Clack.tick() } label: { if c.id == cam { Label(menuName(c), systemImage: "checkmark") } else { Text(menuName(c)) } } }
-            } label: { FilmCard(name: Catalog.cam(cam)?.title ?? "", colors: Catalog.cam(cam)?.tones ?? [Theme.sun]) }.accessibilityLabel("Đổi film").accessibilityValue(Catalog.cam(cam)?.title ?? "")
+                // đủ mọi màu film như ở dải Film khi chỉnh ảnh, không chỉ 10 máy
+                Menu {
+                    ForEach(Catalog.looks) { l in let id = "l:" + l.id; Button { pick(id); Clack.tick() } label: { let t = ProTag.shows(l.p != 0) ? l.title + "  PRO" : l.title; if id == cam { Label(t, systemImage: "checkmark") } else { Text(t) } } }
+                } label: { Label(cam.hasPrefix("l:") ? tr("Màu film: %@", shotTitle) : tr("Màu film (%ld)", Catalog.looks.count), systemImage: "film") }
+            } label: { FilmCard(name: shotTitle, colors: Catalog.cam(cam)?.tones ?? [Theme.sun, Theme.ink]) }.accessibilityLabel("Đổi film").accessibilityValue(shotTitle)
         }.frame(height: 44)
         .background { Color(white: 0.1).overlay(alignment: .bottom) { Color(white: 0.24).frame(height: 1) }.ignoresSafeArea(edges: .top) }
         .zIndex(1)
@@ -593,9 +597,12 @@ struct CameraScreen: View {
     private func round(_ i: String, _ l: String, _ f: @escaping () -> Void) -> some View {
         Button(action: { Haptic.tick(); f() }) { Image(systemName: i).font(.system(size: 18, weight: .medium)).frame(width: 46, height: 46).background(Theme.up.opacity(0.6), in: Circle()) }.accessibilityLabel(tr(l))
     }
-    private func pick(_ id: String) { cam = id; var p = Params(); p.use(camera: Catalog.cam(id) ?? Catalog.cams[0]); p.frame = 0; finder.params = p }
+    /// Máy đang chọn là một máy ("nang") hay một màu film ("l:<id>").
+    private var shotTitle: String { cam.hasPrefix("l:") ? Catalog.look(String(cam.dropFirst(2))).title : Catalog.cam(cam)?.title ?? "" }
+    private var shotPro: Bool { cam.hasPrefix("l:") ? Catalog.look(String(cam.dropFirst(2))).p != 0 : Catalog.cam(cam)?.p ?? 0 != 0 }
+    private func pick(_ id: String) { cam = id; var p = Params(); p.use(shot: id); p.frame = 0; finder.params = p }
     private func step(_ d: Int) {
-        let L = Catalog.cams, i = L.firstIndex { $0.id == cam } ?? 0; pick(L[(i + d + L.count) % L.count].id); Haptic.tap(); note = Catalog.cam(cam)?.title; fade()
+        let L = Catalog.cams, i = L.firstIndex { $0.id == cam } ?? 0; pick(L[(i + d + L.count) % L.count].id); Haptic.tap(); note = shotTitle; fade()
     }
     /// Lời báo tự tắt. Không nói bao lâu thì theo độ dài chữ: báo một hai chữ (nấc tốc độ, số zoom) 0,8 giây, câu dài đủ lâu để đọc kịp.
     private func fade(_ t: Double? = nil) {
@@ -619,7 +626,7 @@ struct CameraScreen: View {
         if busy || denied { return }
         if left > 0 { waiting?.cancel(); left = 0; key(); return }
         // máy Pro thì cứ ngắm thử thoải mái. Chỉ hỏi mua khi tấm này sẽ tự lưu thẳng vào Ảnh, còn lại thì hỏi lúc bấm Lưu.
-        if long > 0 || stay1 && Catalog.cam(cam)?.p ?? 0 != 0, !Store.shared.need() { return }
+        if long > 0 || stay1 && shotPro, !Store.shared.need() { return }
         if film && !wound { Clack.dead(); nudge += 1; note = tr("Gạt hoặc chạm cần để lên phim"); fade(); return }
         early = false; if delay == 0 { snap(); return }
         left = delay

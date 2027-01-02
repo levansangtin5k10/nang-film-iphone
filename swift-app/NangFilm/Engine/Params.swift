@@ -160,3 +160,8 @@ extension Params {
         look = f.id; grain = f.gr; vig = f.v; hal = f.ha; depth = f.dp; clearAuto()
     }
 }
+
+extension Params {
+    /// Chụp bằng một máy ("nang") hay bằng một màu film chọn trong máy ảnh ("l:<id>").
+    mutating func use(shot id: String) { if id.hasPrefix("l:") { use(look: Catalog.look(String(id.dropFirst(2)))) } else { use(camera: Catalog.cam(id) ?? Catalog.cams[0]) } }
+}
