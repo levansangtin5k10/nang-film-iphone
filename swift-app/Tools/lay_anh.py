@@ -21,7 +21,7 @@ cu = f'{out}/nguon.json'
 if os.path.exists(cu): info = json.load(open(cu))
 co = lambda f: os.path.exists(f'{out}/{f}')          # ảnh còn trong bộ nhớ đệm của lần trước thì dùng lại
 for ten, q in cfg.get('tim', {}).items():
-    if co(ten + '0.jpg') and co(ten + '1.jpg'): continue
+    if co(ten + '0.jpg') and co(ten + '1.jpg') or co(f'.{ten}.da_tim') and open(f'{out}/.{ten}.da_tim').read() == q: continue     # câu tìm đã chạy xong mà ra ít hơn 2 ảnh: lần sau khỏi hỏi lại, mỗi lần hỏi Commons bận mất tới 5 phút
     try:
         d = json.loads(get('https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode({
             'action': 'query', 'format': 'json', 'generator': 'search', 'gsrnamespace': 6, 'gsrlimit': 20, 'gsrsearch': q + ' -nude -naked -topless -nudity filetype:bitmap',
@@ -36,6 +36,7 @@ for ten, q in cfg.get('tim', {}).items():
             if i['mime'] != 'image/jpeg' or n >= 2 or i['width'] < (900 if ten == 'munthat' else 1800) or not lic.startswith(('CC0', 'Public', 'CC BY')): continue
             f = f'{ten}{n}.jpg'; open(f'{out}/{f}', 'wb').write(get(i.get('thumburl') or i['url'])); n += 1
             info.append([f, p['title'], i['extmetadata'].get('LicenseShortName', {}).get('value'), i['url']])
+        open(f'{out}/.{ten}.da_tim', 'w').write(q)
     except Exception as e:
         print('LOI', ten, e)
 for ten, u in cfg.get('link', {}).items():
