@@ -1214,4 +1214,64 @@ final class Tay: XCTestCase {
         press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
         if ok.waitForExistence(timeout: 300) { note("cuối: " + ok.label) } else { note("LOI: không lưu được sau khi đổi chỗ nét") }; alive("lưu")
     }
+
+
+    /// Đủ 40 màu film: bấm từng màu, ảnh không đen kịt hay trắng xóa, app không tắt, mỗi màu ra ảnh khác màu trước; thanh đậm nhạt hết cỡ; lưu ba màu.
+    func test57MoiFilm() {
+        let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 58moifilm BO QUA: thiếu ảnh"); return }
+        bai = "58moifilm"; step = 0; start(photo)
+        func grab() -> [UInt8] {
+            guard let cg = XCUIScreen.main.screenshot().image.cgImage, let c = cg.cropping(to: CGRect(x: 0, y: Double(cg.height) * 0.14, width: Double(cg.width), height: Double(cg.height) * 0.56)) else { return [] }
+            var px = [UInt8](repeating: 0, count: 32 * 32 * 4)
+            let ctx = CGContext(data: &px, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 128, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.draw(c, in: CGRect(x: 0, y: 0, width: 32, height: 32)); return px
+        }
+        func diff(_ a: [UInt8], _ b: [UInt8]) -> Double { guard a.count == b.count, !a.isEmpty else { return -1 }; return zip(a, b).map { abs(Double($0) - Double($1)) }.reduce(0, +) / Double(a.count) * 4 / 3 }
+        func mean(_ a: [UInt8]) -> Double { a.isEmpty ? -1 : a.enumerated().filter { $0.offset % 4 != 3 }.map { Double($0.element) }.reduce(0, +) / Double(a.count * 3 / 4) }
+        let names = ["Gốc", "Chuẩn", "Mềm 160", "Sớm Hà Nội", "Nắng Phố Cổ", "Vàng 200", "Ngày Thường 200", "Xanh 400", "Cả Ngày 400", "Lá Non 200", "Trời Thu", "Âm Bản", "Chân Dung", "Thiên Nhiên", "Phố Cũ", "Nâu Ấm", "Hổ Phách", "Nắng Chiều", "Nắng Tắt", "Rừng Ngọc", "Lam Chiều", "Đêm Ngọc", "Phim Trường", "Đen Mịn", "Lấy Liền", "Hè 98", "Phố Đêm", "CCD", "Ngày Xưa", "Hết Hạn Tím", "Hết Hạn Lục", "Đẩy Phim", "Tráng Chéo", "Phim Ngược", "Hà Nội 88", "Bạc Đen", "Bụi Phố 400", "Dương Bản", "Điện Ảnh 50", "Đêm 800"]
+        press("Film"); sleep(1); var last = grab(), same: [String] = [], miss: [String] = [], out: [String] = []
+        for n in names {
+            let b = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", n, n + ",")).firstMatch
+            guard b.waitForExistence(timeout: 3), reveal(b) else { miss.append(n); continue }
+            b.tap(); idle(60); alive(n); let g = grab(), m = mean(g), d = diff(g, last); last = g
+            out.append(String(format: "%@ %.0f/%.1f", n, m, d)); if d < 0.4, n != "Gốc" { same.append(n) }
+            if m < 12 { note("LOI: màu \(n) làm ảnh đen kịt") }; if m > 245 { note("LOI: màu \(n) làm ảnh trắng xóa") }
+            if ["Sớm Hà Nội", "Hà Nội 88", "Đêm 800"].contains(n) { shot(n.replacingOccurrences(of: " ", with: "")) }
+        }
+        note("độ sáng/khác màu trước: " + out.joined(separator: ", "))
+        if !miss.isEmpty { note("LOI: không thấy màu: " + miss.joined(separator: ", ")) }; if !same.isEmpty { note("LOI: bấm mà ảnh không đổi: " + same.joined(separator: ", ")) }
+        let sl = app.otherElements["Độ đậm film"].firstMatch
+        if sl.exists { for (dir, k) in [(1.0, "đậm nhất"), (-1.0, "nhạt nhất")] { for _ in 0..<2 { let c = sl.coordinate(withNormalizedOffset: CGVector(dx: dir > 0 ? 0.05 : 0.78, dy: 0.5)); c.press(forDuration: 0.05, thenDragTo: c.withOffset(CGVector(dx: sl.frame.width * 0.72 * dir, dy: 0))); usleep(200_000) }; idle(); alive(k); let m = mean(grab()); note(String(format: "%@: %@, độ sáng %.0f", k, (sl.value as? String) ?? "?", m)); shot(k == "đậm nhất" ? "damnhat" : "nhatnhat") } } else { note("LOI: không thấy thanh Độ đậm film") }
+        for n in ["Bạc Đen", "Hết Hạn Tím", "Nắng Phố Cổ"] {
+            let b = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", n, n + ",")).firstMatch
+            guard b.exists, reveal(b) else { continue }; b.tap(); idle()
+            let s0 = Date(); press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            if ok.waitForExistence(timeout: 300) { note(String(format: "%@ lưu sau %.1f giây: %@", n, Date().timeIntervalSince(s0), ok.label)) } else { note("LOI: màu \(n) không lưu được") }; sleep(3)
+        }
+    }
+
+
+    /// Đủ 10 máy ảnh: bấm từng máy, ảnh đổi, app không tắt, lưu được từng máy, ghi thời gian lưu.
+    func test58MoiMay() {
+        let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 59moimay BO QUA: thiếu ảnh"); return }
+        bai = "59moimay"; step = 0; start(photo)
+        func grab() -> [UInt8] {
+            guard let cg = XCUIScreen.main.screenshot().image.cgImage, let c = cg.cropping(to: CGRect(x: 0, y: Double(cg.height) * 0.14, width: Double(cg.width), height: Double(cg.height) * 0.56)) else { return [] }
+            var px = [UInt8](repeating: 0, count: 32 * 32 * 4)
+            let ctx = CGContext(data: &px, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 128, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.draw(c, in: CGRect(x: 0, y: 0, width: 32, height: 32)); return px
+        }
+        func diff(_ a: [UInt8], _ b: [UInt8]) -> Double { guard a.count == b.count, !a.isEmpty else { return -1 }; return zip(a, b).map { abs(Double($0) - Double($1)) }.reduce(0, +) / Double(a.count) * 4 / 3 }
+        press("Máy ảnh"); sleep(1); var last = grab(), times: [Double] = []
+        for n in ["Dùng 1 Lần", "Kỷ Niệm", "Hè 98", "Phố Đêm", "Bạc Đen", "CCD 2003", "Hà Nội 88", "Ngày Xưa", "Rạp Chiếu", "Nắng 35"] {
+            let b = app.buttons[n].firstMatch
+            guard b.waitForExistence(timeout: 3), reveal(b) else { note("LOI: không thấy máy \(n)"); continue }
+            b.tap(); idle(); alive(n); let g = grab(), d = diff(g, last); last = g
+            if !b.isSelected { note("LOI: bấm máy \(n) mà chưa được chọn") }; if d < 0.4 { note("LOI: bấm máy \(n) mà ảnh không đổi") }
+            let s0 = Date(); press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
+            if ok.waitForExistence(timeout: 300) { let t = Date().timeIntervalSince(s0); times.append(t); note(String(format: "%@: khác máy trước %.1f, lưu sau %.1f giây: %@", n, d, t, ok.label)) } else { note("LOI: máy \(n) không lưu được") }
+            shot(n.replacingOccurrences(of: " ", with: "")); sleep(2)
+        }
+        if let mx = times.max() { note(String(format: "lưu chậm nhất %.1f giây, trung bình %.1f", mx, times.reduce(0, +) / Double(times.count))) }
+    }
 }
