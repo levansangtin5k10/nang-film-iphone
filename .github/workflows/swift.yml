@@ -2,7 +2,7 @@
 name: Swift app
 on:
   push:
-    branches: [swift-native, sau-295, xoa-phong, xoa-phong-2]
+    branches: [swift-native, sau-295, xoa-phong, xoa-phong-2, xoa-phong-3]
     paths: ['swift-app/**', '.github/workflows/swift.yml']
 defaults: { run: { working-directory: swift-app } }
 env: { DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer }
@@ -99,7 +99,7 @@ jobs:
     name: Ảnh xóa phông
     if: ${{ !contains(github.event.head_commit.message, '[giao dien]') && !contains(github.event.head_commit.message, '[mau]') }}
     runs-on: macos-15-intel
-    timeout-minutes: 80      # lần đầu tải ảnh lạ mới có khi mất 40 phút
+    timeout-minutes: 150      # lần đầu tải ảnh lạ mới có khi mất 40 phút
     env: { BO: "${{ contains(github.event.head_commit.message, '[moi2]') && 'anh_moi2' || contains(github.event.head_commit.message, '[moi]') && 'anh_moi' || 'anh_thu' }}", LA: "${{ contains(github.event.head_commit.message, '[moi') && '1' || '' }}" }     # [mo][moi], [mo][moi2]: xóa phông trên bộ ảnh lạ
     steps:
       - uses: actions/checkout@v4
