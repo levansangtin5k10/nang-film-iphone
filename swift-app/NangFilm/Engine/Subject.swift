@@ -443,14 +443,18 @@ final class Subject: @unchecked Sendable {
     }
     /// Độ gần để lấy nét tại chỗ người dùng chạm. Máy đo xa gần nhỏ và mịn, chạm trúng vật mảnh ở gần (lưng ghế, cột, cành) thì một điểm ảnh độ gần
     /// thường đã lẫn với phông sau, nét rơi vào khoảng giữa nên cả vật lẫn phông đều mờ (ảnh quán của Sang, bản 405: "ko thấy điểm nét").
-    /// Như ô lấy nét của máy ảnh: xét một ô nhỏ quanh chỗ chạm và lấy phần gần nhất trong ô (phân vị 90%, để một điểm lạc không kéo nét).
+    /// Như ô lấy nét của máy ảnh: xét một ô nhỏ quanh chỗ chạm (phân vị 90%, để một điểm lạc không kéo nét).
     func focusDepth(at p: CGPoint) -> Float {
         if depthPx.isEmpty { return 0 }
         let r = max(1, Int((Float(min(dw, dh)) * 0.03).rounded())), cx = Int(p.x * CGFloat(dw)), cy = Int(p.y * CGFloat(dh))
         var v: [Float] = []
         for y in max(0, cy - r)...min(dh - 1, max(0, cy + r)) { for x in max(0, cx - r)...min(dw - 1, max(0, cx + r)) where (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r { v.append(depthPx[y * dw + x]) } }
         if v.isEmpty { return depth(at: p) }
-        v.sort(); return v[min(v.count - 1, v.count * 9 / 10)]
+        v.sort()
+        // chính chỗ chạm phải nét trước tiên (bản 423: chạm vào lưng ghế quầy mà có mặt ghế gần hơn trong ô thì nét nhảy sang mặt ghế, chỗ chạm lại mờ; dây đeo túi
+        // của Sang bản 433 cũng vậy). Lấy độ gần đúng chỗ chạm, chỉ kéo lên khi trong ô có vật gần hơn hẳn (chạm hụt ra phông cạnh vật mảnh): vật đó vẫn
+        // nằm trong dải nét phía trước (cocFS cho phía trước .14).
+        return max(depth(at: p), v[min(v.count - 1, v.count * 9 / 10)] - 0.12)
     }
 
     /// Viền của kiểu chọn này đã tính xong chưa. Trả lời ngay, không chờ.
