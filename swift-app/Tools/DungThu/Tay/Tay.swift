@@ -965,8 +965,7 @@ final class Tay: XCTestCase {
         let p1 = "/tmp/anh/danglong1.jpg", p2 = "/tmp/anh/caphe0.jpg"; if !FileManager.default.fileExists(atPath: p2) { print("TAY 50kieu BO QUA: thiếu ảnh"); return }
         bai = "50kieu"; step = 0; start(p1)
         let long = "Kiểu của tôi 🌅 rất dài để xem tên có tràn ô không"
-        press("Film"); sleep(1); let look = app.buttons.matching(NSPredicate(format: "label == 'Mềm 160'")).firstMatch
-        if look.waitForExistence(timeout: 10) && reveal(look) { look.tap(); idle() } else { note("LOI: không thấy màu Mềm 160") }
+        press("Film"); sleep(1); press("Mềm 160"); idle()
         press("Máy ảnh"); sleep(1)
         func keep(_ name: String) {
             press("Giữ kiểu màu đang dùng"); let f = app.alerts.textFields.firstMatch
@@ -974,6 +973,8 @@ final class Tay: XCTestCase {
             if !name.isEmpty { f.tap(); f.typeText(name) }; shot("datten"); app.alerts.buttons["Giữ"].tap(); sleep(2)
         }
         keep(long); keep(""); shot("hai_kieu")
+        // lưu một lần để ảnh sau có ô "Như trước" (app chỉ nhớ kiểu của ảnh đã lưu)
+        press("Lưu"); _ = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch.waitForExistence(timeout: 240)
         let d = app.debugDescription; let names = d.components(separatedBy: "label: '").dropFirst().map { String($0.prefix(while: { $0 != "'" })) }.filter { $0.hasPrefix("Kiểu") }
         note("các ô kiểu: " + names.joined(separator: " | "))
         if !names.contains(where: { $0.hasPrefix("Kiểu của tôi") }) { note("LOI: không thấy kiểu tên dài vừa giữ") }
@@ -985,7 +986,7 @@ final class Tay: XCTestCase {
             if on.waitForExistence(timeout: 10) { note(on.isSelected ? "ảnh khác mặc kiểu riêng: đúng màu Mềm 160" : "LOI: mặc kiểu riêng mà màu không phải Mềm 160") }
             press("Máy ảnh"); sleep(1)
         } else { note("LOI: tắt app mở lại không còn kiểu riêng") }
-        let same = app.buttons["Như ảnh trước"].firstMatch; note(same.exists ? "có ô Như ảnh trước" : "không thấy ô Như ảnh trước")
+        let same = app.buttons["Như ảnh trước"].firstMatch; note(same.exists ? "có ô Như ảnh trước" : "LOI: đã lưu ảnh trước mà không thấy ô Như ảnh trước")
         // xóa kiểu tên dài bằng giữ tay
         if mine.exists && reveal(mine) {
             let del = app.buttons["Xóa kiểu này"].firstMatch; var n = 0
