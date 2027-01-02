@@ -1001,7 +1001,7 @@ final class Tay: XCTestCase {
     func test50CatTiLe() {
         let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 51tile BO QUA: thiếu ảnh"); return }
         bai = "51tile"; step = 0; start(photo)
-        press("Cắt, khung"); sleep(1)
+        press("Cắt, khung"); sleep(1); press("Cắt"); sleep(1)
         func save(_ k: String) -> (Int, Int)? {
             press("Lưu"); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch
             guard ok.waitForExistence(timeout: 240) else { note("LOI: \(k) không lưu được"); return nil }
@@ -1018,5 +1018,26 @@ final class Tay: XCTestCase {
         press("4:5"); idle(); press("Lật"); idle()
         if let d = save("xoay_45_lat") { let r = Double(d.0) / Double(d.1); note(String(format: "xoay + 4:5 + lật: %d×%d, tỉ lệ %.4f", d.0, d.1, r)); if abs(r / 0.8 - 1) > 0.01 { note("LOI: xoay rồi chọn 4:5 mà ảnh lưu ra \(d.0)×\(d.1)") } }
         alive("cắt tỉ lệ")
+    }
+
+    /// Đang sửa ảnh bằng tiếng Việt, tắt app, đổi máy sang tiếng Anh rồi mở lại: bài đang làm còn nguyên (film, cắt 1:1, ống kính), chữ đổi hết sang tiếng Anh.
+    func test51DoiTiengMoLai() {
+        bai = "52doitieng"; step = 0; start("/tmp/anh/danglong1.jpg", keep: true)
+        press("Film"); sleep(1); press("Chân Dung"); sleep(1)
+        press("Cắt, khung"); sleep(1); press("Cắt"); sleep(1); press("1:1"); sleep(1)
+        press("Xóa phông"); sleep(1); for _ in 0..<40 where app.staticTexts["Đang đo xa gần…"].exists { sleep(1) }
+        press("Tròn mềm"); usleep(600_000); idle(); shot("truoc")
+        app.terminate(); sleep(2)
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]; app.launchEnvironment = [:]; app.launch()
+        let save = app.buttons["Save"].firstMatch; let end = Date().addingTimeInterval(240); while Date() < end && !(save.exists && save.isEnabled) { usleep(500_000) }
+        let go = app.buttons["Start"]; if go.waitForExistence(timeout: 3) { go.tap() }; shot("sau")
+        if !app.buttons["Undo"].firstMatch.exists { note("LOI: đổi sang tiếng Anh mở lại không thấy bài đang làm") }
+        let film = app.buttons["Film"].firstMatch; if film.exists { film.tap(); sleep(1) }
+        let look = app.buttons["Portrait"].firstMatch; note(look.exists && look.isSelected ? "film Chân Dung còn, tên thành Portrait" : "LOI: đổi tiếng mở lại mất film Chân Dung (Portrait)"); shot("film")
+        let blur = app.buttons["Blur"].firstMatch; if blur.exists { blur.tap(); sleep(2) }
+        let lens = app.buttons["Soft Round"].firstMatch; note(lens.exists && lens.isSelected ? "ống kính Tròn mềm còn" : "LOI: đổi tiếng mở lại mất ống kính Tròn mềm (Soft Round)"); shot("ongkinh")
+        save.tap(); let ok = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Saved'")).firstMatch
+        if ok.waitForExistence(timeout: 240) { let n = ok.label.components(separatedBy: CharacterSet.decimalDigits.inverted).compactMap { Int($0) }; note(ok.label); if n.count >= 2 && n[0] != n[1] { note("LOI: mở lại mất cắt 1:1, lưu ra \(n[0])×\(n[1])") } } else { note("LOI: không lưu được sau khi đổi tiếng") }
+        alive("đổi tiếng mở lại")
     }
 }
