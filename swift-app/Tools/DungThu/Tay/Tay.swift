@@ -959,4 +959,40 @@ final class Tay: XCTestCase {
         }
         alive("rời lúc lưu tờ"); shot("cuoi")
     }
+
+    /// Kiểu màu riêng: đặt tên dài có biểu tượng, tên trống, mở ảnh khác sau khi tắt app thì kiểu còn và áp đúng màu, "Như trước" dùng được, xóa kiểu thì mất hẳn.
+    func test49KieuRieng() {
+        let p1 = "/tmp/anh/danglong1.jpg", p2 = "/tmp/anh/caphe0.jpg"; if !FileManager.default.fileExists(atPath: p2) { print("TAY 50kieu BO QUA: thiếu ảnh"); return }
+        bai = "50kieu"; step = 0; start(p1)
+        let long = "Kiểu của tôi 🌅 rất dài để xem tên có tràn ô không"
+        press("Film"); sleep(1); let look = app.buttons.matching(NSPredicate(format: "label == 'Mềm 160'")).firstMatch
+        if look.waitForExistence(timeout: 10) && reveal(look) { look.tap(); idle() } else { note("LOI: không thấy màu Mềm 160") }
+        press("Máy ảnh"); sleep(1)
+        func keep(_ name: String) {
+            press("Giữ kiểu màu đang dùng"); let f = app.alerts.textFields.firstMatch
+            if !f.waitForExistence(timeout: 15) { note("LOI: không hiện ô đặt tên kiểu"); return }
+            if !name.isEmpty { f.tap(); f.typeText(name) }; shot("datten"); app.alerts.buttons["Giữ"].tap(); sleep(2)
+        }
+        keep(long); keep(""); shot("hai_kieu")
+        let d = app.debugDescription; let names = d.components(separatedBy: "label: '").dropFirst().map { String($0.prefix(while: { $0 != "'" })) }.filter { $0.hasPrefix("Kiểu") }
+        note("các ô kiểu: " + names.joined(separator: " | "))
+        if !names.contains(where: { $0.hasPrefix("Kiểu của tôi") }) { note("LOI: không thấy kiểu tên dài vừa giữ") }
+        // tắt app, mở ảnh khác
+        app.terminate(); start(p2); press("Máy ảnh"); sleep(1); shot("anh2")
+        let mine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kiểu của tôi'")).firstMatch
+        if mine.waitForExistence(timeout: 10) && reveal(mine) { mine.tap(); idle(); shot("ap_kieu")
+            press("Film"); sleep(1); let on = app.buttons.matching(NSPredicate(format: "label == 'Mềm 160'")).firstMatch
+            if on.waitForExistence(timeout: 10) { note(on.isSelected ? "ảnh khác mặc kiểu riêng: đúng màu Mềm 160" : "LOI: mặc kiểu riêng mà màu không phải Mềm 160") }
+            press("Máy ảnh"); sleep(1)
+        } else { note("LOI: tắt app mở lại không còn kiểu riêng") }
+        let same = app.buttons["Như ảnh trước"].firstMatch; note(same.exists ? "có ô Như ảnh trước" : "không thấy ô Như ảnh trước")
+        // xóa kiểu tên dài bằng giữ tay
+        if mine.exists && reveal(mine) {
+            let del = app.buttons["Xóa kiểu này"].firstMatch; var n = 0
+            while n < 3 && !del.exists { n += 1; mine.press(forDuration: 1.5); _ = del.waitForExistence(timeout: 5) }
+            if del.exists { del.tap(); sleep(2); shot("da_xoa") } else { note("LOI: giữ tay không hiện Xóa kiểu này") }
+        }
+        app.terminate(); start(p2); press("Máy ảnh"); sleep(2)
+        note(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kiểu của tôi'")).firstMatch.exists ? "LOI: đã xóa kiểu mà mở lại vẫn còn" : "xóa kiểu xong mở lại không còn"); shot("cuoi"); alive("kiểu riêng")
+    }
 }
