@@ -25,6 +25,7 @@ struct Params: Codable, Equatable {
     var bo: Float = 0, boh: Float = 0.5, bs: [Int] = [], bx: Float = -1, by: Float = -1
     var bl = 0                   // ống kính, xem Lens
     var mem: Float = 0           // ống kính cũ: chi tiết nhỏ mềm đi, do nút Đậm chất film đặt
+    var soft: Float = 0          // ống nhựa máy dùng một lần: mềm cả mảng, mạnh ở góc và cảnh xa, do máy ảnh đặt (cams.json "soft")
     var toc: Float = 0           // gỡ ánh lam trên tóc đen, do nút Đậm chất film đặt khi có mặt người
     var lop: Float = 0           // tách lớp gần, giữa, xa bằng sáng tối và màu
     // cắt
@@ -108,7 +109,7 @@ struct Camera: Decodable, Identifiable {
     let s: Settings
     struct Settings: Decodable {
         var look: String
-        var amt, neg, grain, vig, hal, ana, dust, fringe, flash, lks, shp, warm, even, gz, mem: Float?
+        var amt, neg, grain, vig, hal, ana, dust, fringe, flash, lks, shp, warm, even, gz, mem, soft: Float?
         var date: Bool?
         var ds, frame: Int?
     }
@@ -143,7 +144,7 @@ extension Params {
     mutating func use(camera c: Camera, reroll: Bool = false) {
         let d = Params(), s = c.s
         if reroll { lk += 1 }
-        cam = c.id; look = s.look; mem = s.mem ?? 0      // máy film có mem: hạ nổi khối vùng nhỏ và hạt mịn như nút Đậm chất film (đoán mù vòng 21: máy ảnh bị bắt 30/44)
+        cam = c.id; look = s.look; mem = s.mem ?? 0; soft = s.soft ?? 0      // máy film có mem: hạ nổi khối vùng nhỏ và hạt mịn như nút Đậm chất film (đoán mù vòng 21: máy ảnh bị bắt 30/44)
         amt = s.amt ?? amt; grain = s.grain ?? grain; vig = s.vig ?? vig; hal = s.hal ?? hal; ana = s.ana ?? ana
         dust = s.dust ?? dust; fringe = s.fringe ?? fringe; flash = s.flash ?? flash; lks = s.lks ?? lks
         shp = max(s.shp ?? d.shp, 0.13); neg = s.neg ?? 0; even = s.even ?? 0; gz = s.gz ?? 0.25

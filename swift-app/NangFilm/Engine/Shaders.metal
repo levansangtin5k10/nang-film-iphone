@@ -162,6 +162,15 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
         near /= 24.; float nd = 2. * (dot(o, L) - near) / (dot(o, L) + near + .04);
         o *= max(0., 1. - (u.x1 > 0. ? .2 : .65) * smoothstep(0., .08, u.mem) * nd / (1. + .8 * abs(nd)));
     }
+    // ống nhựa máy dùng một lần (u.x3): cả mảng nhỏ mềm đi, không chỉ chi tiết li ti như mem. Bán kính .0035 đến .0065 cạnh ngắn, mạnh dần ra góc và ra cảnh xa;
+    // chủ thể gần giữa ảnh chỉ mềm nhẹ nên vẫn đọc được. Đoán mù vòng 40, 41: ảnh máy Dùng 1 Lần bị bắt vì nét sâu đều như điện thoại
+    if (u.x3 > 0.) {
+        float2 e = (p0 - .5) * z / length(z) * 2.; float c = min(1., dot(e, e));
+        float far = u.near0 > 0. ? smoothstep(.1, .7, (u.near0 - xa.sample(lin, aff(p, u.a, u.b, u.c, u.d, u.tx, u.ty)).r) / max(u.near0, .15)) : .35, q = max(c, far);
+        float r = mn * (.0035 + .003 * q); float3 s = o;
+        for (int i = 0; i < 12; i++) { float f = float(i) + .5; s += t.sample(lin, p + gold(f, .9) * sqrt(f / 12.) * r / z).rgb; }
+        o = mix(o, s / 13., min(1., u.x3 * (.45 + .55 * q)));
+    }
     // giảm nhiễu: độ sáng nhẹ tay, nhiễu màu mạnh tay ở vùng tối
     if (u.nr > 0.) {
         float y = dot(o, L), aw = 1., ay = y; float3 ac = o - y;
