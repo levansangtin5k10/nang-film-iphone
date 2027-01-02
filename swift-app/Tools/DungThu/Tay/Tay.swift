@@ -977,7 +977,7 @@ final class Tay: XCTestCase {
         press("Lưu"); _ = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Đã lưu'")).firstMatch.waitForExistence(timeout: 240)
         let d = app.debugDescription; let names = d.components(separatedBy: "label: '").dropFirst().map { String($0.prefix(while: { $0 != "'" })) }.filter { $0.hasPrefix("Kiểu") }
         note("các ô kiểu: " + names.joined(separator: " | "))
-        if !names.contains(where: { $0.hasPrefix("Kiểu của tôi") }) { note("LOI: không thấy kiểu tên dài vừa giữ") }
+        if !names.contains(where: { $0.hasPrefix("Kiểu của tôi") }) { note("LOI: không thấy kiểu tên dài vừa giữ") }; if let t = names.first(where: { $0.hasPrefix("Kiểu của tôi") }), !t.hasSuffix("…") || t.hasSuffix(" …") { note("LOI: tên dài bị cắt không gọn: '\(t)'") }
         // tắt app, mở ảnh khác
         app.terminate(); start(p2); press("Máy ảnh"); sleep(1); shot("anh2")
         let mine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kiểu của tôi'")).firstMatch
