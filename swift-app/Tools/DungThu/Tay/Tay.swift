@@ -1062,7 +1062,7 @@ final class Tay: XCTestCase {
                 let chip = app.buttons[n].firstMatch; if !chip.exists { continue }
                 if !reveal(chip) { continue }; chip.tap(); usleep(400_000)
                 let sl = app.otherElements[n].firstMatch; if !sl.exists { continue }
-                for _ in 0..<2 { let c = sl.coordinate(withNormalizedOffset: CGVector(dx: dir > 0 ? 0.05 : 0.95, dy: 0.5)); c.press(forDuration: 0.05, thenDragTo: c.withOffset(CGVector(dx: sl.frame.width * 0.9 * dir, dy: 0))); usleep(200_000) }      // thanh đi theo quãng kéo: kéo hai lượt dài gần hết thanh, không kéo ra ngoài màn hình
+                for _ in 0..<2 { let c = sl.coordinate(withNormalizedOffset: CGVector(dx: dir > 0 ? 0.05 : 0.78, dy: 0.5)); c.press(forDuration: 0.05, thenDragTo: c.withOffset(CGVector(dx: sl.frame.width * 0.72 * dir, dy: 0))); usleep(200_000) }      // thanh đi theo quãng kéo: kéo hai lượt dài gần hết thanh, không kéo ra ngoài màn hình; phía phải của thanh là chữ số, không nhận kéo
                 done.append(n + "=" + ((sl.value as? String) ?? "?")); usleep(300_000)
             }
             idle(); alive("kéo hết cỡ " + k); shot("cuctri_" + k)
