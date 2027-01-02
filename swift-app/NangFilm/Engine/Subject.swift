@@ -484,12 +484,14 @@ final class Subject: @unchecked Sendable {
     private(set) var isCloseUp = false
     private func checkCloseUp() -> Bool {
         if auto.isEmpty || depthPx.isEmpty || things.v.isEmpty { return false }
-        var a: [Float] = [], b: [Float] = []
+        var a: [Float] = [], b: [Float] = [], low = 0
         for y in stride(from: 0, to: things.h, by: 2) { for x in stride(from: 0, to: things.w, by: 2) {
             let l = Int(things.v[y * things.w + x]), d = depth(at: CGPoint(x: (CGFloat(x) + 0.5) / CGFloat(things.w), y: (CGFloat(y) + 0.5) / CGFloat(things.h)))
-            if auto.contains(l) { a.append(d) } else if l == 0 { b.append(d) }
+            if auto.contains(l) { a.append(d); if y * 5 >= things.h * 4 { low += 1 } } else if l == 0 { b.append(d) }
         } }
         if a.isEmpty || b.isEmpty { return false }
+        // vật chỉ là một dải bị mép dưới cắt ngang (nóc xe đỗ sát máy trước cả dãy phố, tiecnuong1): không phải ảnh chụp cận, đừng làm mờ cả phố sau nó
+        if low * 5 >= a.count * 4 { return false }
         let part = Float(a.count) / Float(a.count + b.count); a.sort(); b.sort()
         return part > 0.04 && part < 0.65 && a[a.count / 2] > 0.7 && a[a.count / 2] - b[b.count / 2] > 0.35
     }
