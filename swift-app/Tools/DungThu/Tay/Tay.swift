@@ -939,4 +939,24 @@ final class Tay: XCTestCase {
         save.tap(); let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if allow.waitForExistence(timeout: 12) { allow.tap() }
         if !app.buttons["Chia sẻ"].firstMatch.waitForExistence(timeout: 240) { note("LOI: không lưu được tờ định dạng lạ") }; alive("tờ định dạng lạ"); shot("luu")
     }
+
+    /// Rời app ngay sau khi bấm Lưu tờ in thử (và lúc đang lên màu): quay lại thì tờ vẫn phải lưu xong, không kẹt, không văng.
+    func test48RoiTo() {
+        let a = ["/tmp/anh/danglong1.jpg", "/tmp/anh/caphe0.jpg", "/tmp/anh/to48.jpg", "/tmp/anh/neon0.jpg"].filter { FileManager.default.fileExists(atPath: $0) }
+        if a.count < 2 { print("TAY 49roito BO QUA: thiếu ảnh thử"); return }
+        bai = "49roito"; step = 0
+        app.terminate(); app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN"]; app.launchEnvironment = ["NF_TO": a.joined(separator: ",")]; app.launch()
+        let save = app.buttons["luuto"].firstMatch; if !save.waitForExistence(timeout: 180) { note("LOI: không mở được tờ in thử"); return }
+        sleep(2); XCUIDevice.shared.press(.home); sleep(8); app.activate(); shot("quaylai_lenmau")
+        var ok = false; let t0 = Date(); for _ in 0..<300 { if save.isEnabled { ok = true; break }; sleep(1) }
+        note(ok ? "rời app lúc lên màu, quay lại xong sau \(Int(Date().timeIntervalSince(t0))) giây" : "LOI: rời app lúc lên màu, quay lại kẹt quá 300 giây"); alive("rời lúc lên màu")
+        save.tap(); let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label BEGINSWITH 'Cho phép' OR label BEGINSWITH 'Allow' OR label == 'OK'")).firstMatch; if allow.waitForExistence(timeout: 5) { allow.tap() }
+        usleep(500_000); XCUIDevice.shared.press(.home); sleep(10); app.activate(); shot("quaylai_luu")
+        let share = app.buttons["Chia sẻ"].firstMatch
+        if share.waitForExistence(timeout: 240) { note("rời app lúc lưu tờ, quay lại vẫn lưu xong") } else {
+            let d = app.debugDescription; let hint = d.components(separatedBy: "label: '").dropFirst().map { $0.prefix(while: { $0 != "'" }) }.filter { $0.hasPrefix("Đang") || $0.contains("lỗi") || $0.contains("Không") }.prefix(3).joined(separator: " | ")
+            note("LOI: rời app lúc lưu tờ in thử, quay lại không lưu xong. Màn hình: " + hint)
+        }
+        alive("rời lúc lưu tờ"); shot("cuoi")
+    }
 }
