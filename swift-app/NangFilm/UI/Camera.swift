@@ -374,6 +374,8 @@ struct CameraScreen: View {
     private enum Pair { case off, over, half }
     @State private var pair = Pair.off               // hai lần chụp trên một tấm: chồng lên nhau, hay mỗi lần nửa khung
     private var twice: Bool { pair != .off }
+    /// Chụp hai tấm: kiểu đang chọn và tấm đầu giữ qua các lần đóng mở máy ảnh, chỉ mất khi tắt hẳn app (Sang, 2-1-2027).
+    private static var kept: (pair: Pair, first: Twice.Shot?, seen: UIImage?) = (.off, nil, nil)
     @State private var first: Twice.Shot?            // tấm đầu đã chụp
     @State private var seen: UIImage?                // hình nhỏ của tấm đầu, đứng như khung ngắm
     @AppStorage("lientiep") private var burst = false      // chụp xong ở lại máy ảnh, ảnh tự lưu
@@ -417,6 +419,7 @@ struct CameraScreen: View {
         .foregroundStyle(Theme.ink).tint(Theme.sun).background { if film { Leather().ignoresSafeArea() } else { Theme.bg.ignoresSafeArea() } }
         .onAppear {
             pick(start); let v = finder; v.press = { press() }
+            pair = Self.kept.pair; if let f = Self.kept.first, FileManager.default.fileExists(atPath: f.url.path) { first = f; seen = Self.kept.seen; if pair == .over { shooter.setUnder(f) } }
             shooter.onFrame = { s, b in let f = Frame(s: s, b: b); DispatchQueue.main.async { v.show(f.s, f.b) } }
             shooter.onStops = { stops = $0; zoom = $1 }; shooter.onDepth = { canDepth = $0 }; shooter.setPortrait(portrait && long == 0); shooter.setLong(long > 0); shooter.onLong = { if exposed != nil { exposed = $0 } }; readyFilm(); shooter.onMeter = { e in if abs(e - meter.ev) > 0.04 { meter.ev = e } }; shooter.onFocus = { meter.sharp = !$0; finder.apart = $0 ? 9 : 0 }; shooter.onZoom = { z in let t = String(format: "%.1fx", z); if t != note { note = t; zoom = z }; if !pinching { zoom = z; fade() } }     // chụm: chỉ dựng lại màn khi số hiện ra đổi, không theo từng khung hình
             #if DEBUG
@@ -425,7 +428,7 @@ struct CameraScreen: View {
             #endif
             shooter.start { ok in DispatchQueue.main.async { denied = !ok } }
         }
-        .onDisappear { waiting?.cancel(); if let f = first { try? FileManager.default.removeItem(at: f.url) }; shooter.close(); Clack.stop(); finder.press = nil; UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear { waiting?.cancel(); Self.kept = (pair, first, seen); shooter.close(); Clack.stop(); finder.press = nil; UIApplication.shared.isIdleTimerDisabled = false }
         // hẹn giờ 10 giây rồi phơi 20 giây là đủ lâu để màn hình tự khóa, khi đó tấm đang phơi bị mất
         .onChange(of: left > 0 || exposed != nil) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
         .onChange(of: phase) { _, p in if p == .active { shooter.start { _ in }; if film { Clack.start() } } else if p == .background { shooter.stop(); Clack.stop() } }
