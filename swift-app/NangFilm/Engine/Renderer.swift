@@ -361,7 +361,7 @@ final class Renderer {
         u.grain = plainFX ? 0 : p.grain * (1 + 0.6 * max(0, p.push)) * (1 - 0.35 * max(0, -p.push)); u.gz = p.gz
         u.vig = p.vig; u.hal = p.hal; u.leak = p.leak; u.depth = p.depth; u.pop = sc.hasPerson ? p.pop : 0; u.shp = p.shp
         if p.bo > 0.005 { u.shp -= 0.95 * min(0.13, max(0, p.shp)) }     // phông đã mờ thì chủ thể tự nổi, làm nét thêm chỉ thấy gắt
-        u.skp = f.skp; u.ana = p.ana; u.mem = p.mem; u.x1 = p.toc; u.fr = p.fringe; u.fe = p.fe; u.pr = p.pr; u.fd = p.fd; u.bm = p.bm; u.cool = p.look == "lamchieu" ? 0.85 * min(1, p.amt * 1.2) : 0
+        u.skp = f.skp; u.ana = p.ana; u.mem = p.mem; u.x3 = p.soft; u.x1 = p.toc; u.fr = p.fringe; u.fe = p.fe; u.pr = p.pr; u.fd = p.fd; u.bm = p.bm; u.cool = p.look == "lamchieu" ? 0.85 * min(1, p.amt * 1.2) : 0
         if p.rex != 0 || p.rwm != 0 || p.rsat != 0 { u.rr = p.rr == 0 ? 0.45 : p.rr }
         u.rcx = p.rx; u.rcy = p.ry; u.rex = p.rex; u.rwm = p.rwm; u.rsat = p.rsat; u.rinv = p.rinv ? 1 : 0
         u.headroom = s.headroom; u.flash = p.flash; u.outScale = 0.6
@@ -404,7 +404,7 @@ final class Renderer {
         }
         // tách lớp gần xa: cần bản đồ độ gần. Trên màn hình mà chưa đo xong thì hiện ảnh trước, đo xong vẽ lại.
         var gap: MTLTexture = white, own: MTLTexture = zero
-        if p.lop > 0.01 && !plainFX {
+        if (p.lop > 0.01 || p.soft > 0.01) && !plainFX {     // ống nhựa cũng cần độ gần: cảnh xa mềm hơn chủ thể
             let at = p.focus ?? Params.Focus(bo: 0, boh: 0, bs: p.bs, bx: -1, by: -1, bl: 0)
             if live && !s.focusReady(at) { waiting = true } else {
                 let sub = s.focusSubject()
