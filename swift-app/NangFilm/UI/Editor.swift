@@ -345,7 +345,7 @@ final class Editor {
                 if !sample { Self.clean(keeping: held.union([url.lastPathComponent])) }; loose = camera != nil || fresh
                 source = s; early = nil; shotOf = nil; beautyTurn = -1; filmed = restore == nil ? [] : kept; subject = nil; touched = [:]; finding?.cancel(); finding = nil; isRaw = s.isRaw; isSample = sample; hasPhoto = true; busy = restore == nil ? "Đang cân sáng và màu…" : "Đang mở ảnh…"; let hold = restore != nil && peeked
                 var q = restore ?? Params()
-                if restore == nil { q.use(camera: Catalog.cam(camera ?? p.cam) ?? Catalog.cams[0]); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
+                if restore == nil { q.use(shot: camera ?? p.cam); q.lk = p.lk + 1; if portrait { q.bo = 0.66 } }
                 // đặt ngay thông số của ảnh mới, để ảnh không hiện tạm theo khung cắt của ảnh trước
                 p = q; last = q; past = []; ahead = []; publish()      // dải máy ảnh và thanh kéo theo ảnh mới ngay, không đợi đọc cảnh xong
                 if !hold { stage?.load(s) }
@@ -416,7 +416,7 @@ final class Editor {
 
     /// Chụp liên tiếp: tráng ở phía sau rồi lưu vào Ảnh, từng tấm một để không tốn bộ nhớ.
     func develop(_ u: URL, camera: String, portrait: Bool, tries: Int = 0) {
-        var q = Params(); q.use(camera: Catalog.cam(camera) ?? Catalog.cams[0]); roll += 1; q.lk = p.lk + roll; if portrait { q.bo = 0.66 }
+        var q = Params(); q.use(shot: camera); roll += 1; q.lk = p.lk + roll; if portrait { q.bo = 0.66 }
         let base = q, f = format, before = line; rolling += 1; held.insert(u.lastPathComponent)
         let n = u.lastPathComponent; Self.queued[n] = [camera, portrait ? "1" : "0", "\(tries)"]; rests[n] = UIApplication.shared.beginBackgroundTask { [weak self] in self?.letGo(n) }      // rời app ngay sau khi chụp thì vẫn lưu nốt
         line = Task {
