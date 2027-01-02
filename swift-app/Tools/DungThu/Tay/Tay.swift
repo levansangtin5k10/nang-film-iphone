@@ -1251,7 +1251,7 @@ final class Tay: XCTestCase {
     }
 
 
-    /// Đủ 10 máy ảnh: bấm từng máy, ảnh đổi, app không tắt, lưu được từng máy, ghi thời gian lưu.
+    /// Bài máy ảnh (nhóm as). Đủ 10 máy ảnh: bấm từng máy, ảnh đổi, app không tắt, lưu được từng máy, ghi thời gian lưu.
     func test58MoiMay() {
         let photo = "/tmp/anh/danglong1.jpg"; if !FileManager.default.fileExists(atPath: photo) { print("TAY 59moimay BO QUA: thiếu ảnh"); return }
         bai = "59moimay"; step = 0; start(photo)
