@@ -57,13 +57,14 @@ jobs:
           - { ten: ag, phan: 'test46DinhDang' }
           - { ten: ah, phan: 'test47ToDinhDang' }
           - { ten: ai, phan: 'test48RoiTo' }
+          - { ten: aj, phan: 'test49KieuRieng' }
     steps:
       - name: Có chạy nhóm này không
         id: chon
         working-directory: .
         env: { MSG: '${{ github.event.head_commit.message }}' }
         run: |
-          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u|v|w|x|y|z|aa|ab|ac|ad|ae|af|ag|ah|ai|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
+          if echo "$MSG" | grep -qE '\[(a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u|v|w|x|y|z|aa|ab|ac|ad|ae|af|ag|ah|ai|aj|nho)\]'; then echo "$MSG" | grep -q '\[${{ matrix.v.ten }}\]' && echo chay=1 >> $GITHUB_OUTPUT || echo chay=0 >> $GITHUB_OUTPUT; else echo chay=1 >> $GITHUB_OUTPUT; fi
       - if: steps.chon.outputs.chay == '1'
         uses: actions/checkout@v4
       - if: steps.chon.outputs.chay == '1'
