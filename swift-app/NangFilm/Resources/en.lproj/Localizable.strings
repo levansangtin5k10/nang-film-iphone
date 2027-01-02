@@ -385,7 +385,6 @@
 "Một chạm cho ảnh ra chất film, chạm lại để tắt" = "One tap for a real film look, tap again to turn it off";
 "Đã chép" = "Copied";
 "Chạm để chép số bản" = "Tap to copy the version";
-"Bản %@" = "Build %@";
-"Chạm để mở Cài đặt" = "Tap to open Settings";
 "Màu film: %@" = "Film look: %@";
 "Màu film (%ld)" = "Film looks (%ld)";
+"Thông tin: bản %@" = "About: build %@";

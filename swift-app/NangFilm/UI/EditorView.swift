@@ -20,7 +20,6 @@ struct EditorView: View {
                 .overlay(alignment: .bottomLeading) { if m.tab == .cam || m.tab == .film { FilmButton() } }
                 .overlay { if !coached && m.hasPhoto && !m.isSample && m.busy == nil { Coach { withAnimation(.easeOut(duration: 0.25)) { coached = true } } } }
                 .overlay(alignment: .topTrailing) { if m.isSample && m.busy == nil { gear } }
-                .overlay(alignment: .topLeading) { if m.isSample && m.busy == nil { build } }
                 .padding(.horizontal, 6)
             Dock().frame(height: 204)
         }
@@ -73,6 +72,8 @@ struct EditorView: View {
                 Button { films = true } label: { Label("Video thành ảnh phơi sáng", systemImage: "video") }
                 Button { proof = true } label: { Label("Tờ in thử, nhiều ảnh trên một tờ", systemImage: "rectangle.grid.3x2") }
                 Button { m.about = true } label: { Label("Cài đặt", systemImage: "gearshape") }
+                // số bản thấy ngay trong menu, chạm vào mở trang có dòng Phiên bản để chép
+                Button { m.about = true } label: { Label(tr("Thông tin: bản %@", Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""), systemImage: "info.circle") }
             } label: { Image(systemName: "photo.badge.plus").font(.system(size: 19, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) } primaryAction: { library = true }
                 .accessibilityLabel("Mở ảnh")
             Button { shoot = true } label: { Image(systemName: "camera.fill").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).background(Theme.up.opacity(0.7), in: Circle()) }.accessibilityLabel("Chụp ảnh")
@@ -94,14 +95,6 @@ struct EditorView: View {
     /// Chỉ hiện ở màn hình chào, lúc chưa mở ảnh nào. Khi đang làm ảnh thì mục này nằm trong nút Mở ảnh, giữ để thấy.
     private var gear: some View {
         Button { m.about = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).frame(width: 44, height: 44).background(.black.opacity(0.4), in: Circle()) }.padding(8).accessibilityLabel("Cài đặt")
-    }
-    /// Số bản nhỏ, mờ ở góc ảnh mẫu: thấy ngay khi mở app, chạm vào mở Cài đặt (có dòng Phiên bản để chép).
-    private var build: some View {
-        Button { m.about = true } label: {
-            Text(tr("Bản %@", Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")).font(.system(size: 12, weight: .medium)).monospacedDigit()
-                .foregroundStyle(.white.opacity(0.75)).padding(.horizontal, 10).frame(height: 26).background(.black.opacity(0.35), in: Capsule())
-                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).padding(8).accessibilityHint("Chạm để mở Cài đặt")
     }
     private var cta: some View {
         Button { library = true } label: { Text("Chọn ảnh của bạn").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 22).frame(height: 46).foregroundStyle(Theme.bg).background(Theme.sun, in: Capsule()) }.padding(.bottom, 14)

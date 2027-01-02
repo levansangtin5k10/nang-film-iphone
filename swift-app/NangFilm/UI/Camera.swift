@@ -560,6 +560,8 @@ struct CameraScreen: View {
             if canDepth { Toggle(isOn: Binding(get: { portrait && long == 0 }, set: { portrait = $0; if $0 && long > 0 { setDial(0) }; shooter.setPortrait($0) })) { Label("Chân dung", systemImage: "person.and.background.dotted") } }
             Toggle(isOn: Binding(get: { sound }, set: { sound = $0; Clack.on = $0 })) { Label("Tiếng máy", systemImage: "speaker.wave.2") }
             Button { sound = true; Clack.on = true; note = Clack.report(); fade(5) } label: { Label("Thử tiếng máy", systemImage: "waveform") }
+            // số bản, chạm là chép để gửi
+            Button { let i = Bundle.main.infoDictionary ?? [:]; UIPasteboard.general.string = "\(i["CFBundleDisplayName"] as? String ?? "") \(i["CFBundleShortVersionString"] as? String ?? "") (\(i["CFBundleVersion"] as? String ?? ""))"; note = tr("Đã chép"); fade() } label: { Label(tr("Thông tin: bản %@", Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""), systemImage: "info.circle") }
         } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 42, height: 44).background { KeyCap() }.contentShape(Rectangle()) }.foregroundStyle(Theme.ink).accessibilityLabel("Tùy chọn khác")
     }
     private func menuName(_ c: Camera) -> String { ProTag.shows(c.p != 0) ? c.title + "  PRO" : c.title }
