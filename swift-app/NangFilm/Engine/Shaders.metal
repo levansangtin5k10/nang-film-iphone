@@ -146,7 +146,9 @@ fragment float4 colorFS(VOut in [[stage_in]], constant ColorU &u [[buffer(0)]],
     }
     if (u.fr > 0.) {
         float2 dd = (p - .5) * u.fr * .009 * min(1., dot(p - .5, p - .5) * 4.);
-        o.r = t.sample(lin, p + dd).r; o.b = t.sample(lin, p - dd).b;
+        // ống nhựa thật: màu đỏ và lam loang dần ra mép, không thành hai bóng tách cứng (Sang chụp bản 433: viền đỏ xanh rời quanh người)
+        o.r = (t.sample(lin, p + dd * .35).r + t.sample(lin, p + dd).r + t.sample(lin, p + dd * 1.65).r) / 3.;
+        o.b = (t.sample(lin, p - dd * .35).b + t.sample(lin, p - dd).b + t.sample(lin, p - dd * 1.65).b) / 3.;
     }
     // ống kính cũ: chi tiết nhỏ nhất mềm đi, ra góc gần như nhau (đo 94 ảnh film: góc không mềm hơn giữa). Làm trên ảnh gốc, trước màu và hạt, nên hạt vẫn rõ mà cảnh không gắt như máy số
     if (u.mem > 0.) {
