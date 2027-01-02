@@ -84,7 +84,7 @@ nho)
 nhay)
   may to iPhone-17-Pro; sleep 45; LAU=500; f=$(ls /tmp/anh/danglong1.* /tmp/anh/*.jpg 2>/dev/null | head -1); shot nhay ${E}_NHAY=1 ${E}_DAQUEN=1 ${E}_PHOTO=$f; shot cham ${E}_NHAY=1 ${E}_CHAM=1 ${E}_DAQUEN=1 ${E}_PHOTO=$f; grep -h NF_NHAY /tmp/man/nhay.log /tmp/man/cham.log ;;
 caidat)
-  LAU=300; may nho iPhone-SE-3rd-generation; for NN in vi en; do shot caidat_$NN ${E}_ABOUT=1; done ;;
+  LAU=300; may nho iPhone-SE-3rd-generation; for NN in vi en; do shot caidat_$NN ${E}_ABOUT=1; shot chao_$NN ${E}_DAQUEN=1; done ;;
 cat)
   # cắt tự do: khung đang kéo, sau khi cắt, cắt trên ảnh nghiêng, cắt khi khóa tỉ lệ
   may to iPhone-17-Pro; for i in 1 2 3 4; do shot cat$i ${E}_TAB=8 ${E}_CROP=$i; done ;;
